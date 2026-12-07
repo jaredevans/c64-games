@@ -23,7 +23,11 @@ CYCLES_PER_FRAME = 19656
 # -default ignores the user's vicerc (theirs is NTSC); +saveres stops VICE writing these flags back into
 # it on exit (their vicerc has SaveResourcesOnExit=1); +autostart-delay-random makes every run boot at
 # the same emulated time (VICE randomises the autostart delay by default); -pal = the spec's machine
-VIDEO = ['-default', '+saveres', '+autostart-delay-random', '-pal', '-VICIIextpal', '-VICIIpalette', 'pepto-pal.vpl', '-VICIIfilter', '0']
+_HELP = subprocess.run([X64SC, '-help'], capture_output=True, text=True, errors='replace')
+_HELP = _HELP.stdout + _HELP.stderr
+# (a headless VICE build has no +saveres: it never saves resources on exit, so it isn't needed there)
+VIDEO = ['-default', *(['+saveres'] if '+saveres' in _HELP else []), '+autostart-delay-random', '-pal',
+         '-VICIIextpal', '-VICIIpalette', 'pepto-pal.vpl', '-VICIIfilter', '0']
 
 sys.path.insert(0, str(NL / 'tools'))
 
@@ -50,17 +54,10 @@ def build(defines=None):
     return prg
 
 
-_new_drive_opts = None
-
-
 def new_drive_opts():
     """True if this VICE has the 3.8+ per-device options (-trapdevice8, -busdevice8). Older VICE
     (Ubuntu's 3.7.1, say) has -virtualdev8 and -iecdevice8 for the same switches."""
-    global _new_drive_opts
-    if _new_drive_opts is None:
-        r = subprocess.run([X64SC, '-help'], capture_output=True, text=True, errors='replace')
-        _new_drive_opts = '-trapdevice8' in r.stdout + r.stderr
-    return _new_drive_opts
+    return '-trapdevice8' in _HELP
 
 
 def no_drive8_args():
