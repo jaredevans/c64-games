@@ -1,6 +1,7 @@
 """Headless VICE helpers for Nuclear Land tests: build, screenshot, label lookup, memory reads."""
 import os
 import re
+import shutil
 import socket
 import struct
 import subprocess
@@ -14,7 +15,9 @@ from PIL import Image
 NL = Path(__file__).resolve().parent.parent          # nuclear-land/
 REPO = NL.parent
 BUILD = NL / 'build'
-X64SC = '/Applications/vice-arm64-gtk3-3.10/bin/x64sc'
+# $X64SC if set, else x64sc on the PATH, else the macOS VICE install
+X64SC = (os.environ.get('X64SC') or shutil.which('x64sc')
+         or '/Applications/vice-arm64-gtk3-3.10/bin/x64sc')
 CYCLES_PER_FRAME = 19656
 # deterministic pixels: pepto palette, no CRT filter (nearest-colour matching in c64render)
 # -default ignores the user's vicerc (theirs is NTSC); +saveres stops VICE writing these flags back into
@@ -47,6 +50,24 @@ def build(defines=None):
     return prg
 
 
+_new_drive_opts = None
+
+
+def new_drive_opts():
+    """True if this VICE has the 3.8+ per-device options (-trapdevice8, -busdevice8). Older VICE
+    (Ubuntu's 3.7.1, say) has -virtualdev8 and -iecdevice8 for the same switches."""
+    global _new_drive_opts
+    if _new_drive_opts is None:
+        r = subprocess.run([X64SC, '-help'], capture_output=True, text=True, errors='replace')
+        _new_drive_opts = '-trapdevice8' in r.stdout + r.stderr
+    return _new_drive_opts
+
+
+def no_drive8_args():
+    """No drive 8 at all."""
+    return ['-drive8type', '0', '+busdevice8' if new_drive_opts() else '+iecdevice8']
+
+
 def drive_args(prg, truedrive=False):
     """Attach `prg`'s game disk (built next to it by build()) as drive 8. By default the drive is
     VICE's KERNAL-level device, so loads are instant and test timing doesn't depend on them;
@@ -55,9 +76,11 @@ def drive_args(prg, truedrive=False):
     if not d64.exists():
         return []
     if truedrive:   # the 1541's own CPU and the serial bus; no KERNAL traps, also not during autostart
-        drive = ['-drive8truedrive', '+trapdevice8', '+busdevice8', '+autostart-handle-tde']
+        drive = ['-drive8truedrive', '+trapdevice8', '+busdevice8', '+autostart-handle-tde'] \
+            if new_drive_opts() else ['-drive8truedrive', '+virtualdev8', '+autostart-handle-tde']
     else:           # KERNAL traps: LOAD is served at once from the image
-        drive = ['+drive8truedrive', '-trapdevice8', '-busdevice8']
+        drive = ['+drive8truedrive', '-trapdevice8', '-busdevice8'] \
+            if new_drive_opts() else ['+drive8truedrive', '-virtualdev8']
     return [*drive, '-8', str(d64)]
 
 
@@ -82,7 +105,7 @@ def screenshot(prg, cycles, truedrive=False, disk=True, extra=()):
     with tempfile.TemporaryDirectory() as td:
         png = os.path.join(td, 'shot.png')
         # VIDEO (with -default) must come first: -default resets every option given before it
-        drive = drive_args(prg, truedrive) if disk else ['-drive8type', '0', '+busdevice8']   # no drive 8
+        drive = drive_args(prg, truedrive) if disk else no_drive8_args()
         subprocess.run([X64SC, *VIDEO, *drive, *extra, '-warp', '-limitcycles', str(int(cycles)),
                         '-autostartprgmode', '1', '-sounddev', 'dummy', '-exitscreenshot', png,
                         '-autostart', str(prg)],

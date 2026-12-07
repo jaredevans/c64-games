@@ -133,11 +133,24 @@ the game against it.
 ## Tests
 
 The tests run the real PRG headless in VICE, then compare screenshots pixel by pixel and read
-game state through VICE's binary monitor. They need Python 3 with Pillow, and they expect VICE at
-`/Applications/vice-arm64-gtk3-3.10/bin/x64sc` (set `X64SC` in `tests/vice.py` otherwise).
+game state through VICE's binary monitor. They need Python 3 with Pillow, ACME, and VICE's `x64sc`
+and `c1541`. Each tool is found as `$X64SC` / `$C1541` if set, else on your PATH, else in
+`/Applications/vice-arm64-gtk3-3.10/bin/`. VICE 3.10 is the reference; 3.7 works too (the drive
+options differ and `tests/vice.py` picks the right ones).
 
 ```sh
 python3 tests/run_all.py
+```
+
+On Linux without a display (a CI box or a cloud container), Ubuntu's packages do it. Debian and
+Ubuntu ship VICE without the Commodore ROMs, so copy `kernal-901227-03.bin`,
+`basic-901226-01.bin` and `chargen-901225-01.bin` into `/usr/share/vice/C64/` and
+`dos1541-325302-01+901229-05.bin` into `/usr/share/vice/DRIVES/` (they're in VICE's own source
+tree, `data/C64` and `data/DRIVES`). Then run the tests under a virtual X server:
+
+```sh
+sudo apt-get install acme vice xvfb
+xvfb-run -a python3 tests/run_all.py
 ```
 
 Each test forces a default PAL machine and never writes to your VICE settings. Special builds

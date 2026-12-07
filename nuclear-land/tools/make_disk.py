@@ -6,13 +6,17 @@ eye sprites. The talking screen loads it on entering (talk.asm portrait_load), b
 portraits don't fit in memory together with the whole cast's dialogue.
 
 Usage: python3 tools/make_disk.py [game.prg [disk.d64]]"""
+import os
+import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
 NL = Path(__file__).resolve().parent.parent
-C1541 = '/Applications/vice-arm64-gtk3-3.10/bin/c1541'
+# $C1541 if set, else c1541 on the PATH, else the macOS VICE install
+C1541 = (os.environ.get('C1541') or shutil.which('c1541')
+         or '/Applications/vice-arm64-gtk3-3.10/bin/c1541')
 # cast letter -> portrait name (tools/make_map.py CAST order, then Voss)
 FACES = [('h', 'hesper'), ('b', 'Ilse-Brandt'), ('t', 'Tamsin-Reyes'), ('j', 'Jory-Platt'),
          ('o', 'Odalys-Finch'), ('p', 'Pip'), ('c', 'Silas-Corwin'), ('v', 'Abel-Voss')]
