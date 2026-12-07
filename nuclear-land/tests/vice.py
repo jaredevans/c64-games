@@ -114,8 +114,11 @@ def screenshot(prg, cycles, truedrive=False, disk=True, extra=()):
 
 def palette():
     """VICE's actual rendered RGB for colours 0..15 under VIDEO flags (measured once, cached)."""
+    import hashlib
     import json
-    cache = BUILD / 'palette.json'
+    # one cache per VICE: builds and versions render the palette differently (3.10 headless is brighter)
+    key = hashlib.sha1((X64SC + _HELP).encode()).hexdigest()[:10]
+    cache = BUILD / f'palette_{key}.json'
     if cache.exists():
         return [tuple(c) for c in json.loads(cache.read_text())]
     BUILD.mkdir(exist_ok=True)
