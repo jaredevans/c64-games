@@ -31,6 +31,9 @@ MUX_LEAD = 16               ; raster lead before sprite Y: must be big enough to
                             ; missing their turn-on line, not short of hw slots.
 SPRSPAN  = 37               ; min Y gap to safely reuse a hw sprite (21 tall + MUX_LEAD)
 
+NSLOTS   = 16               ; virtual sprites: 0-5 player shots, 6-10 enemies or boss,
+                            ; 11-14 enemy bullets, 15 pickup
+PICKUP_SLOT = 15
 EXPLODE_FRAMES = 12             ; enemy explosion: 3 shapes, 4 frames each
 EXPLODE_COLOR = 1          ; white
 HITW          = 12         ; hit box half-width (pixels)
@@ -209,9 +212,11 @@ main_loop                       ; main loop: idles on frame_ready flag, then dis
         jsr update_bullets      ; move player bullets right; deactivate when off screen
         jsr check_hits          ; test player bullets vs enemies/boss; score kills, trigger explosions
         jsr check_player_hit    ; test enemy bullets + enemy bodies vs player; trigger PS_EXPLODE if hit
+        jsr pickup_update       ; drift, blink, collect
         jsr sound_update        ; advance all active SID effects one frame (frequency sweep, envelope)
         jsr draw_hud            ; render score (BCD->digits) and lives count into HUD rows of both buffers
         jsr stage_hud           ; blink the STAGE label at a stage start
+        jsr combo_hud           ; combo clock, extra ships, multiplier and power icons
         jsr sort_sprites        ; sort virtual sprite array by Y for multiplexer
         jsr build_schedule      ; populate mux IRQ trigger table from sorted virtual sprites
         jmp main_loop           ; loop forever; frame pacing is IRQ-driven via frame_ready flag
@@ -845,7 +850,7 @@ sp_nopark                        ; join: park gating done; set up mux schedule p
         ldx #0                   ; default: front bank 0 starts at schedule array index 0
         lda schFront             ; which double-buffer bank (0 or 1) is the live front schedule?
         beq sp_base0             ; front==0: base index stays 0
-        ldx #15                  ; front==1: second bank occupies array indices 15..29
+        ldx #NSLOTS             ; second half of the schedule arrays
 sp_base0                         ; X = base index of the live front schedule bank
         stx muxIdx               ; muxIdx = first schedule entry to program this frame
         ldy schFront             ; index into schCount by bank (0 or 1)
@@ -1124,7 +1129,7 @@ pu_explode_end                  ; explosion timer reached zero: check remaining 
         rts                     ; return; player is now PS_INVULN
 pu_gameover                     ; no lives left: record score, tear down play state, enter GS_OVER
         jsr score_insert         ; record the run before tearing the game down
-        jsr clear_actors         ; park all 15 virtual sprite slots
+        jsr clear_actors         ; park all 16 virtual sprite slots
         lda #0                  ; prepare zero: silence all hardware sprites
         sta SPENA                ; blank all hardware sprites (starfield + GAME OVER only)
         ; (HUD band is wiped on the first over_update frame, not here: draw_hud
@@ -1173,7 +1178,7 @@ pu_normal_play                  ; ALIVE or INVULN: scan keys, apply movement, wr
         bne pu_not_up           ; bit set = key NOT pressed (C64 matrix: 0=pressed, 1=released)
         lda player_y            ; I held: load current Y pixel position
         sec                     ; set carry for subtraction
-        sbc #2                  ; move up 2 pixels per frame
+        sbc shipSpeed           ; 2, or 3 with the speed pickup
         sta player_y            ; store updated Y (clamped below by clamp_player)
 pu_not_up                       ; I not held: check for downward input
         lda keyrow4             ; reload row 4 key state
@@ -1181,7 +1186,7 @@ pu_not_up                       ; I not held: check for downward input
         bne pu_not_down         ; bit set = K NOT pressed
         lda player_y            ; K held: load current Y
         clc                     ; clear carry for addition
-        adc #2                  ; move down 2 pixels per frame
+        adc shipSpeed           ; 2, or 3 with the speed pickup
         sta player_y            ; store updated Y
 pu_not_down                     ; vertical movement applied: check horizontal input
 
@@ -1191,7 +1196,7 @@ pu_not_down                     ; vertical movement applied: check horizontal in
         bne pu_not_left         ; bit set = J NOT pressed
         lda player_x            ; J held: load X low byte (player uses 9-bit X: hi:lo)
         sec                     ; set carry for 16-bit subtraction
-        sbc #2                  ; subtract 2 from low byte: move left 2 pixels
+        sbc shipSpeed           ; 2, or 3 with the speed pickup
         sta player_x            ; store updated X low byte
         lda player_x_hi         ; load X high bit (9th bit, 0 or 1)
         sbc #0                  ; propagate borrow from low byte into high bit
@@ -1202,7 +1207,7 @@ pu_not_left                     ; J not held: check right movement
         bne pu_not_right        ; bit set = L NOT pressed
         lda player_x            ; L held: load X low byte
         clc                     ; clear carry for 16-bit addition
-        adc #2                  ; add 2 to low byte: move right 2 pixels
+        adc shipSpeed           ; 2, or 3 with the speed pickup
         sta player_x            ; store updated X low byte
         lda player_x_hi         ; load X high bit
         adc #0                  ; propagate carry into high bit (9-bit X: handles crossing 256)
@@ -1263,8 +1268,12 @@ player_respawn                  ; subroutine: place player at start position, en
 ; player_hit: only acts when ALIVE. lose a life, start explosion.
 player_hit                      ; subroutine: register one hit when player is ALIVE
         lda playerState         ; check current player state
-        bne ph_ret              ; nonzero = already exploding or invulnerable: ignore hit
-        dec lives               ; decrement remaining lives (will be tested on explosion end)
+        bne ph_ret              ; exploding or invulnerable: ignore
+        lda pwShield            ; shield on?
+        beq ph_hurt             ; no
+        jmp shield_break        ; it takes the hit (returns for us)
+ph_hurt dec lives               ; lose a ship
+        jsr power_loss          ; and its powers and the combo
         lda #PS_EXPLODE         ; enter PS_EXPLODE state (value 1): frozen, blinking
         sta playerState         ; write explosion state
         lda #PEXPLODE_FRAMES    ; load explosion animation duration (frames)
@@ -1376,20 +1385,20 @@ cph_ret                         ; no hit detected this frame
         rts                     ; return; player unharmed this frame
 
 ; ---------------------------------------------------------------------
-; clear_actors: park all 15 virtual sprite slots (vsActive=0, vsY=255).
+; clear_actors: park all 16 virtual sprite slots (vsActive=0, vsY=255).
 ; Called from pu_gameover when entering GS_OVER.
 ; ---------------------------------------------------------------------
-clear_actors                    ; subroutine: deactivate all 15 virtual sprite slots
+clear_actors                    ; subroutine: deactivate all 16 virtual sprite slots
         ldx #0                  ; start clearing from virtual sprite slot 0
-ca_loop cpx #15                 ; cleared all 15 virtual sprite slots?
+ca_loop cpx #NSLOTS             ; all slots done?
         bcs ca_done             ; yes: done clearing
         lda #0                  ; prepare inactive flag
         sta vsActive,x          ; mark slot X as inactive (no sprite rendered)
         lda #255                ; Y=255: well below the visible screen (sprites 21 px tall)
         sta vsY,x               ; park sprite Y off-screen so multiplexer won't schedule it
         inx                     ; advance to next slot
-        jmp ca_loop             ; loop over all 15 slots
-ca_done rts                     ; all 15 slots cleared; mux will produce an empty schedule
+        jmp ca_loop             ; loop over all 16 slots
+ca_done rts                     ; all 16 slots cleared; mux will produce an empty schedule
 
 ; ---------------------------------------------------------------------
 ; score_insert: place the finished run's score into the top-5 table.
@@ -1523,10 +1532,10 @@ park_mux_sprites                ; subroutine: park hw sprites 1-7 off-screen eac
         rts                     ; return; all mux hw sprite slots parked off-screen
 
 ; =====================================================================
-;  SORT_SPRITES: insertion-sort sortIdx[0..14] ascending by vsY[sortIdx[i]]
+;  SORT_SPRITES: insertion-sort sortIdx[0..15] ascending by vsY[sortIdx[i]]
 ;  Outer index kept in ss_x (memory) to avoid X clobbering across inner loop.
 ; =====================================================================
-sort_sprites                    ; subroutine: Y-sort 15 virtual sprite slots for multiplexer
+sort_sprites                    ; subroutine: Y-sort 16 virtual sprite slots for multiplexer
         ; --- flicker fairness: rotate sortIdx left by 1 each frame before
         ;     sorting. The insertion sort below is STABLE (stops on ==), so
         ;     this only permutes the order of EQUAL-Y entries -> on a band that
@@ -1540,49 +1549,37 @@ fk_rot                          ; rotation loop: shift sortIdx[0..13] left by on
         lda sortIdx+1,x         ; sortIdx[i] = sortIdx[i+1]
         sta sortIdx,x           ; shift entry left: every element moves one position toward front
         inx                     ; i++
-        cpx #14                 ; stop after writing sortIdx[13] (we never read past sortIdx[14])
+        cpx #NSLOTS-1           ; last entry reached?
         bne fk_rot              ; loop for indices 0..13
         lda tmpSlot             ; recover the old sortIdx[0]
-        sta sortIdx+14          ; old [0] -> [14]: rotation complete; tie order promoted by one
+        sta sortIdx+NSLOTS-1    ; old [0] -> last
         lda #1                  ; insertion sort starts at element 1 (element 0 is trivially sorted)
         sta ss_x                ; store outer loop index in memory (X register is used by inner loop)
-ss_outer                        ; outer loop: i = 1..14 (elements to insert into sorted portion)
-        lda ss_x                ; load outer loop index (i)
-        cmp #15                 ; have we processed all 15 virtual sprite slots?
-        bcs ss_done             ; yes: sort complete
-        ldx ss_x                ; X = i (index into sortIdx)
-        lda sortIdx,x           ; load the virtual slot number at position i
-        sta tmpSlot             ; key slot: save the slot being inserted into the sorted portion
-        tay                     ; Y = key slot number (index into vsY array)
-        lda vsY,y               ; load vsY[key slot]: the Y coordinate of the key element
-        sta sortKey             ; key value
-        lda ss_x                ; load outer index
-        sta sortJ               ; j = outer index: inner loop starts here and shifts leftward
-ss_inner                        ; inner loop: shift sorted elements right while they exceed key Y
-        lda sortJ               ; load inner index j
-        beq ss_place            ; j==0 -> place
-        tax                     ; X = j
-        dex                     ; j-1
-        lda sortIdx,x           ; slot at j-1
-        tay                     ; Y = slot number at position j-1
-        lda vsY,y               ; vsY[sortIdx[j-1]]
-        cmp sortKey             ; compare left-neighbour Y against key Y
-        bcc ss_place            ; vsY[j-1] < key -> place here
-        beq ss_place            ; vsY[j-1] == key: stable sort, don't swap equals, place here
-        ; sortIdx[j] = sortIdx[j-1]
-        lda sortIdx,x           ; value at j-1: neighbour is larger, shift it right to make room
-        ldy sortJ               ; Y = j (destination index)
-        sta sortIdx,y           ; sortIdx[j] = sortIdx[j-1]: shift element right
-        dec sortJ               ; j--: continue shifting leftward
-        jmp ss_inner            ; keep shifting until correct position found
-ss_place                        ; insertion position found at sortJ: write key slot there
-        ldx sortJ               ; X = j: the insertion position found by inner loop
-        lda tmpSlot             ; load the key slot that was being inserted
-        sta sortIdx,x           ; place key slot at its correct sorted position
-        inc ss_x                ; advance outer index to next unsorted element
-        jmp ss_outer            ; process next element
-ss_done                         ; all 15 slots sorted ascending by vsY: mux reads top-to-bottom
-        rts                     ; return; sortIdx[0..14] ordered for multiplexer
+ss_outer
+        ldx ss_x                ; entry to place
+        lda sortIdx,x           ; its slot
+        sta tmpSlot             ; keep it
+        tay                     ; as index
+        lda vsY,y               ; its Y
+        sta sortKey             ; key to compare with
+ss_inner
+        ldy sortIdx-1,x         ; slot one position up
+        lda vsY,y               ; its Y
+        cmp sortKey             ; compare with the key
+        bcc ss_place            ; smaller: this is the place
+        beq ss_place            ; equal: keep their order (the sort must be stable)
+        tya                     ; larger:
+        sta sortIdx,x           ; move it down
+        dex                     ; one position up
+        bne ss_inner            ; until the top
+ss_place
+        lda tmpSlot             ; the slot we kept
+        sta sortIdx,x           ; goes here
+        inc ss_x                ; next entry
+        lda ss_x                ; position
+        cmp #NSLOTS             ; all sorted?
+        bcc ss_outer            ; no
+        rts                     ; sorted by Y, top to bottom
 
 ; =====================================================================
 ;  BUILD_SCHEDULE: emit active sprites from sortIdx (Y order) into the
@@ -1596,17 +1593,17 @@ build_schedule                  ; entry: build back schedule from Y-sorted virtu
         lda schFront            ; load current front buffer index (0 or 1)
         eor #1                  ; toggle: back = 1-front (the buffer safe to write this frame)
         sta schBack             ; schBack = index of the buffer we may freely write this frame
-        ; write index -> schBackBase (base = 0 or 15)
+        ; write index -> schBackBase (base = 0 or 16)
         ldx #0                  ; assume back==0: schedule arrays start at offset 0
         lda schBack             ; reload back index to decide which half of the arrays to use
         beq bs_base0            ; back==0: base offset stays 0, skip adjustment
-        ldx #15                 ; back==1: base offset = 15 (second half of 30-entry arrays)
-bs_base0                        ; X = correct base offset (0 or 15) for this frame's back buffer
+        ldx #NSLOTS             ; buffer 1 starts here
+bs_base0                        ; X = correct base offset (0 or 16) for this frame's back buffer
         stx schBackBase         ; schBackBase = write pointer into back-buffer schedule arrays
         stx bsBase              ; bsBase = starting write pointer; used below to count emits
-        ldy #0                  ; sortIdx position 0..14
+        ldy #0                  ; sortIdx position 0..15
 bs_loop                         ; per-sprite: walk Y-sorted virtual sprite list from top to bottom
-        cpy #15                 ; processed all 15 sorted virtual sprite slots?
+        cpy #NSLOTS             ; all slots looked at?
         bcs bs_end              ; yes: schedule is complete for this frame
         lda sortIdx,y           ; load virtual slot number at sorted position Y (top-to-bottom)
         sta tmpSlot             ; stash slot number; Y register will be reused for array indexing
@@ -1653,13 +1650,13 @@ bs_skip                         ; rejoin here for inactive slots and overflow-dr
         ldy sortJ               ; restore sortIdx position counter
         iny                     ; advance to next sorted virtual sprite
         jmp bs_loop             ; loop back to process remaining sprites
-bs_end                          ; all 15 virtual sprite slots have been walked
+bs_end                          ; all 16 virtual sprite slots have been walked
         ; count = schBackBase - base
         lda schBackBase         ; final write pointer (= base + number of entries emitted)
         ldx schBack             ; which buffer was the back this frame?
         beq bs_cnt0             ; back==0: count = schBackBase directly (base was 0)
-        sec                     ; back==1: must subtract base offset 15 to get true count
-        sbc #15                 ; count = schBackBase - 15 (active entries in this schedule)
+        sec                     ; back==1: must subtract base offset 16 to get true count
+        sbc #NSLOTS             ; minus the start of buffer 1
 bs_cnt0                         ; A = number of active sprite entries emitted into back buffer
         ldx schBack             ; reload back buffer index (A may have changed after SBC above)
         sta schCount,x          ; schCount[back] = entry count; mux_irq reads this next frame
@@ -1672,6 +1669,21 @@ bs_cnt0                         ; A = number of active sprite entries emitted in
 ; a boss piece or an enemy bullet: drop one of the last 7 entries and retry.
 ; Which shot goes alternates every frame, so shots flicker instead of vanishing.
 bs_full                         ; band is full
+        lda vsPtr,x             ; is it a side shot itself?
+        cmp #SPR_SIDE           ; those go first
+        beq bs_drop             ; yes: hide this one
+        lda pwSpread            ; can there be side shots at all?
+        beq bs_plain            ; no
+        lda #7                  ; entries to look at
+        sta bsTry               ; countdown
+        ldy schBackBase         ; one past the newest entry
+bs_side dey                     ; one entry older
+        lda schPtr,y            ; its shape
+        cmp #SPR_SIDE           ; a side shot?
+        beq bs_shift            ; yes: take its place
+        dec bsTry               ; all 7 checked?
+        bne bs_side             ; no: keep looking
+bs_plain                        ; none: a plain shot has to go
         lda #7                  ; entries to look at
         sta bsTry               ; countdown
         lda schBack             ; 0, 1, 0, 1... from frame to frame
@@ -1771,6 +1783,18 @@ ub_mloop                        ; per-bullet movement loop over slots 0..5
         bcs ub_done             ; X >= 6: all slots processed, exit movement loop
         lda vsActive,x          ; is this bullet slot live?
         beq ub_mnext            ; slot inactive: skip movement for this slot
+        lda vsVY,x              ; side shot of a spread?
+        beq ub_right            ; no: straight
+        clc                     ; clear carry for add
+        adc vsY,x               ; drift up or down
+        sta vsY,x               ; new height
+        cmp #68                 ; reached the HUD?
+        bcc ub_kill             ; yes: gone
+        cmp #240                ; reached the ground?
+        bcs ub_kill             ; yes: gone
+        dec vsExplodeTimer,x    ; short range
+        beq ub_kill             ; used up
+ub_right                        ; everything flies right
         lda vsXlo,x             ; load bullet X lo byte for movement
         clc                     ; clear carry for 16-bit addition
         adc #SHOT_SPEED         ; move right
@@ -1806,7 +1830,7 @@ spawn_player_bullet             ; entry: find free player bullet slot and spawn 
         ldx #0                  ; begin linear search from slot 0 (first player bullet slot)
 spb_find                        ; scan for a free (inactive) slot
         cpx #6                  ; all 6 player bullet slots checked?
-        bcs spb_none            ; X >= 6: all slots occupied, cannot fire this frame
+        bcs spb_full            ; none free
         lda vsActive,x          ; is this slot already in use?
         beq spb_do              ; active==0: this slot is free, use it
         inx                     ; slot occupied: try the next one
@@ -1832,17 +1856,21 @@ spb_do                          ; free slot found at X: initialise and activate 
         sta vsPtr,x             ; shot or beam shape
         lda #1                  ; active flag value
         sta vsActive,x          ; mark slot as live (bullet is now active and will be moved)
+        lda #0                  ; straight, no drift
+        sta vsVY,x              ; (spread_shots changes it)
         jsr sfx_fire            ; trigger SID laser sound effect (sawtooth sweep on V1)
 spb_none                        ; no free slot found (or bullet just spawned): return either way
         rts                     ; return to fire_normal_shot or fire_beam
+spb_full
+        jmp take_side           ; use a side shot's slot if there is one
 
 fire_normal_shot                ; set up a normal (yellow, non-piercing) bullet then spawn it
         lda #7                  ; yellow; sprite color index 7 = yellow on C64
         sta bulColor            ; set bullet color to yellow for normal tap-fire shot
         lda #0                  ; zero = no expansion, non-piercing
         sta bulExpand           ; 0 = plain shot: normal shape, no piercing
-        jsr spawn_player_bullet ; find a free slot and spawn the bullet at the ship nose
-        rts                     ; return to update_bullets
+        jsr spawn_player_bullet ; the straight one
+        jmp spread_shots        ; two more with the spread pickup (returns for us)
 
 fire_beam                       ; set up a charged beam (BEAM_COLOR, piercing) bullet then spawn it
         lda #BEAM_COLOR         ; load beam color constant (distinctive color, different from normal)
@@ -1968,7 +1996,7 @@ ch_bnext                        ; outer loop advance: try next bullet slot
 ch_done                         ; all bullet/enemy pair checks complete
         rts                     ; return to main_loop
 
-; kill_enemy_y: Y = enemy slot. Explode + SFX + BCD score.
+; kill_enemy_y: Y = enemy slot. Explode + SFX, then combo_kill (points, pickup).
 ; Preserves X and Y.
 kill_enemy_y                    ; entry: put enemy slot Y into exploding state and award score
         lda #1                  ; explosion state value = 1
@@ -1989,21 +2017,7 @@ kill_enemy_y                    ; entry: put enemy slot Y into exploding state a
         ;     <3-byte BCD add> -- safely add SCORE_PER_KILL across the 3 score bytes.
         ;     PLP  -- atomically restore original I and D flags: clears D=0 and restores IRQ
         ;             enable simultaneously; there is no gap where D=1 and IRQs are enabled.
-        php                     ; push processor status: saves I and D flags for PLP restoration
-        sei                     ; disable maskable IRQs: raster IRQ blocked while D flag is set
-        sed                     ; set D flag: switch CPU to BCD mode (ADC produces packed-BCD results)
-        clc                     ; clear carry before first BCD byte addition
-        lda score               ; load BCD score byte 0 (packed ones/tens digit pair)
-        adc #SCORE_PER_KILL     ; BCD add kill-point bonus (e.g. $10 = 10 pts in BCD)
-        sta score               ; store updated score lo byte
-        lda score+1             ; load BCD score byte 1 (packed hundreds/thousands digit pair)
-        adc #0                  ; propagate BCD carry from lo byte into mid byte
-        sta score+1             ; store updated score mid byte
-        lda score+2             ; load BCD score byte 2 (packed ten-K/hundred-K digit pair)
-        adc #0                  ; propagate BCD carry from mid byte into hi byte
-        sta score+2             ; store updated score hi byte
-        plp                     ; restore flags atomically: exits BCD mode and re-enables IRQs together
-        rts                     ; return to check_hits; X and Y preserved throughout
+        jmp combo_kill          ; combo, points, pickup (returns for us)
 ; =====================================================================
 ;  SCROLL STEP  (once per frame)
 ;  - always: build a slice of the back buffer
@@ -2310,6 +2324,9 @@ SP0COL  = $d027              ; sprite 0 color register (bit-pair 10 in MCM; only
 SP1COL  = $d028              ; sprite 1 color register
 
 PLAYER_PTR = 208             ; $3400 / 64
+SHIELD_PTR = PLAYER_PTR+1    ; the ship with its shield
+SPR_PICK   = pk_spread/64    ; 4 pickup shapes: spread, speed, shield, bonus
+SPR_SIDE   = SPR_PICK+4      ; side shot of a spread
 ; shapes of the multiplexed sprites: blocks from spr_shot on, in this order
 SPR_SHOT   = spr_shot/64
 SPR_BEAM   = SPR_SHOT+1
@@ -2457,7 +2474,7 @@ bc_upper                            ; loop: copy uppercase bitmap data for title
         lda upper_glyphs,x          ; load one pixel row from uppercase glyph table
         sta CHARSET + 39*8, x       ; write into charset at code 39 onward (title-screen letter set)
         inx                         ; next byte
-        cpx #112                ; copied all 112 bytes? (14 glyphs x 8 rows)
+        cpx #144                ; 18 glyphs of 8 bytes?
         bne bc_upper                ; no: continue
         rts                         ; charset RAM fully populated; return
 
@@ -2681,6 +2698,10 @@ upper_glyphs                     ; 8x8 uppercase bitmaps, codes 39-50 (A E F G I
         !byte %00111100,%01100110,%01100000,%01100000,%01100000,%01100110,%00111100,%00000000  ; 50 C
         !byte %01111100,%01100110,%01100110,%01111100,%01100110,%01100110,%01111100,%00000000  ; 51 B
         !byte %00000000,%11111111,%11111111,%11111111,%11111111,%11111111,%11111111,%00000000  ; 52 health bar
+        !byte %00000000,%01100110,%00111100,%00011000,%00111100,%01100110,%00000000,%00000000  ; 53 x (multiplier)
+        !byte %00000110,%00011000,%01100000,%01111110,%01100000,%00011000,%00000110,%00000000  ; 54 spread icon
+        !byte %00000000,%11001100,%01100110,%00110011,%01100110,%11001100,%00000000,%00000000  ; 55 speed icon
+        !byte %01111110,%01111110,%01111110,%01111110,%00111100,%00011000,%00000000,%00000000  ; 56 shield icon
 
 ; HUD label strings (screen codes; space = code 0)
 ; Codes reference digit_glyphs (16-25), letter_glyphs (26-38), upper_glyphs (39-50).
@@ -3267,23 +3288,47 @@ player_sprite                    ; 24x21 multicolor wedge pointing right (01=eng
         !byte $00,$00,$00   ; row 20 — blank (bottom margin)
         !byte $00           ; pad to 64 bytes (byte 64 of sprite block)
 
+ship_shield ; the ship with its shield (block 209)
+        !byte $00,$00,$00   ; ............
+        !byte $0a,$aa,$80   ; ..#######...
+        !byte $00,$00,$28   ; .........##.
+        !byte $00,$00,$02   ; ...........#
+        !byte $00,$00,$02   ; ...........#
+        !byte $a0,$00,$02   ; ##.........#
+        !byte $aa,$00,$02   ; ####.......#
+        !byte $6a,$a0,$02   ; y#####.....#
+        !byte $6a,$ea,$00   ; y###r###....
+        !byte $6a,$fa,$a8   ; y###rr#####.
+        !byte $6a,$fa,$aa   ; y###rr######
+        !byte $6a,$fa,$a8   ; y###rr#####.
+        !byte $6a,$ea,$00   ; y###r###....
+        !byte $6a,$a0,$02   ; y#####.....#
+        !byte $aa,$00,$02   ; ####.......#
+        !byte $a0,$00,$02   ; ##.........#
+        !byte $00,$00,$02   ; ...........#
+        !byte $00,$00,$02   ; ...........#
+        !byte $00,$00,$28   ; .........##.
+        !byte $0a,$aa,$80   ; ..#######...
+        !byte $00,$00,$00   ; ............
+        !byte 0
+
 ; =====================================================================
 ;  VIRTUAL SPRITE TABLE + MUX STATE  (free space $3480-$37FF, below BUF_B $3800)
 ; =====================================================================
 * = $3480                        ; runtime data block: MUST end below BUF_B at $3800 (hard ceiling)
-vsXlo    !fill 15,0       ; virtual sprite X low (9-bit X = vsXhi:vsXlo)
-vsXhi    !fill 15,0       ; virtual sprite X bit8 (0/1)
-vsY      !fill 15,255     ; virtual sprite Y (255 = parked/inactive sorts last)
-vsColor  !fill 15,0       ; per-slot color (the one that is not shared)
-vsActive !fill 15,0       ; 0=free, 1=live
-vsVY     !fill 15,0       ; signed vertical velocity
-vsPattern !fill 15,0       ; 0=straight 1=sine 2=zigzag
-vsPhase   !fill 15,0       ; sine table index
-vsState   !fill 15,0       ; 0=alive 1=exploding
-vsExplodeTimer !fill 15,0  ; frames left in explosion
-vsBaseY   !fill 15,0       ; sine vertical center
-vsExpand !fill 15,0        ; 1 = piercing charge beam; 0 = normal
-vsPtr    !fill 15,SPR_SHOT ; shape (sprite block number)
+vsXlo    !fill NSLOTS,0       ; virtual sprite X low (9-bit X = vsXhi:vsXlo)
+vsXhi    !fill NSLOTS,0       ; virtual sprite X bit8 (0/1)
+vsY      !fill NSLOTS,255     ; virtual sprite Y (255 = parked/inactive sorts last)
+vsColor  !fill NSLOTS,0       ; per-slot color (the one that is not shared)
+vsActive !fill NSLOTS,0       ; 0=free, 1=live
+vsVY     !fill NSLOTS,0       ; signed vertical velocity
+vsPattern !fill NSLOTS,0       ; 0=straight 1=sine 2=zigzag
+vsPhase   !fill NSLOTS,0       ; sine table index
+vsState   !fill NSLOTS,0       ; 0=alive 1=exploding
+vsExplodeTimer !fill NSLOTS,0  ; frames left in explosion
+vsBaseY   !fill NSLOTS,0       ; sine vertical center
+vsExpand !fill NSLOTS,0        ; 1 = piercing charge beam; 0 = normal
+vsPtr    !fill NSLOTS,SPR_SHOT ; shape (sprite block number)
 spawnTimer !byte 30                   ; frames until next enemy wave spawn
 enemyFireTimer !byte 30               ; countdown to next enemy bullet shot
 enemyFireIndex !byte 6                ; which virtual slot (6-10) fires next round-robin
@@ -3297,14 +3342,14 @@ sineTable                        ; 64-entry signed sine (+/-16): enemy sine path
         !byte $10,$10,$10,$0f,$0f,$0e,$0d,$0c,$0b,$0a,$09,$08,$06,$05,$03,$02  ; Q2 descent (+16→0)
         !byte $00,$fe,$fd,$fb,$fa,$f8,$f7,$f6,$f5,$f4,$f3,$f2,$f1,$f1,$f0,$f0  ; Q3 descent (0→-16)
         !byte $f0,$f0,$f0,$f1,$f1,$f2,$f3,$f4,$f5,$f6,$f7,$f8,$fa,$fb,$fd,$fe  ; Q4 ascent (-16→0)
-sortIdx  !byte 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14   ; slot order by Y (persists, re-sorted)
-; schedule double buffer: buffer 0 = entries 0..14, buffer 1 = entries 15..29
+sortIdx  !byte 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15   ; slot order by Y (persists, re-sorted)
+; schedule double buffer: buffer 0 = entries 0..15, buffer 1 = entries 16..31
 ; The mux IRQ reads the "front" bank while the main loop writes the "back" bank — no tear.
-schY     !fill 30,0                   ; mux schedule: Y position per entry (both banks)
-schXlo   !fill 30,0                   ; mux schedule: X low byte
-schXhi   !fill 30,0                   ; mux schedule: X high bit (bit 8)
-schColor !fill 30,0                   ; mux schedule: sprite color
-schPtr   !fill 30,SPR_SHOT       ; per-schedule-entry shape (parallels schColor)
+schY     !fill NSLOTS*2,0                   ; mux schedule: Y position per entry (both banks)
+schXlo   !fill NSLOTS*2,0                   ; mux schedule: X low byte
+schXhi   !fill NSLOTS*2,0                   ; mux schedule: X high bit (bit 8)
+schColor !fill NSLOTS*2,0                   ; mux schedule: sprite color
+schPtr   !fill NSLOTS*2,SPR_SHOT       ; per-schedule-entry shape (parallels schColor)
 schCount !byte 0,0        ; [buffer] live count (index 0=bank0, 1=bank1)
 schFront !byte 0          ; buffer the IRQ reads (0/1)
 ; multiplex IRQ state
@@ -3439,6 +3484,125 @@ glyph_P     ; block 246 (21 rows × 3 + 1 pad = 64 bytes)
         !byte $00,$00,$00, $00,$00,$00, $00,$00,$00              ; rows 15-17 blank
         !byte $00,$00,$00, $00,$00,$00, $00,$00,$00              ; rows 18-20 blank
         !byte $00                                                 ; pad to 64 bytes
+
+; =====================================================================
+;  PICKUP SHAPES AND SIDE SHOT (blocks 247-251), after the title letters
+; =====================================================================
+pk_spread   ; pickup: spread shot
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $0a,$aa,$a0   ; ..########..
+        !byte $28,$00,$28   ; .##......##.
+        !byte $80,$00,$02   ; #..........#
+        !byte $80,$01,$52   ; #......yyy.#
+        !byte $80,$15,$02   ; #....yyy...#
+        !byte $81,$50,$02   ; #..yyy.....#
+        !byte $85,$55,$52   ; #.yyyyyyyy.#
+        !byte $81,$50,$02   ; #..yyy.....#
+        !byte $80,$15,$02   ; #....yyy...#
+        !byte $80,$01,$52   ; #......yyy.#
+        !byte $80,$00,$02   ; #..........#
+        !byte $28,$00,$28   ; .##......##.
+        !byte $0a,$aa,$a0   ; ..########..
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte 0
+pk_speed    ; pickup: speed
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $0a,$aa,$a0   ; ..########..
+        !byte $28,$00,$28   ; .##......##.
+        !byte $80,$00,$02   ; #..........#
+        !byte $85,$05,$02   ; #.yy..yy...#
+        !byte $81,$41,$42   ; #..yy..yy..#
+        !byte $80,$50,$52   ; #...yy..yy.#
+        !byte $80,$50,$52   ; #...yy..yy.#
+        !byte $81,$41,$42   ; #..yy..yy..#
+        !byte $85,$05,$02   ; #.yy..yy...#
+        !byte $80,$00,$02   ; #..........#
+        !byte $80,$00,$02   ; #..........#
+        !byte $28,$00,$28   ; .##......##.
+        !byte $0a,$aa,$a0   ; ..########..
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte 0
+pk_shield   ; pickup: shield
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $0a,$aa,$a0   ; ..########..
+        !byte $28,$00,$28   ; .##......##.
+        !byte $80,$00,$02   ; #..........#
+        !byte $85,$55,$52   ; #.yyyyyyyy.#
+        !byte $85,$55,$52   ; #.yyyyyyyy.#
+        !byte $85,$55,$52   ; #.yyyyyyyy.#
+        !byte $85,$55,$52   ; #.yyyyyyyy.#
+        !byte $81,$55,$42   ; #..yyyyyy..#
+        !byte $80,$55,$02   ; #...yyyy...#
+        !byte $80,$14,$02   ; #....yy....#
+        !byte $80,$00,$02   ; #..........#
+        !byte $28,$00,$28   ; .##......##.
+        !byte $0a,$aa,$a0   ; ..########..
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte 0
+pk_bonus    ; pickup: bonus points
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $0a,$aa,$a0   ; ..########..
+        !byte $28,$00,$28   ; .##......##.
+        !byte $80,$00,$02   ; #..........#
+        !byte $80,$14,$02   ; #....yy....#
+        !byte $80,$14,$02   ; #....yy....#
+        !byte $85,$55,$52   ; #.yyyyyyyy.#
+        !byte $81,$55,$42   ; #..yyyyyy..#
+        !byte $80,$55,$02   ; #...yyyy...#
+        !byte $81,$55,$42   ; #..yyyyyy..#
+        !byte $85,$00,$52   ; #.yy....yy.#
+        !byte $80,$00,$02   ; #..........#
+        !byte $28,$00,$28   ; .##......##.
+        !byte $0a,$aa,$a0   ; ..########..
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte 0
+spr_side    ; side shot of a spread
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$2a,$00   ; .....###....
+        !byte $03,$aa,$00   ; ...r####....
+        !byte $00,$2a,$00   ; .....###....
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte 0
 
 ; =====================================================================
 ;  BACKGROUND MUSIC  (ported from musical_score.asm — Dies Irae battle
@@ -3726,15 +3890,15 @@ mus_drum_data                    ; drum stream: (hit,duration) pairs — 1=kick 
 ;  below, indexed by `level` (0..7; stage 9+ stays on the last column).
 ; =====================================================================
 ;                stage:  1   2   3   4   5   6   7   8+
-lvSpeed     !byte   4,  4,  4,  5,  5,  6,  7,  8   ; enemy speed in HALF pixels/frame
-lvGap       !byte 110,95, 80, 70, 60, 52, 45, 40   ; frames between formations
+lvSpeed     !byte   4,  4,  5,  6,  7,  8,  9, 10   ; enemy speed in HALF pixels/frame
+lvGap       !byte 110, 95, 70, 58, 48, 42, 37, 33   ; frames between formations
 lvWaves     !byte   5,  6,  6,  7,  7,  8,  8,  9   ; formations before the boss
 lvWaveLo    !byte   0,  1,  2,  4,  6,  8,  8,  8   ; first of the 8 waves this stage picks from
-lvFire      !byte  70, 58, 48, 40, 34, 28, 22, 18   ; frames between enemy shots
+lvFire      !byte  70, 58, 40, 31, 25, 20, 16, 14   ; frames between enemy shots
 lvAimMask   !byte   3,  1,  1,  0,  0,  0,  0,  0   ; shotCount AND this = 0 -> aimed (3 = every 4th shot, 0 = all)
-lvBulSpd    !byte   3,  3,  3,  4,  4,  4,  5,  5   ; enemy bullet speed (keep above enemy speed)
-lvBossHP    !byte  10, 13, 16, 18, 20, 22, 25, 28   ; boss hit points (max 28 = full HUD bar)
-lvBossRate  !byte  75, 66, 58, 50, 44, 38, 32, 28   ; frames between boss attacks
+lvBulSpd    !byte   3,  3,  4,  4,  5,  5,  6,  6   ; enemy bullet speed (keep above enemy speed)
+lvBossHP    !byte  10, 13, 17, 20, 23, 25, 27, 28   ; boss hit points (max 28 = full HUD bar)
+lvBossRate  !byte  75, 66, 51, 42, 35, 29, 26, 24   ; frames between boss attacks
 LV_MAX = 7
 
 ; --- formation shapes: 5 members each, Y offset and frames until the NEXT member ---
@@ -3858,6 +4022,7 @@ label_boss  !byte 51,45,26,26           ; "BOSS"
 ; stage_reset: first stage of a new run. stage_begin: set up `level`.
 ; ---------------------------------------------------------------------
 stage_reset
+        jsr run_reset           ; no powers, no combo, first extra ship to come
         lda #0                  ; back to the easiest difficulty column
         sta level               ; level = 0
         sta frameCnt            ; restart the half-pixel frame counter
@@ -3869,6 +4034,8 @@ stage_reset
         ora #1                  ; 0 would lock the generator
         sta rngSeed             ; seed is now guaranteed non-zero
 stage_begin
+        lda #255                ; the first formation takes a while:
+        sta comboTimer          ; a combo survives the stage change
         ldy level               ; Y = difficulty column
         lda lvWaves,y           ; formations in this stage
         sta wavesLeft           ; count them down in spawn_enemies
@@ -3961,6 +4128,15 @@ se_new  sta waveId              ; this is the current wave
         tax                     ; index the wave tables
         lda wvCount,x           ; how many members
         sta waveCount           ; all still to spawn
+        tay                     ; members
+        lda waveTag             ; give this formation
+        clc                     ; clear carry for add
+        adc #1                  ; the next number
+        and #7                  ; 0..7
+        sta waveTag             ; its members will carry it
+        tax                     ; index
+        tya                     ; members
+        sta waveAlive,x         ; all still to be shot down
         lda #0                  ; first member
         sta waveMember          ; none spawned yet
 se_member
@@ -4010,6 +4186,8 @@ se_spawn
         lda #0                  ; clear the per-enemy state
         sta vsPhase,x           ; sine phase / charger stage
         sta vsState,x           ; 0 = alive
+        lda waveTag             ; formation number
+        sta vsWave-6,x          ; so a kill counts for the right one
         inc waveMember          ; one more spawned
         dec waveCount           ; one fewer to go
         bne se_ret              ; formation continues after shDelay frames
@@ -4834,17 +5012,13 @@ bd_txt  sta BUF_A+60,x          ; wipe "BOSS", buffer A
         dex                     ; previous letter
         bpl bd_txt              ; until done
         jsr sfx_explosion       ; final boom
-        ; +1000 score bonus, stage number + 1 (BCD, IRQ-safe)
+        ; +1000 points x multiplier, stage number + 1 (BCD, IRQ-safe)
+        lda #0                  ; no tens
+        ldy #BOSS_BONUS         ; hundreds
+        jsr add_score           ; times the multiplier
         php                     ; save the interrupt flag
         sei                     ; an IRQ must not run in decimal mode
         sed                     ; decimal mode
-        clc                     ; clear carry for add
-        lda score+1             ; hundreds and thousands
-        adc #$10                ; +1000
-        sta score+1             ; store it
-        lda score+2             ; top digits
-        adc #0                  ; plus the carry
-        sta score+2             ; store it
         lda stageNum            ; stage number
         cmp #$99                ; two digits is all we show
         beq bd_max              ; stay at 99
@@ -4893,6 +5067,443 @@ sfx_tick
         ora #1                  ; plus gate on
         sta $d412               ; V3 control: start the note
         rts                     ; done
+
+; =====================================================================
+;  COMBO, PICKUPS, EXTRA SHIPS
+;  Combo: every COMBO_STEP kills raise the score multiplier by one (up to
+;  COMBO_MAX). COMBO_TIME frames without a kill, or losing a ship, ends it.
+;  Pickups: shooting down a whole formation drops one, in this order:
+;  spread shot, speed, shield, bonus points. One you already have turns into
+;  bonus points. It uses its own sprite slot (PICKUP_SLOT).
+; =====================================================================
+COMBO_STEP  = 4                 ; kills per step of the multiplier
+COMBO_MAX   = 5                 ; highest multiplier
+COMBO_TIME  = 150               ; frames (3 s) until the combo ends
+COMBO_WARN  = 50                ; it blinks for the last second
+LIFE_FIRST  = $01               ; first extra ship at 10,000 points (BCD ten thousands)
+LIFE_STEP   = $02               ; then every 20,000 more (BCD ten thousands)
+LIFE_FLASH  = 80                ; frames the ship count blinks
+BOSS_BONUS  = $10               ; 1,000 points x multiplier (BCD hundreds)
+PICK_BONUS  = $02               ; 200 points x multiplier (BCD hundreds)
+SPREAD_VY   = 2                 ; side shots: pixels up or down per frame
+SPREAD_LIFE = 18                ; side shots: range in frames
+SHIP_SLOW   = 2                 ; ship speed (pixels/frame)
+SHIP_FAST   = 3                 ; ...with the speed pickup
+SHIELD_GRACE = 75               ; frames you can't be hit after the shield breaks
+PICK_HITW   = 18                ; pickups are easy to catch
+PICK_HITH   = 16
+PICK_COLOR  = 14                ; light blue, blinks white: no enemy looks like that
+PK_SPEED    = 1                 ; pickup types: 0 spread, 1 speed, 2 shield, 3 bonus
+PK_BONUS    = 3
+CH_X        = 53                ; HUD characters: "x", then the three power icons
+CH_ICON     = 54
+
+; --- state (pwSpread, pwSpeed, pwShield must stay in this order) ---
+pwSpread    !byte 0             ; 1 = you have it
+pwSpeed     !byte 0
+pwShield    !byte 0
+shipSpeed   !byte SHIP_SLOW     ; pixels/frame
+comboMult   !byte 1             ; score multiplier 1..COMBO_MAX
+comboNeed   !byte COMBO_STEP    ; kills until it goes up
+comboTimer  !byte 0             ; frames until the combo ends
+nextLife    !byte LIFE_FIRST    ; score for the next extra ship (BCD ten thousands)
+lifeFlash   !byte 0             ; frames the ship count still blinks
+pkType      !byte 0             ; type of the pickup on screen
+pkNext      !byte 0             ; type of the next one
+pkPend      !byte 0             ; height of a pickup waiting for its turn, 0 = none
+pkTick      !byte 0             ; blink clock
+waveTag     !byte 0             ; number (0..7) of the formation being sent
+waveAlive   !fill 8,0           ; per formation: members not shot down yet
+vsWave      !fill 5,0           ; enemy slots 6..10: which formation it belongs to
+ptLo        !byte 0             ; scratch: points to add
+ptHi        !byte 0
+ckX         !byte 0             ; scratch: caller's X and Y
+ckY         !byte 0
+spVY        !byte 0             ; scratch: side shot direction
+spAlt       !byte SPREAD_VY     ; direction of the last single side shot
+spOld       !byte 0             ; scratch: take_side
+spSlot      !byte 0
+
+; run_reset: new run. power_loss: ship lost, powers and combo are gone.
+run_reset
+        lda #LIFE_FIRST         ; first extra ship
+        sta nextLife            ; ten thousands
+        lda #0                  ; zero for the rest
+        sta lifeFlash           ; no blinking
+        sta pkPend              ; nothing waiting
+        ldx #PICKUP_SLOT        ; a pickup left over from the last run
+        jsr ue_despawn          ; goes away
+power_loss
+        lda #0                  ; zero = not owned
+        sta pwSpread            ; single shot
+        sta pwSpeed             ; normal speed
+        sta pwShield            ; no shield
+        sta pkNext              ; next pickup is a spread shot again
+        lda #SHIP_SLOW          ; normal speed
+        sta shipSpeed           ; pixels per frame
+combo_reset
+        lda #1                  ; x1
+        sta comboMult           ; multiplier
+        lda #COMBO_STEP         ; full count to go
+        sta comboNeed           ; until x2
+        rts                     ; done
+
+; ---------------------------------------------------------------------
+; combo_kill: end of kill_enemy_y, Y = enemy slot. Raises the combo, adds
+; the points and drops a pickup if this was the last of its formation.
+; Enemies that ram you or fly past don't count. Keeps X and Y.
+; ---------------------------------------------------------------------
+combo_kill
+        stx ckX                 ; check_hits needs both back
+        sty ckY                 ; enemy slot
+        lda #COMBO_TIME         ; full time again
+        sta comboTimer          ; restart the countdown
+        lda comboMult           ; current multiplier
+        cmp #COMBO_MAX          ; at the top?
+        bcs ck_pts              ; yes: nothing to raise
+        dec comboNeed           ; one kill closer
+        bne ck_pts              ; not there yet
+        lda #COMBO_STEP         ; start counting
+        sta comboNeed           ; for the next step
+        inc comboMult           ; one higher, and this kill already counts
+ck_pts  lda #SCORE_PER_KILL     ; tens
+        ldy #0                  ; no hundreds
+        jsr add_score           ; times the multiplier
+        ldy ckY                 ; enemy slot
+        ldx vsWave-6,y          ; its formation
+        dec waveAlive,x         ; one less to go
+        bne ck_ret              ; not the last one
+        lda vsActive+PICKUP_SLOT; is a pickup still on screen?
+        bne ck_wait             ; yes: this one has to wait
+        lda vsXlo,y             ; drop it where the enemy was
+        sta vsXlo+PICKUP_SLOT   ; X low
+        lda vsXhi,y             ; X bit 8
+        sta vsXhi+PICKUP_SLOT   ; X high
+        lda vsY,y               ; height
+        jsr pick_put            ; choose the type and show it
+        jmp ck_ret              ; done
+ck_wait lda vsY,y               ; remember the height (never 0)
+        sta pkPend              ; pickup_update sends it later
+ck_ret  ldx ckX                 ; restore X
+        ldy ckY                 ; restore Y
+        rts                     ; back to check_hits
+
+; add_score: add A (BCD tens) and Y (BCD hundreds) x the multiplier. Stops at
+; 999999. Interrupts are off for one addition at a time: they must not run in
+; decimal mode, and the sprite multiplexer can't wait for all five.
+add_score
+        sta ptLo                ; low pair of digits
+        sty ptHi                ; middle pair
+        ldx comboMult           ; how many times
+ps_lp   php                     ; save flags
+        sei                     ; no interrupts
+        sed                     ; decimal mode
+        clc                     ; clear carry for add
+        lda score               ; low pair
+        adc ptLo                ; add
+        sta score               ; store
+        lda score+1             ; middle pair
+        adc ptHi                ; add with carry
+        sta score+1             ; store
+        lda score+2             ; high pair
+        adc #0                  ; carry only
+        bcc ps_ok               ; no overflow
+        lda #$99                ; past 999999:
+        sta score               ; hold it there
+        sta score+1             ; all nines
+ps_ok   sta score+2             ; store the high pair
+        plp                     ; decimal off, interrupts as before
+        dex                     ; once more?
+        bne ps_lp               ; until done
+        rts                     ; done
+
+; ---------------------------------------------------------------------
+; pick_put: show the next pickup at height A; its X is already set.
+; ---------------------------------------------------------------------
+pick_put
+        cmp #74                 ; above the ship's reach?
+        bcs pp_low              ; no
+        lda #74                 ; highest
+pp_low  cmp #222                ; below it?
+        bcc pp_y                ; no
+        lda #221                ; lowest
+pp_y    sta vsY+PICKUP_SLOT     ; height
+        lda pkNext              ; this one's type
+        tax                     ; keep it in X
+        clc                     ; clear carry for add
+        adc #1                  ; the one after it
+        and #3                  ; 4 types, round and round
+        sta pkNext              ; for next time
+        cpx #PK_BONUS           ; bonus points?
+        beq pp_type             ; yes
+        lda pwSpread,x          ; do you have this power already?
+        beq pp_type             ; no: offer it
+        ldx #PK_BONUS           ; yes: points instead
+pp_type stx pkType              ; remember the type
+        txa                     ; type
+        clc                     ; clear carry for add
+        adc #SPR_PICK           ; first pickup shape
+        sta vsPtr+PICKUP_SLOT   ; shape
+        lda #PICK_COLOR         ; ring color
+        sta vsColor+PICKUP_SLOT ; set it
+        lda #1                  ; live
+        sta vsActive+PICKUP_SLOT; on screen
+        rts                     ; done
+
+; pickup_update: drift left with the stars, blink, and be collected.
+pickup_update
+        inc pkTick              ; blink clock
+        lda vsActive+PICKUP_SLOT; one on screen?
+        beq pk_none             ; no: maybe one is waiting
+        lda vsXlo+PICKUP_SLOT   ; X low byte
+        bne pk_left             ; no borrow
+        lda vsXhi+PICKUP_SLOT   ; at X = 0?
+        beq pk_off              ; yes: gone
+        dec vsXhi+PICKUP_SLOT   ; borrow
+pk_left dec vsXlo+PICKUP_SLOT   ; one pixel left
+        lda vsXhi+PICKUP_SLOT   ; right part of the screen?
+        bne pk_on               ; yes
+        lda vsXlo+PICKUP_SLOT   ; near the left edge?
+        cmp #8                  ; same limit as the enemies
+        bcs pk_on               ; no
+pk_off  ldx #PICKUP_SLOT        ; missed it
+        jmp ue_despawn          ; remove it (returns for us)
+pk_on   ldy #PICK_COLOR         ; ring color
+        lda pkTick              ; blink clock
+        and #8                  ; every 8 frames
+        beq pk_col              ; normal
+        ldy #1                  ; white
+pk_col  sty vsColor+PICKUP_SLOT ; set it
+        lda playerState         ; is the ship
+        cmp #PS_EXPLODE         ; blowing up?
+        beq pk_ret              ; then it can't collect
+        lda #PICK_HITW          ; generous box
+        sta cphW                ; width
+        lda #PICK_HITH          ; height too
+        sta cphH                ; for cph_overlap
+        ldx #PICKUP_SLOT        ; the pickup
+        jsr cph_overlap         ; touching the ship?
+        bcc pk_ret              ; no
+        jsr ue_despawn          ; collected: remove the sprite
+        ldx pkType              ; what is it?
+        cpx #PK_BONUS           ; points?
+        beq pk_pts              ; yes
+        lda #1                  ; owned
+        sta pwSpread,x          ; switch the power on
+        cpx #PK_SPEED           ; speed?
+        bne pk_ship             ; no
+        lda #SHIP_FAST          ; faster
+        sta shipSpeed           ; from the next frame on
+pk_ship jsr ship_shape          ; the shield shows on the ship
+        jmp sfx_pickup          ; sound (returns for us)
+pk_pts  lda #0                  ; no tens
+        ldy #PICK_BONUS         ; hundreds
+        jsr add_score           ; times the multiplier
+        jmp sfx_pickup          ; sound (returns for us)
+pk_none lda pkPend              ; one waiting?
+        beq pk_ret              ; no
+        ldx bossState           ; boss on screen?
+        bne pk_ret              ; then it waits for the next stage
+        stx pkPend              ; X = 0: not waiting any more
+        ldx #$54                ; it comes in from the right:
+        stx vsXlo+PICKUP_SLOT   ; X = 340
+        ldx #1                  ; bit 8
+        stx vsXhi+PICKUP_SLOT   ; set
+        jmp pick_put            ; A = height (returns for us)
+pk_ret  rts                     ; done
+
+; ship_shape: normal ship, or the one with the shield around it. Keeps X.
+ship_shape
+        lda #PLAYER_PTR         ; plain ship
+        ldy pwShield            ; shield on?
+        beq shs_set             ; no
+        lda #SHIELD_PTR         ; ship with shield
+shs_set sta BUF_A+$3f8          ; sprite 0 pointer, buffer A
+        sta BUF_B+$3f8          ; and buffer B
+        rts                     ; done
+
+; shield_break: from player_hit. The shield takes the hit; you keep the ship,
+; your powers and the combo, and can't be hit for a moment.
+shield_break
+        lda #0                  ; used up
+        sta pwShield            ; no shield
+        lda #PS_INVULN          ; blink like after a respawn
+        sta playerState         ; can't be hit
+        lda #SHIELD_GRACE       ; long enough to get clear of a boss
+        sta playerTimer         ; countdown
+        jsr ship_shape          ; plain ship again
+        lda #$50                ; high
+        sta sfxFreqHi+2         ; start frequency
+        lda #$f8                ; falling fast
+        sta sfxSweepHi+2        ; sweep
+        lda #$10                ; triangle
+        ldy #9                  ; frames
+        jmp sfx_tick            ; play it (returns for us)
+
+; spread_shots: after a normal shot, add two that fan out. The straight shot
+; always comes first. Slots that are free or hold older side shots will do;
+; with just one of them (fast tapping) a single side shot flies, up and down
+; in turn.
+spread_shots
+        lda pwSpread            ; have it?
+        beq sps_ret             ; no
+        ldy #0                  ; count usable shot slots
+        ldx #5                  ; slots 5..0
+sps_cnt lda vsActive,x          ; in use?
+        beq sps_use             ; no: usable
+        lda vsVY,x              ; an older side shot?
+        beq sps_nx              ; no: a straight shot or beam stays
+sps_use iny                     ; one more usable
+sps_nx  dex                     ; next slot
+        bpl sps_cnt             ; all six
+        cpy #2                  ; enough for the pair?
+        bcs sps_two             ; yes
+        tya                     ; one?
+        beq sps_ret             ; not even that
+        lda spAlt               ; direction of the last single one
+        eor #SPREAD_VY xor (256-SPREAD_VY); the other way
+        sta spAlt               ; remember
+        jmp sps_one             ; fire it (returns for us)
+sps_two
+        lda #256-SPREAD_VY      ; upward
+        jsr sps_one             ; first
+        lda #SPREAD_VY          ; downward
+sps_one sta spVY                ; remember the direction
+        jsr spawn_player_bullet ; a plain shot; X = its slot
+        lda spVY                ; direction
+        sta vsVY,x              ; update_bullets moves it
+        lda #SPR_SIDE           ; its own, smaller shape:
+        sta vsPtr,x             ; build_schedule hides these first
+        lda #SPREAD_LIFE        ; short range
+        sta vsExplodeTimer,x    ; frames to live
+sps_ret rts                     ; done
+
+; take_side: from spawn_player_bullet when all six slots are in use. The side
+; shot with the least time left gives up its slot, so a spread never costs you
+; a straight shot or a beam.
+take_side
+        lda #$ff                ; none found yet
+        sta spOld               ; least time left so far
+        ldx #5                  ; slots 5..0
+ts_lp   lda vsVY,x              ; side shot?
+        beq ts_nx               ; no
+        lda vsExplodeTimer,x    ; its time left
+        cmp spOld               ; less than the best so far?
+        bcs ts_nx               ; no
+        sta spOld               ; new best
+        stx spSlot              ; and its slot
+ts_nx   dex                     ; next slot
+        bpl ts_lp               ; all six
+        lda spOld               ; found one?
+        bmi ts_ret              ; $ff: no, so no new shot
+        ldx spSlot              ; this slot
+        jmp spb_do              ; put the new shot there (returns for us)
+ts_ret  rts                     ; done
+
+; ---------------------------------------------------------------------
+; combo_hud: once per frame: combo countdown, extra ships, and the HUD
+; cells for both (row 0: cols 14-15 multiplier, 17, 19 and 21 powers).
+; ---------------------------------------------------------------------
+combo_hud
+        lda bossState           ; boss on screen?
+        bne cb_life             ; nothing to shoot down: the clock stands still
+        lda comboTimer          ; running?
+        beq cb_life             ; no
+        dec comboTimer          ; one frame less
+        bne cb_life             ; still going
+        jsr combo_reset         ; too slow: back to x1
+        ; --- extra ship? ---
+cb_life lda score+2             ; ten thousands
+        cmp nextLife            ; reached the goal?
+        bcc cb_flash            ; not yet
+        php                     ; save flags
+        sei                     ; no interrupts in decimal mode
+        sed                     ; decimal mode
+        lda nextLife            ; next goal
+        clc                     ; clear carry for add
+        adc #LIFE_STEP          ; further up
+        bcc cb_goal             ; still a possible score
+        lda #$ff                ; past 999999: never again
+cb_goal sta nextLife            ; store
+        plp                     ; decimal off, interrupts as before
+        lda lives               ; ships left
+        cmp #9                  ; the HUD has one digit
+        bcs cb_flash            ; full
+        inc lives               ; one more
+        lda #LIFE_FLASH         ; make it noticeable
+        sta lifeFlash           ; blink the number
+        jsr sfx_life            ; and play a sound
+cb_flash
+        lda lifeFlash           ; blinking?
+        beq cb_mult             ; no
+        dec lifeFlash           ; count down
+        ldy #HUD_COLOR          ; white
+        lda lifeFlash           ; ends on 0 = white
+        and #8                  ; every 8 frames
+        beq cb_lcol             ; white
+        ldy #5                  ; green
+cb_lcol sty COLORRAM+52         ; ship count
+        ; --- multiplier ---
+cb_mult ldx #0                  ; blank
+        ldy #0                  ; blank
+        lda comboMult           ; multiplier
+        cmp #2                  ; x1 is not shown
+        bcc cb_mput             ; blank
+        lda bossState           ; clock standing still?
+        bne cb_mshow            ; then no blinking
+        lda comboTimer          ; time left
+        cmp #COMBO_WARN         ; running out?
+        bcs cb_mshow            ; no
+        and #4                  ; blink fast
+        beq cb_mput             ; off
+cb_mshow
+        ldx #CH_X               ; "x"
+        lda comboMult           ; number
+        clc                     ; clear carry for add
+        adc #DIGIT_BASE         ; digit character
+        tay                     ; into Y
+cb_mput stx BUF_A+14            ; both buffers
+        stx BUF_B+14            ; "x"
+        sty BUF_A+15            ; both buffers
+        sty BUF_B+15            ; digit
+        lda #7                  ; yellow (HUD text colors must be 0-7)
+        sta COLORRAM+14         ; "x"
+        sta COLORRAM+15         ; digit
+        ; --- powers ---
+        ldx #2                  ; shield, speed, spread
+cb_pw   txa                     ; which one
+        asl                     ; every second column
+        tay                     ; as index
+        lda pwSpread,x          ; owned?
+        beq cb_pput             ; no: A = 0 = blank
+        txa                     ; which one
+        clc                     ; clear carry for add
+        adc #CH_ICON            ; its icon
+cb_pput sta BUF_A+17,y          ; both buffers
+        sta BUF_B+17,y          ; icon
+        lda #3                  ; cyan
+        sta COLORRAM+17,y       ; icon color
+        dex                     ; next
+        bpl cb_pw               ; all three
+        rts                     ; done
+
+; sounds on V3, through sfx_tick: rising chirp, and a longer one
+sfx_pickup
+        lda #$14                ; start frequency
+        sta sfxFreqHi+2         ; high byte
+        lda #$04                ; rising
+        sta sfxSweepHi+2        ; sweep
+        lda #$20                ; sawtooth
+        ldy #10                 ; frames
+        jmp sfx_tick            ; play it (returns for us)
+sfx_life
+        lda #$10                ; start frequency
+        sta sfxFreqHi+2         ; high byte
+        lda #$02                ; rising slowly
+        sta sfxSweepHi+2        ; sweep
+        lda #$20                ; sawtooth
+        ldy #24                 ; frames
+        jmp sfx_tick            ; play it (returns for us)
 
 !if * > $5800 { !error "stage code runs into the splash data at $5800" }
 

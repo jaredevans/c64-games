@@ -12,7 +12,8 @@ scratch in 6502 assembly. The whole game is a single source file (`scroll.asm`),
 Pilot a ship through a continuously scrolling starfield, dodging and destroying waves of enemies.
 Tap to fire, or hold to charge a piercing **beam** for the tougher moments. Each **stage** sends in
 formations of enemies and ends with a multi-part **boss** — hit its green core, watch for the charge,
-and beat it for a score bonus and a harder stage. Lose your last ship and it's **GAME OVER** — the starfield freezes under a **top-5
+and beat it for a score bonus and a harder stage. Quick kills build a **score multiplier** up to x5, and
+shooting down a whole formation drops a **pickup**. Lose your last ship and it's **GAME OVER** — the starfield freezes under a **top-5
 score table** with your new entry flashing, then it's back to the animated title screen, ready for
 another run.
 
@@ -53,10 +54,10 @@ another run.
 - **Player ship** — keyboard-controlled (IJKL); tap Space for a single shot (up to 6 bullets on
   screen), with no autofire.
 - **Charge beam** — an R-Type-style wave cannon: hold Space to charge (the ship's hull pulses, then
-  glows steady when ready) and release to fire a double-width, **piercing** beam that punches through
+  glows steady when ready) and release to fire a wide, **piercing** beam that punches through
   a whole row of enemies. Against a boss it lands once: 3 HP on the core, 1 HP on the armor.
-- **Sprite multiplexer** — a sorted, raster-driven multiplexer drives 15 virtual sprites from the
-  C64's 8 hardware sprites (player, player bullets, enemies, enemy bullets).
+- **Sprite multiplexer** — a sorted, raster-driven multiplexer drives 16 virtual sprites from the
+  C64's 8 hardware sprites (player bullets, enemies, enemy bullets, the pickup), next to the player's own.
 - **Stages that get harder** — every boss kill starts a new stage: faster enemies, shorter gaps, more
   and better-aimed fire, tougher waves and a stronger boss, up to stage 8 (later stages stay at that
   level). All of it is set by the `lv*` tables in `scroll.asm`, one column per stage.
@@ -64,15 +65,23 @@ another run.
   random from the eight that suit the stage. Shape and color tell you how an enemy moves:
   red fighters fly straight, green swimmers weave, orange spinners zig-zag, light red eyes home in on
   your height, and purple rams stop, blink and rush.
-- **Animated multicolor sprites** — 22 shapes: two frames for every enemy, separate shots and beam, and
-  a three-stage explosion for enemies, the boss and your own ship. In `scroll.asm` each one is drawn as
+- **Combo multiplier** — every 4 kills raise the multiplier in the status bar by one, up to x5. It
+  applies to everything you score, including the 1,000-point boss bonus. It ends when you lose a ship
+  or go 3 seconds without a kill (it blinks for the last second); the clock stops during a boss.
+- **Pickups** — shoot down every member of a formation and it leaves one behind. They come in a fixed
+  order: **spread shot** (extra short-range shots that fan out), **speed**, **shield** (takes one
+  hit for you) and **bonus points** (200 x the multiplier). A power you already have turns into bonus
+  points. Losing a ship costs you all powers.
+- **Extra ships** — one at 10,000 points, then one every 20,000.
+- **Animated multicolor sprites** — two frames for every enemy, separate shots and beam, four pickups,
+  and a three-stage explosion for enemies, the boss and your own ship. In `scroll.asm` each one is drawn as
   text next to its bytes.
 - **Aimed fire** — enemies shoot at where you are; early stages mix in straight shots. Enemies that
   are very close or already behind you hold their fire.
 - **Collisions, lives & respawn** — bullet-vs-enemy and enemy-vs-player hit detection, a life system
   with an invulnerable respawn, and a game-over reset.
-- **HUD / score panel** — a static two-row status bar (score, ships left, stage, and the boss's health
-  bar) held above the scrolling playfield by a **raster split**, with a BCD score and custom glyphs.
+- **HUD / score panel** — a static two-row status bar (score, multiplier, powers, ships left, stage, and
+  the boss's health bar) held above the scrolling playfield by a **raster split**, with a BCD score and custom glyphs.
 - **Boss** — a warship built from five sprites with one weak point, the pulsing light green core; the
   armor stops normal shots. It fires volleys, aimed shots and spreads, and blinks yellow before it charges across the
   screen. Below half health it turns red, follows you and attacks harder.
@@ -114,7 +123,7 @@ of `scroll.asm` — identical code (it assembles to the same binary), with every
 - **Audio:** a frame-rate music player owns SID voices V1 (lead) and V2 (bass); V3 is shared —
   drums normally, stolen by the SFX sweep engine while an effect plays (the drum stream keeps
   advancing silently so the beat never drifts). Music code + note data live at `$4000`, outside
-  the VIC bank, followed by the stage, formation, aiming and boss code (which must end before the
+  the VIC bank, followed by the stage, formation, aiming, boss, combo and pickup code (which must end before the
   splash data at `$5800`; the build stops if it doesn't).
 
 Built incrementally in stages (scroll → player → multiplexer → enemies → collisions → HUD → boss →
@@ -129,8 +138,8 @@ and any enemy fire crossing that line) easily piles up on a single row. Early on
 **vanish** under fire. Fixing it turned out to be more subtle than the 8-sprite limit suggests.
 
 The VIC-II only has **8 hardware sprites** total — but games routinely show far more than that on
-screen by *reusing* them down the frame, a trick called **multiplexing**. This game has **15 "virtual"
-sprites** (the player, its bullets, enemies, and enemy bullets) driven by those 8 hardware ones; that
+screen by *reusing* them down the frame, a trick called **multiplexing**. This game has **16 "virtual"
+sprites** (player bullets, enemies, enemy bullets, and the pickup) driven by those hardware ones; that
 is exactly what `sort_sprites` / `build_schedule` / `mux_irq` do — sort the virtual sprites top-to-bottom,
 then hand each batch to a hardware sprite as the raster passes it. A hardware sprite drawn near the top
 of the screen is free again lower down, so it can be reprogrammed to a different object further down.
@@ -165,7 +174,8 @@ Five changes work together:
    land on a sprite still being drawn, the surplus sprite is **cleanly dropped** rather than half-drawn,
    so a band that genuinely exceeds 7 degrades gracefully instead of corrupting.
 4. **Your shots give way first** — when something has to be dropped, `build_schedule` hides one of the
-   player's plain shots rather than an enemy, a boss piece or an enemy bullet. Which shot goes
+   player's shots rather than an enemy, a boss piece or an enemy bullet: first the side shots of a
+   spread, then plain ones. Which plain shot goes
    alternates every frame. Shots also fly fast (`SHOT_SPEED`), so fewer share the line at once.
 5. **Per-frame fairness rotation** — when more than 7 sprites do share a band, the schedule order is
    rotated by one each frame so a *different* sprite is the one dropped. The overflow then blinks
