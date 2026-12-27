@@ -57,6 +57,7 @@ BS_INACTIVE = 0                 ; bossState: boss not yet spawned
 BS_ENTER    = 1                 ; bossState: boss sliding onto screen from right
 BS_FIGHT    = 2                 ; bossState: boss active, bobbing and firing
 BS_DYING    = 3                 ; bossState: boss hit-kill animation playing
+BS_CLEAR    = 4                 ; bossState: STAGE CLEAR on screen
 
 PLAYER_LIVES    = 3             ; starting lives
 PEXPLODE_FRAMES = 24            ; frames for player explosion animation
@@ -253,6 +254,7 @@ start_game                      ; per-run init called on TITLE->PLAY transition
         jsr rebuild_playfield    ; sei-guarded (see helper); boot uses raw calls
         jsr init_hud_bar         ; rows 0-1 only, absolute writes — no guard needed
         jsr init_sprites        ; sprite pointers (both buffers), hardware regs, and art data
+        jsr clear_actors        ; nothing left of the last game (it may have ended in STAGE CLEAR)
         lda #PLAYER_LIVES       ; starting lives constant
         sta lives               ; set lives to default at game start
         jsr stage_reset         ; stage 1: difficulty, wave countdown, HUD label
@@ -344,6 +346,7 @@ enter_title                     ; called from start (boot) and from over_update 
         jsr rebuild_playfield    ; wipe the frozen GAME OVER table; fresh starfield
         jsr terr_title          ; rocks along the bottom
 title_show                      ; same, but keep the starfield (coming from the score page)
+        jsr cl_letters          ; A, R, E may have been used for a bonus
         lda #0                  ; value 0
         sta tsOn                ; no ship yet
         sta titleFrame          ; reset frame counter so animations restart from frame 0
@@ -821,6 +824,7 @@ hf_ret  rts                      ; return (either after flash or from no-placeme
 scroll_irq                       ; raster IRQ at line 250: per-frame scroll work + chain hand-off
         lda VICIRQ               ; read $D019: VIC-II IRQ status latch (which IRQ fired)
         sta VICIRQ               ; write latch back: clears raster flag — acknowledges the IRQ
+        jsr fx_irq              ; shake and flash
         lda gameState            ; GS_OVER, GS_SCORES: freeze — no fine scroll,
         cmp #GS_OVER             ; no row rebuild, no flip. frame_ready and the
         bcs scr_frozen           ; IRQ chain still run so over_update keeps ticking.
@@ -5214,7 +5218,10 @@ bu_active
         beq bu_fight            ; yes
         cmp #BS_ENTER           ; still flying in?
         beq bu_enter            ; yes
-        jmp bu_dying            ; BS_DYING
+        cmp #BS_CLEAR           ; STAGE CLEAR?
+        bne bu_boom             ; no
+        jmp stage_clear         ; yes (returns for us)
+bu_boom jmp bu_dying            ; BS_DYING
 bu_enter
         ldy bossKind            ; which boss?
         lda bossXlo             ; slide left
@@ -5702,19 +5709,18 @@ bd_bang
         ldx bdOrder,y           ; its slot
         jsr ue_despawn          ; gone
         inc bdNext              ; next one
+        lda #FX_BANG            ; a small shake
+        sta fxTimer             ; fx_irq does it
         jmp sfx_explosion       ; bang (returns for us)
 bd_done
-        lda #0                  ; blank tile = 0 = BS_INACTIVE
-        sta bossState           ; enemies may spawn again
-        ldx #3                  ; four letters
-bd_txt  sta BUF_A+60,x          ; wipe "BOSS", buffer A
-        sta BUF_B+60,x          ; buffer B
-        dex                     ; previous letter
-        bpl bd_txt              ; until done
         jsr sfx_finale          ; long rumble
         lda #0                  ; no tens
         ldy #BOSS_BONUS         ; hundreds
         jsr add_score           ; times the multiplier
+        jmp clear_start         ; STAGE CLEAR (returns for us)
+
+; stage_next: STAGE CLEAR is over (from stage_clear).
+stage_next
         php                     ; save the interrupt flag
         sei                     ; an IRQ must not run in decimal mode
         sed                     ; decimal mode
@@ -6637,6 +6643,7 @@ tt_lp   !for k, 0, 7 {
         inx                     ; next byte
         cpx #ROCK_TILES         ; all of them?
         bne tt_lp               ; no
+        jsr cl_save             ; STAGE CLEAR borrows some title letters
         jmp tu_tiles            ; and the turrets (returns for us)
 
 ; terr_reset: open sky everywhere (from fill_front_from_map, interrupts off).
@@ -9100,4 +9107,279 @@ bgRear      !byte 0             ; scratch: slot
 bgY         !byte 0             ; scratch: height
 nhShot      !byte 0             ; scratch: new_hit, ne_burn
 nhWho       !byte 0
-!if * > $9e00 { !error "terrain, boss and enemy code too long" }
+
+; =====================================================================
+;  BOSS EXPLOSION AND "STAGE CLEAR"
+;  fx_irq shakes the picture and lets one flash fade from white to black.
+;  Then big letters, painted into the sprite blocks of the dead boss, fly in:
+;  STAGE from the left, CLEAR from the right, and the bonus appears below.
+;  The bonus needs three blocks more: it borrows those of the title letters
+;  A, R and E, and title_show puts them back (cl_letters).
+;  Slots: 6-8 STAGE, 9-11 CLEAR, 12-14 bonus; vsState 1 = touches nothing.
+; =====================================================================
+FX_BANG     = 6                 ; frames the picture shakes when a piece blows up
+FX_BIG      = 24                ; ...and at the end, with the flash
+CL_HOLD     = 110               ; frames the text stands still
+CL_FAR      = 188               ; pixels each word flies
+CL_CHARS    = 15                ; characters to paint: three words of five
+CL_SAVE     = $c000             ; copy of the title letters
+CL_L        = 254               ; free characters: a capital L
+CL_PLUS     = 255               ; and a plus sign
+CL_WORD3    = glyph_A           ; three sprite blocks for the bonus
+!if BOSS_BONUS != $10 { !error "the STAGE CLEAR text shows a bonus of 1000 x multiplier" }
+
+; fx_irq: from scroll_irq, below the picture, in every game state.
+fx_irq  ldx fxTimer             ; anything going on?
+        beq fx_ret              ; no
+        dex                     ; one frame less
+        stx fxTimer             ; ends on 0 = black, normal position
+        lda fxShake,x           ; picture up to three lines higher
+        sta SCROLY              ; screen stays on, 25 rows
+        lda fxFlash,x           ; the flash
+        sta BGCOL0              ; background
+        sta BORDER              ; and border, so no edge shows
+fx_ret  rts                     ; done
+fxShake     !byte $1b,$1a,$1b,$1a,$1b,$1a,$1b,$1b,$1a,$1a,$1b,$1b
+            !byte $1a,$1a,$18,$18,$1b,$1b,$18,$18,$1b,$1b,$18,$18
+fxFlash     !byte 0,0,0,0,0,0,0,0,0,0,0,0,0,9,9,8,8,8,10,7,7,1,1,1
+
+; clear_start: the boss is gone and the bonus is in the score.
+clear_start
+        lda #BS_CLEAR           ; no enemies yet
+        sta bossState           ; stage_clear takes over
+        lda #FX_BIG             ; big bang
+        sta fxTimer             ; fx_irq counts it down
+        lda #CL_HOLD            ; how long the text stays
+        sta clHold              ; count down
+        lda #CL_FAR             ; both words far outside
+        sta clDist              ; they come closer
+        lda comboMult           ; the multiplier that counted
+        ora #DIGIT_BASE         ; as a digit
+        sta clText+11           ; "+n000"
+        sta clHud+6             ; "1000 xn"
+        ldx #6                  ; seven cells
+cs_hud  lda clHud,x             ; next to "BOSS"
+        sta BUF_A+65,x          ; buffer A
+        sta BUF_B+65,x          ; buffer B
+        lda #7                  ; yellow
+        sta COLORRAM+65,x       ; color
+        dex                     ; next cell
+        bpl cs_hud              ; until done
+        lda #0                  ; begin with
+        sta clStep              ; empty blocks
+        rts                     ; done
+
+; stage_clear: one frame of it (from boss_update).
+stage_clear
+        ldx clStep              ; still painting?
+        cpx #CL_CHARS+1         ; one step for the blocks, one per character
+        bcs cl_fly              ; no: move the words
+        inc clStep              ; next one
+        txa                     ; the first step?
+        beq cl_wipe             ; yes
+        jmp cl_char             ; paint one (returns for us)
+cl_wipe tax                     ; A = X = 0
+cw_lp   sta spr_btop,x          ; six blocks
+        sta spr_btop+128,x      ; of the boss
+        sta CL_WORD3,x          ; and those of A, R, E and the dash
+        inx                     ; next byte
+        bne cw_lp               ; 256 times
+        ldx #15                 ; two characters
+cw_ch   lda clGlyphs,x          ; that only this text needs
+        sta CHARSET+CL_L*8,x    ; into the character set
+        dex                     ; next byte
+        bpl cw_ch               ; until done
+        ldx #8                  ; nine sprites
+cw_sl   lda clPtr,x             ; its block
+        sta vsPtr+6,x           ; shape
+        lda #8                  ; orange
+        sta vsColor+6,x         ; between yellow and red
+        lda #1                  ; harmless
+        sta vsState+6,x         ; and shots go through
+        lda #0                  ; update_enemy_bullets
+        sta vsVX+6,x            ; must not
+        sta vsVXf+6,x           ; move
+        sta vsVY+6,x            ; slots
+        sta vsVYf+6,x           ; 11 to 14
+        dex                     ; next sprite
+        bpl cw_sl               ; until done
+        rts                     ; done
+
+        ; --- the words ---
+cl_fly  lda clDist              ; an eighth of the way
+        lsr                     ; divide
+        lsr                     ; by
+        lsr                     ; eight
+        ldy clHold              ; time to leave?
+        beq cl_out              ; yes
+        ldy clDist              ; there already?
+        bne cl_in               ; no
+        dec clHold              ; yes: wait
+        jmp cl_put              ; draw
+cl_in   eor #$ff                ; minus an eighth, minus 1:
+        clc                     ; fast at first,
+        adc clDist              ; then slower
+        sta clDist              ; never below 0
+        jmp cl_put              ; draw
+cl_out  sec                     ; plus an eighth, plus 1
+        adc clDist              ; faster and faster
+        sta clDist              ; store
+        cmp #CL_FAR             ; gone?
+        bcs cl_end              ; yes
+cl_put  ldx #8                  ; nine sprites
+cp_lp   lda clY,x               ; its height, each time: far outside, slot 11
+        sta vsY+6,x             ; is parked by update_enemy_bullets
+        ldy #1                  ; visible
+        cpx #6                  ; the bonus?
+        bcs cp_num              ; yes
+        cpx #3                  ; CLEAR?
+        bcs cp_right            ; yes
+        lda clX,x               ; STAGE: its place
+        sec                     ; set carry for subtract
+        sbc clDist              ; to the left of it
+        bcs cp_l                ; still on the screen
+        lda #0                  ; behind the border
+cp_l    sta vsXlo+6,x           ; X
+        lda #0                  ; left part of the screen
+        beq cp_hi               ; always
+cp_right
+        lda clX,x               ; its place
+        clc                     ; clear carry for add
+        adc clDist              ; to the right of it
+        sta vsXlo+6,x           ; X
+        lda #0                  ; ninth bit
+        rol                     ; is the carry
+        bpl cp_hi               ; always
+cp_num  lda clDist              ; words in place?
+        beq cp_n                ; yes
+        dey                     ; no: not visible
+cp_n    lda clHold              ; blink clock
+        and #8                  ; toggles every 8 frames
+        beq cp_c                ; orange
+        lda #9                  ; or white (9 eor 8 = 1)
+cp_c    eor #8                  ; color
+        sta vsColor+6,x         ; between yellow and red
+        lda clX,x               ; its place
+        sta vsXlo+6,x           ; X
+        lda #0                  ; left part of the screen
+cp_hi   sta vsXhi+6,x           ; X, ninth bit
+        tya                     ; visible?
+        sta vsActive+6,x        ; store
+        dex                     ; next sprite
+        bpl cp_lp               ; until done
+        rts                     ; done
+cl_end  ldx #14                 ; slots 14..6
+ce_lp   jsr ue_despawn          ; free them
+        dex                     ; next one
+        cpx #6                  ; all nine?
+        bcs ce_lp               ; no
+        ldx #11                 ; twelve cells
+        lda #0                  ; blank tile = 0 = BS_INACTIVE
+ce_txt  sta BUF_A+60,x          ; wipe "BOSS 1000 xn", buffer A
+        sta BUF_B+60,x          ; buffer B
+        dex                     ; next cell
+        bpl ce_txt              ; until done
+        sta bossState           ; enemies may spawn again
+        jmp stage_next          ; on to the next stage (returns for us)
+
+; cl_char: paint character X-1. A pixel of the 8x8 character becomes two pixels
+; wide and three lines high; characters are 7 pixels apart, so five of them
+; fit into three sprites. Yellow at the top, then the sprite's color, then red.
+cl_char dex                     ; character 0..14
+        lda clDstLo,x           ; its first byte
+        sta zp_dst              ; low
+        lda clDstHi,x           ; and
+        sta zp_dst+1            ; high
+        lda clMask,x            ; bit pair in it
+        sta clPair              ; moves right
+        lda #0                  ; its bitmap:
+        sta cc_rd+2             ; 8 bytes
+        lda clText,x            ; per character
+        asl                     ; times 2
+        rol cc_rd+2             ; high byte
+        asl                     ; times 4
+        rol cc_rd+2             ; high byte
+        asl                     ; times 8
+        rol cc_rd+2             ; high byte
+        sta cc_rd+1             ; low byte
+        lda cc_rd+2             ; plus the start
+        adc #>CHARSET           ; of the character set (carry is clear)
+        sta cc_rd+2             ; address is complete
+        lda #$40                ; column 0 is always empty
+        sta clBit               ; seven columns
+cc_col  ldx #0                  ; top row
+        ldy #0                  ; top line
+cc_rd   lda CHARSET,x           ; address is filled in above
+        and clBit               ; pixel set?
+        beq cc_pix              ; no: 0
+        lda clRow,x             ; color of this row
+        and clPair              ; only this pixel
+cc_pix  sta clPix               ; keep
+        lda #3                  ; three lines
+        sta clLines             ; count down
+cc_ln   lda (zp_dst),y          ; what is there
+        ora clPix               ; plus the pixel
+        sta (zp_dst),y          ; store
+        iny                     ; next line
+        iny                     ; is three bytes
+        iny                     ; further
+        dec clLines             ; all three?
+        bne cc_ln               ; no
+        inx                     ; next row
+        cpx #7                  ; row 7 is always empty
+        bcc cc_rd               ; go on
+        lsr clPair              ; next pixel
+        lsr clPair              ; to the right
+        bne cc_next             ; same byte
+        lda #$c0                ; next byte
+        sta clPair              ; leftmost pixel
+        inc zp_dst              ; to the right
+        lda zp_dst              ; still in
+        and #63                 ; this sprite?
+        cmp #3                  ; three bytes per line
+        bcc cc_next             ; yes
+        lda zp_dst              ; next block:
+        adc #60                 ; 61 further (carry is set)
+        sta zp_dst              ; low byte
+        bcc cc_next             ; no carry
+        inc zp_dst+1            ; high byte
+cc_next lsr clBit               ; next column
+        bne cc_col              ; until done
+        rts                     ; done
+
+; cl_save: keep the title letters (at boot). cl_letters: put them back.
+cl_save ldx #0                  ; 256 bytes
+ck_lp   lda CL_WORD3,x          ; A, R, E, dash
+        sta CL_SAVE,x           ; copy
+        inx                     ; next byte
+        bne ck_lp               ; until done
+        rts                     ; done
+cl_letters
+        ldx #0                  ; 256 bytes
+cr_lp   lda CL_SAVE,x           ; the copy
+        sta CL_WORD3,x          ; back in place
+        inx                     ; next byte
+        bne cr_lp               ; until done
+        rts                     ; done
+
+clText      !byte 26,48,39,42,40, 50,CL_L,40,39,47, CL_PLUS,16,16,16,16; STAGE CLEAR +n000
+clHud       !byte 17,16,16,16,0,53,16; "1000 xn"
+clRow       !byte $55,$55,$aa,$aa,$aa,$ff,$ff; yellow, own color, red
+clX         !byte 148,172,196, 148,172,196, 148,172,196
+clY         !byte 98,98,98, 126,126,126, 162,162,162
+clPtr       !for i,0,5 { !byte SPR_BTOP+i }
+            !for i,0,2 { !byte CL_WORD3/64+i }
+clDstLo     !for w,0,2 { !for p,0,4 { !byte <((w=2)*CL_WORD3+(w<2)*(spr_btop+w*192)+int(p*7/12)*64+int(p*7%12/4)) } }
+clDstHi     !for w,0,2 { !for p,0,4 { !byte >((w=2)*CL_WORD3+(w<2)*(spr_btop+w*192)+int(p*7/12)*64+int(p*7%12/4)) } }
+clMask      !for w,0,2 { !byte $c0,$03,$0c,$30,$c0 }
+clGlyphs    !byte %01100000,%01100000,%01100000,%01100000,%01100000,%01100000,%01111110,0; L
+            !byte 0,%00011000,%00011000,%01111110,%00011000,%00011000,0,0; +
+fxTimer     !byte 0             ; frames of shake and flash to go
+clStep      !byte 0             ; what is painted next
+clHold      !byte 0             ; frames until the words leave
+clDist      !byte 0             ; distance of the words from their place
+clPair      !byte 0             ; scratch: cl_char
+clBit       !byte 0             ; scratch: cl_char
+clPix       !byte 0             ; scratch: cl_char
+clLines     !byte 0             ; scratch: cl_char
+!if * > $a000 { !error "terrain, boss and enemy code too long" }

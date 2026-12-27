@@ -121,6 +121,10 @@ From stage 4 on there are new enemies: the minelayer, the splitter and the shiel
     stops, opens its jaws and fires a burst: that is your chance.
   - **Carrier** (stages 3, 6, 9...) — sweeps up and down and launches pairs of small ships that steer
     toward you and shoot. Shoot them down for points; the core hangs under the hull.
+- **A proper finish** — a beaten boss blows up piece by piece, shaking the screen, and ends in one bright
+  flash that fades from white to black (a single flash, never a strobe). Then **STAGE CLEAR** flies in from
+  both sides and shows your bonus. The letters are painted at that moment from the small text characters
+  into the sprite memory of the boss that is gone.
 - **Background music** — a driving, three-voice *Dies irae* battle remix plays continuously across
   the title, gameplay, and game-over screens: pulse-wave lead and bass plus a noise/triangle drum
   kit (kick, snare, hi-hats), looping every ~25 seconds.

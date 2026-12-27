@@ -57,6 +57,7 @@ BS_INACTIVE = 0
 BS_ENTER    = 1
 BS_FIGHT    = 2
 BS_DYING    = 3
+BS_CLEAR    = 4
 
 PLAYER_LIVES    = 3
 PEXPLODE_FRAMES = 24
@@ -253,6 +254,7 @@ start_game
         jsr rebuild_playfield    ; sei-guarded (see helper); boot uses raw calls
         jsr init_hud_bar         ; rows 0-1 only, absolute writes — no guard needed
         jsr init_sprites
+        jsr clear_actors
         lda #PLAYER_LIVES
         sta lives
         jsr stage_reset
@@ -344,6 +346,7 @@ enter_title
         jsr rebuild_playfield    ; wipe the frozen GAME OVER table; fresh starfield
         jsr terr_title
 title_show                      ; same, but keep the starfield (coming from the score page)
+        jsr cl_letters
         lda #0
         sta tsOn
         sta titleFrame
@@ -822,6 +825,7 @@ hf_ret  rts
 scroll_irq
         lda VICIRQ
         sta VICIRQ
+        jsr fx_irq
         lda gameState            ; GS_OVER, GS_SCORES: freeze — no fine scroll,
         cmp #GS_OVER             ; no row rebuild, no flip. frame_ready and the
         bcs scr_frozen           ; IRQ chain still run so over_update keeps ticking.
@@ -5165,7 +5169,10 @@ bu_active
         beq bu_fight
         cmp #BS_ENTER
         beq bu_enter
-        jmp bu_dying            ; BS_DYING
+        cmp #BS_CLEAR
+        bne bu_boom
+        jmp stage_clear
+bu_boom jmp bu_dying
 bu_enter
         ldy bossKind
         lda bossXlo
@@ -5653,19 +5660,18 @@ bd_bang
         ldx bdOrder,y
         jsr ue_despawn
         inc bdNext
+        lda #FX_BANG
+        sta fxTimer
         jmp sfx_explosion
 bd_done
-        lda #0
-        sta bossState
-        ldx #3
-bd_txt  sta BUF_A+60,x
-        sta BUF_B+60,x
-        dex
-        bpl bd_txt
         jsr sfx_finale
         lda #0
         ldy #BOSS_BONUS
         jsr add_score
+        jmp clear_start
+
+; stage_next: STAGE CLEAR is over (from stage_clear).
+stage_next
         php
         sei
         sed
@@ -6588,6 +6594,7 @@ tt_lp   !for k, 0, 7 {
         inx
         cpx #ROCK_TILES
         bne tt_lp
+        jsr cl_save
         jmp tu_tiles
 
 ; terr_reset: open sky everywhere (from fill_front_from_map, interrupts off).
@@ -9051,4 +9058,279 @@ bgRear      !byte 0             ; scratch: slot
 bgY         !byte 0             ; scratch: height
 nhShot      !byte 0             ; scratch: new_hit, ne_burn
 nhWho       !byte 0
-!if * > $9e00 { !error "terrain, boss and enemy code too long" }
+
+; =====================================================================
+;  BOSS EXPLOSION AND "STAGE CLEAR"
+;  fx_irq shakes the picture and lets one flash fade from white to black.
+;  Then big letters, painted into the sprite blocks of the dead boss, fly in:
+;  STAGE from the left, CLEAR from the right, and the bonus appears below.
+;  The bonus needs three blocks more: it borrows those of the title letters
+;  A, R and E, and title_show puts them back (cl_letters).
+;  Slots: 6-8 STAGE, 9-11 CLEAR, 12-14 bonus; vsState 1 = touches nothing.
+; =====================================================================
+FX_BANG     = 6
+FX_BIG      = 24
+CL_HOLD     = 110
+CL_FAR      = 188
+CL_CHARS    = 15
+CL_SAVE     = $c000
+CL_L        = 254
+CL_PLUS     = 255
+CL_WORD3    = glyph_A
+!if BOSS_BONUS != $10 { !error "the STAGE CLEAR text shows a bonus of 1000 x multiplier" }
+
+; fx_irq: from scroll_irq, below the picture, in every game state.
+fx_irq  ldx fxTimer
+        beq fx_ret
+        dex
+        stx fxTimer
+        lda fxShake,x
+        sta SCROLY
+        lda fxFlash,x
+        sta BGCOL0
+        sta BORDER
+fx_ret  rts
+fxShake     !byte $1b,$1a,$1b,$1a,$1b,$1a,$1b,$1b,$1a,$1a,$1b,$1b
+            !byte $1a,$1a,$18,$18,$1b,$1b,$18,$18,$1b,$1b,$18,$18
+fxFlash     !byte 0,0,0,0,0,0,0,0,0,0,0,0,0,9,9,8,8,8,10,7,7,1,1,1
+
+; clear_start: the boss is gone and the bonus is in the score.
+clear_start
+        lda #BS_CLEAR
+        sta bossState
+        lda #FX_BIG
+        sta fxTimer
+        lda #CL_HOLD
+        sta clHold
+        lda #CL_FAR
+        sta clDist
+        lda comboMult
+        ora #DIGIT_BASE
+        sta clText+11
+        sta clHud+6
+        ldx #6
+cs_hud  lda clHud,x
+        sta BUF_A+65,x
+        sta BUF_B+65,x
+        lda #7
+        sta COLORRAM+65,x
+        dex
+        bpl cs_hud
+        lda #0
+        sta clStep
+        rts
+
+; stage_clear: one frame of it (from boss_update).
+stage_clear
+        ldx clStep
+        cpx #CL_CHARS+1
+        bcs cl_fly
+        inc clStep
+        txa
+        beq cl_wipe
+        jmp cl_char
+cl_wipe tax
+cw_lp   sta spr_btop,x
+        sta spr_btop+128,x
+        sta CL_WORD3,x
+        inx
+        bne cw_lp
+        ldx #15
+cw_ch   lda clGlyphs,x
+        sta CHARSET+CL_L*8,x
+        dex
+        bpl cw_ch
+        ldx #8
+cw_sl   lda clPtr,x
+        sta vsPtr+6,x
+        lda #8
+        sta vsColor+6,x
+        lda #1
+        sta vsState+6,x
+        lda #0
+        sta vsVX+6,x
+        sta vsVXf+6,x
+        sta vsVY+6,x
+        sta vsVYf+6,x
+        dex
+        bpl cw_sl
+        rts
+
+        ; --- the words ---
+cl_fly  lda clDist
+        lsr
+        lsr
+        lsr
+        ldy clHold
+        beq cl_out
+        ldy clDist
+        bne cl_in
+        dec clHold
+        jmp cl_put
+cl_in   eor #$ff
+        clc
+        adc clDist
+        sta clDist
+        jmp cl_put
+cl_out  sec
+        adc clDist
+        sta clDist
+        cmp #CL_FAR
+        bcs cl_end
+cl_put  ldx #8
+cp_lp   lda clY,x
+        sta vsY+6,x
+        ldy #1
+        cpx #6
+        bcs cp_num
+        cpx #3
+        bcs cp_right
+        lda clX,x
+        sec
+        sbc clDist
+        bcs cp_l
+        lda #0
+cp_l    sta vsXlo+6,x
+        lda #0
+        beq cp_hi
+cp_right
+        lda clX,x
+        clc
+        adc clDist
+        sta vsXlo+6,x
+        lda #0
+        rol
+        bpl cp_hi
+cp_num  lda clDist
+        beq cp_n
+        dey
+cp_n    lda clHold
+        and #8
+        beq cp_c
+        lda #9
+cp_c    eor #8
+        sta vsColor+6,x
+        lda clX,x
+        sta vsXlo+6,x
+        lda #0
+cp_hi   sta vsXhi+6,x
+        tya
+        sta vsActive+6,x
+        dex
+        bpl cp_lp
+        rts
+cl_end  ldx #14
+ce_lp   jsr ue_despawn
+        dex
+        cpx #6
+        bcs ce_lp
+        ldx #11
+        lda #0
+ce_txt  sta BUF_A+60,x
+        sta BUF_B+60,x
+        dex
+        bpl ce_txt
+        sta bossState
+        jmp stage_next
+
+; cl_char: paint character X-1. A pixel of the 8x8 character becomes two pixels
+; wide and three lines high; characters are 7 pixels apart, so five of them
+; fit into three sprites. Yellow at the top, then the sprite's color, then red.
+cl_char dex
+        lda clDstLo,x
+        sta zp_dst
+        lda clDstHi,x
+        sta zp_dst+1
+        lda clMask,x
+        sta clPair
+        lda #0
+        sta cc_rd+2
+        lda clText,x
+        asl
+        rol cc_rd+2
+        asl
+        rol cc_rd+2
+        asl
+        rol cc_rd+2
+        sta cc_rd+1
+        lda cc_rd+2
+        adc #>CHARSET
+        sta cc_rd+2
+        lda #$40
+        sta clBit
+cc_col  ldx #0
+        ldy #0
+cc_rd   lda CHARSET,x
+        and clBit
+        beq cc_pix
+        lda clRow,x
+        and clPair
+cc_pix  sta clPix
+        lda #3
+        sta clLines
+cc_ln   lda (zp_dst),y
+        ora clPix
+        sta (zp_dst),y
+        iny
+        iny
+        iny
+        dec clLines
+        bne cc_ln
+        inx
+        cpx #7
+        bcc cc_rd
+        lsr clPair
+        lsr clPair
+        bne cc_next
+        lda #$c0
+        sta clPair
+        inc zp_dst
+        lda zp_dst
+        and #63
+        cmp #3
+        bcc cc_next
+        lda zp_dst
+        adc #60
+        sta zp_dst
+        bcc cc_next
+        inc zp_dst+1
+cc_next lsr clBit
+        bne cc_col
+        rts
+
+; cl_save: keep the title letters (at boot). cl_letters: put them back.
+cl_save ldx #0
+ck_lp   lda CL_WORD3,x
+        sta CL_SAVE,x
+        inx
+        bne ck_lp
+        rts
+cl_letters
+        ldx #0
+cr_lp   lda CL_SAVE,x
+        sta CL_WORD3,x
+        inx
+        bne cr_lp
+        rts
+
+clText      !byte 26,48,39,42,40, 50,CL_L,40,39,47, CL_PLUS,16,16,16,16
+clHud       !byte 17,16,16,16,0,53,16
+clRow       !byte $55,$55,$aa,$aa,$aa,$ff,$ff
+clX         !byte 148,172,196, 148,172,196, 148,172,196
+clY         !byte 98,98,98, 126,126,126, 162,162,162
+clPtr       !for i,0,5 { !byte SPR_BTOP+i }
+            !for i,0,2 { !byte CL_WORD3/64+i }
+clDstLo     !for w,0,2 { !for p,0,4 { !byte <((w=2)*CL_WORD3+(w<2)*(spr_btop+w*192)+int(p*7/12)*64+int(p*7%12/4)) } }
+clDstHi     !for w,0,2 { !for p,0,4 { !byte >((w=2)*CL_WORD3+(w<2)*(spr_btop+w*192)+int(p*7/12)*64+int(p*7%12/4)) } }
+clMask      !for w,0,2 { !byte $c0,$03,$0c,$30,$c0 }
+clGlyphs    !byte %01100000,%01100000,%01100000,%01100000,%01100000,%01100000,%01111110,0
+            !byte 0,%00011000,%00011000,%01111110,%00011000,%00011000,0,0
+fxTimer     !byte 0
+clStep      !byte 0
+clHold      !byte 0
+clDist      !byte 0
+clPair      !byte 0
+clBit       !byte 0
+clPix       !byte 0
+clLines     !byte 0
+!if * > $a000 { !error "terrain, boss and enemy code too long" }
