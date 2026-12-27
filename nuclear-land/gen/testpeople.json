@@ -1,0 +1,67 @@
+{
+ "start": [
+  29,
+  19
+ ],
+ "rows": 48,
+ "people": [
+  {
+   "letter": "a",
+   "name": "PERSON A",
+   "x": 37,
+   "y": 14,
+   "colour": 3,
+   "shape": "adult",
+   "box": null
+  },
+  {
+   "letter": "b",
+   "name": "PERSON B",
+   "x": 45,
+   "y": 12,
+   "colour": 10,
+   "shape": "adult",
+   "box": null
+  },
+  {
+   "letter": "c",
+   "name": "PERSON C",
+   "x": 39,
+   "y": 28,
+   "colour": 5,
+   "shape": "adult",
+   "box": null
+  }
+ ],
+ "places": [
+  {
+   "name": "WEST SIDE",
+   "rect": [
+    0,
+    0,
+    19,
+    47
+   ]
+  },
+  {
+   "name": "TEST MAP",
+   "rect": null
+  }
+ ],
+ "hot": [
+  [
+   10,
+   21
+  ],
+  [
+   11,
+   21
+  ]
+ ],
+ "down": null,
+ "up": null,
+ "bcam": null,
+ "exits": [],
+ "n_passable": 21,
+ "n_blocked": 52
+}

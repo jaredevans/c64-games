@@ -38,6 +38,13 @@ SPR_KID_PTR    = SPR_LEADER_PTR + 1                 ; ...except Pip
 D018_A      = ((SCREEN_A - VIC_BANK) / $400) << 4 | ((CHARSET - VIC_BANK) / $800) << 1
 D018_B      = ((SCREEN_B - VIC_BANK) / $400) << 4 | ((CHARSET - VIC_BANK) / $800) << 1
 
+; ---- the location (place.asm; the header and tables are in locfmt.inc) ----
+LOC_BASE      = $5800           ; the program ends below it
+map_data      = LOC_BASE        ; 48 rows of 64 tile codes: the town
+map_below     = $6400           ; 18 more: the basement
+LOC_HDR       = $6880
+LOC_END       = $a200
+
 ; ---- the talk person's file (disk.asm talk_load), up to the VIC bank; tools/make_disk.py builds it ----
 TALK_BUF      = $a200           ; portrait: 2432 bitmap + 304 colour bytes
 TALK_EYES     = $acb0           ; sprite count, up to 4 sprites of 68 bytes, padded
@@ -133,7 +140,7 @@ act_prev    = $3c       ; last frame's decoded action (edge detection)
 act_pending = $3d       ; action waiting for the leader to stand still (ACT_*)
 hud_dirty   = $3e       ; squad strip needs a redraw
 game_mode   = $3f       ; MODE_WALK or MODE_TALK
-dlg_ptr     = $40       ; 2 bytes: the talk person's dialogue block (gen/dialogue.inc)
+dlg_ptr     = $40       ; 2 bytes: the talk person's dialogue block (tools/make_dialogue.py)
 bm_ptr      = $42       ; 2 bytes: bitmap cell being drawn
 bm_cptr     = $44       ; 2 bytes: its colour byte (SCREEN_A)
 bm_src      = $46       ; 2 bytes: glyph / scroll source
@@ -143,6 +150,7 @@ bm_row      = $4b
 bm_fg       = $4c
 conv_n      = $4d       ; conversation lines used (0..CONV_LINES)
 tr_rev      = $4e       ; 2 bytes: the answered topic's reveal list
+spot_ptr    = $50       ; 2 bytes: a spot's map changes (spots.asm)
 
 ; ---- directions ----
 DIR_UP    = 0

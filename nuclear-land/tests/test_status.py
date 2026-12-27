@@ -7,8 +7,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import vice  # noqa: E402
 
 
-def expect(lab, place, rad):
-    return vice.scr(f'CINDERHILL - {place}'.ljust(27) + ' RAD ') + \
+def expect(lab, place, rad, title='CINDERHILL'):
+    return vice.scr(f'{title} - {place}'.ljust(27) + ' RAD ') + \
         bytes([lab['G_METER_ON']] * rad + [lab['G_METER_OFF']] * (8 - rad))
 
 
@@ -27,13 +27,13 @@ def main():
     prg = vice.build({'TESTMAP': 1})     # start (29,19) is outside WEST SIDE (x <= 19): the place
     lab = vice.labels(prg)                # lookup must use the real start, not the cell (0,0)
     a, b = both_rows(prg, 0, 4.0)
-    want = expect(lab, 'TEST MAP', 0)
+    want = expect(lab, 'TEST MAP', 0, 'TESTMAP')
     vice.check(a == want and b == want, f'test map start (29,19): row 0 = {a!r}')
 
     prg = vice.build({'TESTMAP': 1, 'AUTOWALK': 7})
     lab = vice.labels(prg)
     a, b = both_rows(prg, 0, 6.0)
-    want = expect(lab, 'WEST SIDE', 6)
+    want = expect(lab, 'WEST SIDE', 6, 'TESTMAP')
     vice.check(a == want and b == want, f'test map (10,20), next to a hot spot: row 0 = {a!r}')
 
 

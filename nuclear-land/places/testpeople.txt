@@ -1,0 +1,12 @@
+; Three standing test people on the test map (tests only), off every AUTOWALK route. A stands right of
+; the wall block x32-36 y12-16 (tests/test_people_glue.py); B and C cross the map window's top and
+; bottom edges during AUTOWALK=9 (tests/test_people_window.py). Nobody has anything to say.
+title TESTMAP
+arrive the squad arrives on the test map.
+map testmap
+cast a PERSON A colour 3 shape adult
+cast b PERSON B colour 10 shape adult
+cast c PERSON C colour 5 shape adult
+person a 37 14
+person b 45 12
+person c 39 28

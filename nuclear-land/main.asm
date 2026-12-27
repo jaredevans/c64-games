@@ -1,9 +1,16 @@
 ; Nuclear Land - C64 prototype (walking engine)
-; Build: acme -f cbm -l build/labels.txt -o build/nland.prg main.asm   (from nuclear-land/)
+; Build: python3 tools/build_game.py   (the program, its data and the game disk)
 
 !cpu 6502
 !source "hw.inc"
 !source "gen/tiles.inc"
+!source "locfmt.inc"
+!ifndef START_PLACE {
+START_PLACE = 0                 ; places/list.txt (tests start in places of their own)
+}
+!ifdef AUTOWALK {
+!source "gen/cinderhill_ids.inc"        ; names for the test hooks below
+}
 
 * = $0801
         !word basic_end, 10
@@ -40,12 +47,6 @@ start
         jsr clear_colram
         jsr reu_detect          ; disk.asm: an REU caches talk files
         jsr game_reset          ; squad.asm: a new game (the first, or after the ending)
-        lda #MAP_START_X - LEADER_COL       ; maps put the start where the camera is unclamped
-        sta cam_x
-        lda #MAP_START_Y - LEADER_ROW
-        sta cam_y
-        lda #>SCREEN_A
-        jsr view_draw_full
         jsr sprite_init
         lda #FINE_REST_X
         sta fine_x
@@ -59,11 +60,31 @@ start
         lda #MODE_WALK
         sta game_mode
         jsr walk_init
-        jsr people_init
         jsr squad_init
-        jsr hud_draw            ; needs the squad (squad_init)
-        jsr rad_update          ; needs the leader's cell (walk_init)
-        jsr status_init
+        lda #START_PLACE
+        ldx #$ff                ; on its start cell
+        jsr place_enter         ; place.asm: loads it
+!ifdef KNOW_HATCH {             ; tests/test_skills.py: the squad already knows Pip's word
+        lda #KW_HATCH
+        jsr known_add
+}
+!ifdef KNOW_TRACKS {            ; tests/test_talk_rules.py: Brandt held back on VOSS, then Rook found the tracks
+        lda #KW_TRACKS
+        jsr known_add
+        lda #1 << (TOPIC_B_VOSS & 7)
+        sta held + CAST_B*4 + (TOPIC_B_VOSS >> 3)
+}
+!ifdef PROOFS {                 ; tests/test_ending.py: the first PROOFS proofs are already known
+        ldy #0
+-       cpy #PROOFS
+        beq +
+        lda end_proof,y
+        jsr known_add
+        iny
+        bne -
++
+}
+        jsr hud_draw
 !ifdef RADTEST {
         jsr radtest_run
 }
@@ -223,17 +244,10 @@ stress_x !byte 0, 40, 70, 100, 130, 200, 230, 250      ; all inside the screen (
 !source "talk.asm"
 !source "talktext.asm"
 !source "talkrules.asm"
-!source "gen/dialogue.inc"
+!source "gen/shared.inc"
+!source "spots.asm"
+!source "place.asm"
 !source "people.asm"
-!ifdef TEST_PEOPLE {
-!source "tests/test_people.inc"
-} else {
-!ifdef TESTMAP {
-!source "gen/testmap_people.inc"
-} else {
-!source "gen/cinderhill_people.inc"
-}
-}
 !zone timing
 !ifdef TIMING {
 ; Test hook: the latest raster line (wrapped: lines before 219 belong to the next frame, +312) at
@@ -287,15 +301,13 @@ late_max   !word 0
 colour_max !word 0
 timing_job !byte 0
 }
-!ifdef TESTMAP {
-!source "gen/testmap.inc"
-} else {
-!source "gen/cinderhill.inc"
-}
 
 PROG_END
-!if PROG_END > TALK_BUF {
-        !error "code/data overran the talk buffer (TALK_BUF)"
+!if PROG_END > LOC_BASE {
+        !error "the program overran the location (LOC_BASE)"
+}
+!if map_below != map_data + MAP_W * MAP_H or LOC_HDR != map_below + MAP_W * MAP_ROWS or LOC_END > TALK_BUF {
+        !error "hw.inc: the parts of a location don't follow each other"
 }
 !if TALK_EYES != TALK_BUF + 2736 or DLG_BUF != TALK_EYES + 1 + 4 * 68 or DLG_BLOCK != DLG_BUF + 3 {
         !error "hw.inc: the parts of a talk file don't follow each other"

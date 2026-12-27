@@ -10,7 +10,9 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'tools'))
 import vice  # noqa: E402
+import make_place  # noqa: E402
 
 WAIT = 10.0
 GEN = vice.NL / 'gen'
@@ -26,7 +28,8 @@ def consts(name):
     return out
 
 
-MAP = consts('cinderhill.inc')
+PLACE = make_place.load('cinderhill')
+MAP = PLACE['map']
 
 
 def run(autowalk, extra=None):
@@ -47,24 +50,11 @@ def run(autowalk, extra=None):
 
 def opened_map():
     """The map as the squad leaves it on every route here: gate open, hatch forced."""
-    t = consts('tiles.inc')
     m = bytearray(FULL)
-    for x, y, code in zip(*(MAP_TABLES[k] for k in ('gate_x', 'gate_y', 'gate_open'))):
-        m[y * 64 + x] = code
-    m[m.index(bytes([t['T_HATCH']]))] = t['T_HATCH_OPEN']
+    for spot in PLACE['spots']:
+        for x, y, code in spot['cells']:
+            m[y * 64 + x] = code
     return bytes(m)
-
-
-def tables(name):
-    out = {}
-    for ln in (GEN / name).read_text().splitlines():
-        k, _, v = ln.partition(' !byte ')
-        if k.startswith('gate_'):
-            out[k] = [int(x) for x in v.split(', ')]
-    return out
-
-
-MAP_TABLES = tables('cinderhill.inc')
 
 
 def check_view(st, where):
@@ -82,8 +72,7 @@ def check_view(st, where):
 
 
 def main():
-    down, up = (MAP['DOWN_X'], MAP['DOWN_Y']), (MAP['UP_X'], MAP['UP_Y'])
-    bcam = (MAP['BCAM_X'], MAP['BCAM_Y'])
+    down, up, bcam = tuple(MAP['down']), tuple(MAP['up']), tuple(MAP['bcam'])
 
     st, _ = run(37)
     vice.check((st['leader_x'], st['leader_y']) == down and st['underground'] == 1,

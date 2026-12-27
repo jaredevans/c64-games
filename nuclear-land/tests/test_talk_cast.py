@@ -8,7 +8,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'tools'))
 import vice  # noqa: E402
-import make_dialogue  # noqa: E402
+import make_place  # noqa: E402
 import make_portrait  # noqa: E402
 import talkview  # noqa: E402
 from c64render import nearest_index, set_palette  # noqa: E402
@@ -33,7 +33,7 @@ def main():
         want[y][x] = c
     got = [[nearest_index(shot.getpixel((x0 + x, y0 + y))) for x in range(128)] for y in range(152)]
     vice.check(got == want, "Brandt's own portrait and eye sprites pixel-exact")
-    people, _ = make_dialogue.parse_all()
+    people = make_place.load('cinderhill')['people']
     b = people['b']
     t = Talk('b')
     entries = [(ln, talkview.LGREY) for ln in t.enter()]

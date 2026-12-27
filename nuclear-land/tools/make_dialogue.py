@@ -1,9 +1,9 @@
-"""dialogue/*.txt -> who says what in the talking screen: gen/dialogue.inc (part of the program: the
-keywords, constants and endings) and gen/talk_cinderhill_<letter>.asm, one per person (their dialogue
-block at DLG_BLOCK, which tools/make_disk.py puts in their talk file on the disk).
+"""What people say: reads one person's script and turns it into their dialogue block, the part of their
+talk file that tools/make_disk.py puts after the portrait. tools/make_place.py calls this for everyone
+in a location and hands out the word ids. dialogue/README.md explains the scripts for writers.
 
 Script format (';' starts a comment):
-  person h                     cast letter (h b t j o p c, v = Voss)
+  person h                     cast letter (places/<name>.txt)
   name HESPER
   role WATER-KEEPER
   greet <text>                 shown on entering
@@ -12,7 +12,7 @@ Script format (';' starts a comment):
   needs flag TREATED           optional: the need of every topic that names none itself
   topic WATER[,ALIAS...]       then indented lines:
     needs WORD [WORD [WORD]]     optional: a find that opens the topic, any one of them is enough
-    needs flag NAME              ... or a flag (FLAGS)
+    needs flag NAME              ... ... or a flag that a skill spot sets
     say <text>                   the answer (several say lines join into one paragraph)
     else <text>                  optional: said instead of 'deflect' until the need is met
 CAPITALISED words (3+ letters) in 'say' text join the Known list when that answer is given.
@@ -20,24 +20,17 @@ All text is word-wrapped to 24 columns. Matching (asm and tests/talksim.py): a t
 keyword if equal, or if both have 4+ letters and the first 4 agree; one person's keywords may not
 collide under that rule."""
 import re
-import sys
 import textwrap
 from pathlib import Path
 
-import genfile
-
 NL = Path(__file__).resolve().parent.parent
-FLAGS = ['TREATED']                     # what the squad has done (loc_flags): Maren treated Jory
 MAX_NEEDS = 3
+KW_LEN = 12
 NEED_FLAG = 0x40                        # needs codes: a word id, NEED_FLAG + a flag, or NEED_NONE
 NEED_NONE = 0xff
-CAST = 'hbtjopcv'                       # cast index order (make_map CAST, then Voss)
-INITIAL_KNOWN = ['NAME', 'JOB', 'REACTOR', 'VOSS']
-SKILL_KNOWN = ['TRACKS', 'TAPPED']      # found by the squad's skills (squad.asm), not in any answer
 WIDTH = 24
 MAX_LINES = 15          # the conversation area: an answer plus its question line must fit
 MAX_TOPICS = 32         # talkrules.asm keeps 32 asked-bits per person
-PLACE = 'cinderhill'
 _HW = (NL / 'hw.inc').read_text()
 DLG_BLOCK = int(re.search(r'^DLG_BLOCK\s*= \$(\w+)', _HW, re.M)[1], 16)
 DLG_MAX = 0xc000 - DLG_BLOCK
@@ -61,21 +54,19 @@ def matches(typed, keyword):
     return t == k or (len(t) >= 4 and len(k) >= 4 and t[:4] == k[:4])
 
 
-def parse_needs(path, text):
+def parse_needs(where, text):
     """'WORD [WORD [WORD]]' or 'flag NAME' -> ['WORD', ...] or ['flag NAME']."""
     words = text.upper().split()
-    if words[:1] == ['FLAG']:
-        if len(words) != 2 or words[1] not in FLAGS:
-            raise ValueError(f'{path}: needs {text}: the flags are {", ".join(FLAGS)}')
+    if words[:1] == ['FLAG'] and len(words) == 2:
         return [f'flag {words[1]}']
-    if not 1 <= len(words) <= MAX_NEEDS:
-        raise ValueError(f'{path}: needs {text}: 1 to {MAX_NEEDS} words')
+    if words[:1] == ['FLAG'] or not 1 <= len(words) <= MAX_NEEDS:
+        raise ValueError(f'{where}: needs {text}: 1 to {MAX_NEEDS} words, or flag NAME')
     return words
 
 
-def need_code(need, keywords):
+def need_code(need, keywords, flags):
     """One need -> its byte (talkrules.asm need_met)."""
-    return NEED_FLAG + FLAGS.index(need[5:]) if need.startswith('flag ') else keywords.index(need)
+    return NEED_FLAG + flags.index(need[5:]) if need.startswith('flag ') else keywords.index(need)
 
 
 def parse(path):
@@ -154,33 +145,8 @@ def all_lines(p):
         yield from t['say'] + t['else']
 
 
-def parse_all(src=None):
-    src = Path(src or NL / 'dialogue')
-    people = {}
-    for f in sorted(src.glob('*.txt')):
-        if f.name == 'ending.txt':          # not a person (parse_ending)
-            continue
-        p = parse(f)
-        people[p['letter']] = p
-    keywords = list(INITIAL_KNOWN)
-    for p in people.values():
-        for name in p['order']:
-            for w in p['topics'][name]['reveals']:
-                if w not in keywords:
-                    keywords.append(w)
-    for w in SKILL_KNOWN:
-        assert w not in keywords, f'{w} is a skill-spot word: no answer may reveal it'
-        keywords.append(w)
-    for p in people.values():
-        for name, t in p['topics'].items():
-            for n in t['needs']:
-                if not n.startswith('flag ') and n not in keywords:
-                    raise ValueError(f"{p['name']}: topic {name} needs {n}, a word nobody can find")
-    return people, keywords
-
-
 def parse_ending(path):
-    """dialogue/ending.txt -> {'good': [lines], 'open': [lines]}, paragraphs apart by a blank line."""
+    """An ending.txt -> {'good': [lines], 'open': [lines]}, paragraphs apart by a blank line."""
     out, cur, para = {}, None, []
 
     def flush():
@@ -250,7 +216,7 @@ def data_size(asm):
     return n
 
 
-def dialogue_block(c, p, keywords):
+def block(c, p, keywords, flags):
     """One person's dialogue as assembly lines; it starts with the header the DLG_ offsets describe."""
     a = []
 
@@ -278,7 +244,7 @@ def dialogue_block(c, p, keywords):
     for i, name in enumerate(p['order']):
         t = p['topics'][name]
         els = f'{pre}_t{i}_else' if t['else'] is not p['deflect'] else f'{pre}_deflect'
-        codes = [need_code(n, keywords) for n in t['needs']]
+        codes = [need_code(n, keywords, flags) for n in t['needs']]
         a.append('        !byte ' + ', '.join(str(c) for c in codes + [NEED_NONE] * (MAX_NEEDS - len(codes))))
         a.append(f'        !word {pre}_t{i}_say, {els}, {pre}_t{i}_rev')
     for i, name in enumerate(p['order']):
@@ -291,45 +257,20 @@ def dialogue_block(c, p, keywords):
     return a
 
 
-def build(src=None, out=None):
-    people, keywords = parse_all(src)
-    out = Path(out or NL / 'gen' / 'dialogue.inc')
-    a = ['; generated by tools/make_dialogue.py from dialogue/*.txt - do not edit',
-         f'KW_N = {len(keywords)}', 'KW_LEN = 12',
-         'DLG_NAME = 0', 'DLG_ROLE = 2', 'DLG_NKEYS = 4', 'DLG_NTOPICS = 5', 'DLG_GREET = 6',
-         'DLG_DEFLECT = 8', 'DLG_UNKNOWN = 10', 'DLG_KEYS = 12', 'DLG_TOPICS = 14', 'KEY_SIZE = 6',
-         'TOPIC_NEED = 0', f'TOPIC_NEEDS = {MAX_NEEDS}', 'TOPIC_SAY = 3', 'TOPIC_ELSE = 5', 'TOPIC_REVEAL = 7',
-         'TOPIC_SIZE = 9', f'NEED_FLAG = {NEED_FLAG}', f'NEED_NONE = {NEED_NONE}']
-    a += [f'FLAG_{f} = {i}' for i, f in enumerate(FLAGS)]
-    a += [f'KW_{w} = {i}' for i, w in enumerate(keywords)]
-    a += [f'TOPIC_{c.upper()}_{name} = {i}' for c, p in people.items() for i, name in enumerate(p['order'])]
-    a.append('kw_text')
-    for w in keywords:
-        codes = upper_codes(w)[:12]
-        a.append('        !byte ' + ', '.join(str(c) for c in codes + [0] * (12 - len(codes))))
-    a.append('has_talk !byte ' + ', '.join('1' if c in people else '0' for c in CAST) + '    ; by cast index')
-    sizes = {}
-    for c, p in people.items():
-        block = dialogue_block(c, p, keywords)
-        sizes[c] = data_size(block)
-        if sizes[c] > DLG_MAX:
-            raise ValueError(f"{p['name']} (person {c}): {sizes[c]} bytes of dialogue, at most {DLG_MAX}")
-        genfile.write(out.parent / f'talk_{PLACE}_{c}.asm', '\n'.join(
-            ['; generated by tools/make_dialogue.py - do not edit', f'* = ${DLG_BLOCK:04x}'] + block) + '\n')
-    ending = {}
-    end_src = Path(src or NL / 'dialogue') / 'ending.txt'
-    if end_src.exists():
-        ending = parse_ending(end_src)
-        a.append(f'END_TOP = {END_TOP}')
-        for k, ls in ending.items():         # 0-terminated rows, $ff after the last
-            a.append(f'end_{k}')
-            for ln in ls:
-                a.append('        !byte ' + ', '.join(str(c) for c in upper_scr(ln) + [0]))
-            a.append('        !byte $ff')
-    genfile.write(out, '\n'.join(a) + '\n')
-    return {'people': people, 'keywords': keywords, 'ending': ending, 'sizes': sizes}
+def block_file(asm):
+    """A block as a file of its own, assembled where the talk file puts it."""
+    return '\n'.join(['; generated by tools/make_place.py - do not edit', f'* = ${DLG_BLOCK:04x}', *asm]) + '\n'
 
 
-if __name__ == '__main__':
-    r = build()
-    print(f'{len(r["people"])} people, {len(r["keywords"])} keywords')
+def word_codes(word):
+    """A keyword as the Known list shows it: KW_LEN screen codes, padded with 0."""
+    codes = upper_codes(word)[:KW_LEN]
+    return codes + [0] * (KW_LEN - len(codes))
+
+
+def constants():
+    """The layout of a block and its tables, for the engine."""
+    return [f'KW_LEN = {KW_LEN}', 'DLG_NAME = 0', 'DLG_ROLE = 2', 'DLG_NKEYS = 4', 'DLG_NTOPICS = 5', 'DLG_GREET = 6',
+            'DLG_DEFLECT = 8', 'DLG_UNKNOWN = 10', 'DLG_KEYS = 12', 'DLG_TOPICS = 14', 'KEY_SIZE = 6',
+            'TOPIC_NEED = 0', f'TOPIC_NEEDS = {MAX_NEEDS}', 'TOPIC_SAY = 3', 'TOPIC_ELSE = 5', 'TOPIC_REVEAL = 7',
+            'TOPIC_SIZE = 9', f'NEED_FLAG = {NEED_FLAG}', f'NEED_NONE = {NEED_NONE}', f'END_TOP = {END_TOP}']

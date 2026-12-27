@@ -1,12 +1,11 @@
 ; Nuclear Land - status line (screen row 0, both buffers): place name + Geiger meter
 ;
-;   cols 0-26  "cinderhill - " + the leader's place name (14 chars, from gen/<map>.inc)   cyan
+;   cols 0-26  the location's title, " - " and the leader's place name (14 chars)          cyan
 ;   cols 28-30 "rad"                                                                       cyan
 ;   cols 32-39 Geiger meter: rad_now, the leader's cell (0..8) cells lit         yellow / light red
 ; The fixed text and all colours are written once by status_init; status_draw rewrites only the
-; name and the meter (on start and after every completed step).
+; name and the meter (on arriving somewhere and after every completed step).
 
-STATUS_NAME_COL  = 13
 STATUS_METER_COL = 32
 
 !zone status_init
@@ -19,6 +18,17 @@ status_init
         sta COLRAM + ROW_STATUS*40,x
         dex
         bpl -
+        ldx #0                  ; the title: at most 10 characters
+-       cpx loc_title_len
+        beq +
+        lda loc_title,x
+        sta SCREEN_A + ROW_STATUS*40,x
+        sta SCREEN_B + ROW_STATUS*40,x
+        inx
+        bne -
++       lda #'-'
+        sta SCREEN_A + ROW_STATUS*40 + 1,x
+        sta SCREEN_B + ROW_STATUS*40 + 1,x
         ; fall through
 
 ; status_draw: place name + meter for (leader_x, leader_y). Clobbers A, X, Y, zp_src, zp_tmp.
@@ -38,18 +48,21 @@ status_draw
         cmp leader_y
         bcs .found
 .next   inx
-        cpx #PLACE_N-1
+        cpx place_last
         bne -
 .found  lda place_name_lo,x
         sta zp_src
         lda place_name_hi,x
         sta zp_src+1
-        ldy #13
+        ldx loc_title_len
+        ldy #0
 -       lda (zp_src),y
-        sta SCREEN_A + ROW_STATUS*40 + STATUS_NAME_COL,y
-        sta SCREEN_B + ROW_STATUS*40 + STATUS_NAME_COL,y
-        dey
-        bpl -
+        sta SCREEN_A + ROW_STATUS*40 + 3,x      ; (after the title and " - ")
+        sta SCREEN_B + ROW_STATUS*40 + 3,x
+        inx
+        iny
+        cpy #14
+        bne -
         lda rad_now
         sta zp_tmp              ; cells < rad are lit
         ldx #0
@@ -183,8 +196,7 @@ radtest_run
 }
 
 status_fixed
-        !scr "cinderhill - "
-        !fill 14, ' '
+        !fill 27, ' '
         !scr " rad "
         !fill 8, ' '
 status_cols

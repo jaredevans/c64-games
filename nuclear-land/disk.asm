@@ -1,4 +1,5 @@
-; Nuclear Land - loading from disk: the person's file on entering a conversation, kept in an REU
+; Nuclear Land - loading from disk (disk_load), and the file of the person a conversation is with, kept
+; in an REU (locations: place.asm)
 ;
 ; A talk file, "TALK <place><cast letter>" (tools/make_disk.py), is loaded to TALK_BUF: the portrait,
 ; the eye sprites (padded to TALK_EYES_LEN), then three bytes that say whose file it is (TALK_MAGIC,
@@ -45,16 +46,24 @@ talk_load
         rts
 .disk   lda #$ff                ; until it has arrived whole
         sta talk_loaded
-        lda cast_letter,x
-        sta talk_name_letter
         jsr loading_show
-        ldx #TALK_NAME_LEN-1
+        ldx #4                  ; "TALK ", the place number, the cast letter
 -       lda talk_file,x
         sta disk_name,x
         dex
         bpl -
+        lda loc_place
+        ora #'0'
+        sta disk_name+5
+        ldx talk_person
+        lda cast_letter,x
+        sta disk_name+6
         lda #TALK_NAME_LEN
         sta disk_name_len
+!ifdef NODRIVE {                ; tests/test_talk_load.py: the drive has been switched off
+        lda #9
+        sta KDEVICE
+}
         ldx #<TALK_BUF
         ldy #>TALK_BUF
         jsr disk_load
@@ -82,7 +91,8 @@ talk_load
         cmp #TALK_MAGIC
         bne .fail
         lda DLG_BUF+1
-        bne .fail               ; (place 0)
+        cmp loc_place
+        bne .fail
         lda DLG_BUF+2
         cmp talk_person
         bne .fail
@@ -153,34 +163,26 @@ disk_load
         lsr
         rts
 
-; loading_show: "you approach <name>..." on row ROW_LOADING of the (otherwise empty) text screen,
-; and that screen on: plain text mode, steady without IRQs
+; loading_show: "you approach <name>..." on the (otherwise empty) text screen, and that screen on
 !zone loading_show
 loading_show
+        lda #<(TALK_TEXT + ROW_LOADING*40 + 8)
+        ldx #>(TALK_TEXT + ROW_LOADING*40 + 8)
+        jsr text_at
+        lda #<txt_approach
+        ldx #>txt_approach
+        jsr text_put
         jsr talk_name
-        sta zp_src
-        stx zp_src+1
-        ldx #0
--       lda txt_approach,x
-        beq +
-        sta TALK_TEXT + ROW_LOADING*40 + 8,x
-        inx
-        bne -
-+       ldy #0
--       lda (zp_src),y
-        beq +
-        sta TALK_TEXT + ROW_LOADING*40 + 8,x
-        inx
-        iny
-        bne -
-+       ldy #0
--       lda txt_dots,y
-        beq +
-        sta TALK_TEXT + ROW_LOADING*40 + 8,x
-        inx
-        iny
-        bne -
-+       ldx #39
+        jsr text_put
+        lda #<txt_dots
+        ldx #>txt_dots
+        jsr text_put
+        ; fall through
+
+; loading_on: the text screen on, with rows ROW_LOADING to ROW_LOADING+2 in light grey: plain text
+; mode, steady without IRQs
+loading_on
+        ldx #3*40-1
         lda #COL_LGREY
 -       sta COLRAM + ROW_LOADING*40,x
         dex
@@ -192,6 +194,30 @@ loading_show
         lda #D011_TXT
         sta VIC_CTRL1
         rts
+
+; text_at: the next text_put goes to X:A (A = lo). text_put: the 0-terminated text X:A to the screen,
+; and the next one right after it. Clobbers A, Y, zp_src.
+!zone text_put
+text_at
+        sta zp_dst
+        stx zp_dst+1
+        rts
+text_put
+        sta zp_src
+        stx zp_src+1
+        ldy #0
+-       lda (zp_src),y
+        beq +
+        sta (zp_dst),y
+        iny
+        bne -
++       tya
+        clc
+        adc zp_dst
+        sta zp_dst
+        bcc +
+        inc zp_dst+1
++       rts
 
 ; talk_slot: set up the REU transfer of TALK_BUF for cast index X
 talk_slot
@@ -293,9 +319,7 @@ reu_detect
         rts
 
 ; ---- data ----
-cast_letter !text "HBTJOPCV"     ; by cast index (tools/make_map.py CAST, then Voss)
-talk_file   !text "TALK 0"       ; place 0, then the cast letter
-talk_name_letter !text "H"
+talk_file   !text "TALK "
 TALK_NAME_LEN = 7
 disk_name   !fill 16, 0
 disk_name_len !byte 0

@@ -1,0 +1,110 @@
+; Nuclear Land - a location in memory: the file "PLACE <n>" (tools/make_place.py builds it, place.asm
+; loads it to LOC_BASE). The map comes first (hw.inc: map_data, map_below), then this header with its
+; fixed-size tables, then the texts, lists and local words the header points to, at most to LOC_END.
+; The engine and the place files share this list of addresses.
+
+LOC_VERSION   = 1
+LOC_AREAS     = 16              ; named areas for the status line
+LOC_PEOPLE    = 7               ; townspeople with a sprite
+LOC_CAST      = 8               ; everyone who can be talked to
+LOC_EXITS     = 8
+LOC_SPOTS     = 16              ; skill spots
+LOC_PROOFS    = 8
+LOC_KNOWN     = 16              ; words known on arrival
+
+loc_magic     = LOC_HDR                         ; 'N', 'L'
+loc_version   = loc_magic + 2                   ; LOC_VERSION
+loc_place     = loc_version + 1                 ; this file's place number
+loc_words     = loc_place + 1                   ; -> local words (ids 16 and up), KW_LEN bytes each
+loc_word_n    = loc_words + 2
+loc_title_len = loc_word_n + 1
+loc_title     = loc_title_len + 1               ; 10 screen codes
+loc_arrive    = loc_title + 10                  ; -> message on arriving
+loc_descend   = loc_arrive + 2                  ; -> ... on going down to the basement
+loc_climb     = loc_descend + 2                 ; -> ... and back up
+loc_known_n   = loc_climb + 2                   ; the words the squad knows on arriving for the first time
+loc_known     = loc_known_n + 1
+
+; the map
+map_start_x   = loc_known + LOC_KNOWN
+map_start_y   = map_start_x + 1
+has_basement  = map_start_y + 1
+down_x        = has_basement + 1                ; stepping onto the open hatch leads here
+down_y        = down_x + 1
+up_x          = down_y + 1                      ; ... and onto the stairs here
+up_y          = up_x + 1
+base_cam_x    = up_y + 1                        ; the camera underground (pinned)
+base_cam_y    = base_cam_x + 1
+place_last    = base_cam_y + 1                  ; index of the last area (it covers everything)
+place_x0      = place_last + 1
+place_y0      = place_x0 + LOC_AREAS
+place_x1      = place_y0 + LOC_AREAS
+place_y1      = place_x1 + LOC_AREAS
+place_name_lo = place_y1 + LOC_AREAS            ; -> 14 screen codes
+place_name_hi = place_name_lo + LOC_AREAS
+
+; townspeople
+people_n      = place_name_hi + LOC_AREAS
+people_x0     = people_n + 1
+people_y0     = people_x0 + LOC_PEOPLE
+people_col    = people_y0 + LOC_PEOPLE
+people_ptr    = people_col + LOC_PEOPLE
+people_cast   = people_ptr + LOC_PEOPLE         ; their cast index
+people_bx0    = people_cast + LOC_PEOPLE        ; wander box; $ff: stands still
+people_by0    = people_bx0 + LOC_PEOPLE
+people_bx1    = people_by0 + LOC_PEOPLE
+people_by1    = people_bx1 + LOC_PEOPLE
+
+; the cast
+cast_n        = people_by1 + LOC_PEOPLE
+cast_letter   = cast_n + 1                      ; of their talk file
+cast_talk     = cast_letter + LOC_CAST          ; 1 if they have one
+cast_tile0    = cast_talk + LOC_CAST            ; someone drawn on the map: their tiles (0: a sprite)
+cast_tile1    = cast_tile0 + LOC_CAST
+cast_name_lo  = cast_tile1 + LOC_CAST           ; -> 0-terminated name
+cast_name_hi  = cast_name_lo + LOC_CAST
+
+; ways out: a step into the rectangle leads to cell (exit_ax, exit_ay) of place exit_place
+exit_n        = cast_name_hi + LOC_CAST
+exit_x0       = exit_n + 1
+exit_y0       = exit_x0 + LOC_EXITS
+exit_x1       = exit_y0 + LOC_EXITS
+exit_y1       = exit_x1 + LOC_EXITS
+exit_place    = exit_y1 + LOC_EXITS
+exit_ax       = exit_place + LOC_EXITS
+exit_ay       = exit_ax + LOC_EXITS
+
+; skill spots (spots.asm)
+spot_n        = exit_ay + LOC_EXITS
+spot_member   = spot_n + 1                      ; who leads
+spot_how      = spot_member + LOC_SPOTS         ; SPOT_PERSON, SPOT_BESIDE or SPOT_ON
+spot_what0    = spot_how + LOC_SPOTS            ; a cast index, or up to three tiles ($ff: none)
+spot_what1    = spot_what0 + LOC_SPOTS
+spot_what2    = spot_what1 + LOC_SPOTS
+spot_need0    = spot_what2 + LOC_SPOTS          ; needs codes (talkrules.asm need_met)
+spot_need1    = spot_need0 + LOC_SPOTS
+spot_need2    = spot_need1 + LOC_SPOTS
+spot_once     = spot_need2 + LOC_SPOTS          ; 1: no spot any more once done
+spot_done     = spot_once + LOC_SPOTS           ; the flag that says it's done
+spot_learn    = spot_done + LOC_SPOTS           ; a word id, $ff: none
+spot_set      = spot_learn + LOC_SPOTS          ; a flag, $ff: none
+spot_cells_lo = spot_set + LOC_SPOTS            ; -> map changes: x, y, tile ... $ff
+spot_cells_hi = spot_cells_lo + LOC_SPOTS
+spot_say_lo   = spot_cells_hi + LOC_SPOTS       ; -> message
+spot_say_hi   = spot_say_lo + LOC_SPOTS
+spot_again_lo = spot_say_hi + LOC_SPOTS         ; -> ... when it's done already
+spot_again_hi = spot_again_lo + LOC_SPOTS
+SPOT_PERSON   = 0
+SPOT_BESIDE   = 1
+SPOT_ON       = 2
+
+; the ending: leaving end_cast after they answered topic end_topic
+end_cast      = spot_again_hi + LOC_SPOTS       ; $ff: none here
+end_topic     = end_cast + 1
+end_need      = end_topic + 1                   ; proofs for the good one
+end_proof_n   = end_need + 1
+end_proof     = end_proof_n + 1                 ; word ids
+end_good      = end_proof + LOC_PROOFS          ; -> text rows, 0-terminated, $ff after the last
+end_open      = end_good + 2
+
+loc_data      = end_open + 2                    ; texts, lists, words

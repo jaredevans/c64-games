@@ -1,11 +1,10 @@
-"""build/nland.prg + the cast's portraits, eyes and dialogue -> build/nland.d64, the game disk.
+"""The files on the game disk and the disk image itself (tools/build_game.py puts them together).
 
-The disk holds the game ("NUCLEAR LAND") and one file per cast member, "TALK 0<cast letter>"
-(h b t j o p c v): that person's portrait (tools/make_portrait.py), eye sprites, and everything they
-say (gen/talk_cinderhill_<letter>.asm, tools/make_dialogue.py). The talking screen loads it on
-entering (disk.asm talk_load). The 0 is the place: Cinderhill.
-
-Usage: python3 tools/make_disk.py [game.prg [disk.d64]]"""
+  "NUCLEAR LAND"            the program
+  "PLACE <n>"               a location (tools/make_place.py), loaded to LOC_BASE by place.asm
+  "TALK <n><cast letter>"   one person there: portrait (tools/make_portrait.py), eye sprites, and
+                            everything they say (tools/make_dialogue.py), loaded to TALK_BUF by disk.asm
+<n> is the place number. Each file starts with a 2-byte load address the game ignores."""
 import subprocess
 import sys
 import tempfile
@@ -16,49 +15,55 @@ sys.path.insert(0, str(NL / 'tools'))
 from vice_paths import find_tool  # noqa: E402
 
 C1541 = find_tool('c1541')
-# cast letter -> portrait name (tools/make_map.py CAST order, then Voss)
-FACES = [('h', 'hesper'), ('b', 'Ilse-Brandt'), ('t', 'Tamsin-Reyes'), ('j', 'Jory-Platt'),
-         ('o', 'Odalys-Finch'), ('p', 'Pip'), ('c', 'Silas-Corwin'), ('v', 'Abel-Voss')]
 PORTRAIT_BYTES = 2736
 MAX_EYES = 1 + 4 * 68
 
 
-def talk_file(letter, place=0):
-    """The bytes of one TALK file: a 2-byte load address (unused: the game loads to its buffer), the
-    portrait, the eye sprites (padded), whose file it is, and that person's dialogue block."""
-    name = dict(FACES)[letter]
+def assemble(src, defines=()):
+    """An assembly file -> its bytes."""
+    with tempfile.TemporaryDirectory() as td:
+        out = Path(td) / 'out.bin'
+        r = subprocess.run(['acme', '-f', 'plain', '-o', str(out), *(f'-D{k}={v}' for k, v in defines), str(src)],
+                           cwd=NL, capture_output=True, text=True)
+        if r.returncode != 0:
+            raise RuntimeError(f'acme failed:\n{r.stdout}{r.stderr}')
+        return out.read_bytes()
+
+
+def place_file(p, number, numbers):
+    """PLACE <number>: p is make_place.build()'s result, numbers maps place names to place numbers."""
+    unknown = [e['place'] for e in p['map']['exits'] if e['place'] not in numbers]
+    if unknown:
+        raise ValueError(f"{p['name']}: exit to {unknown[0]}, which is not in places/list.txt")
+    defines = [('PLACE_NO', number)] + [(f'TO_{n}', i) for n, i in numbers.items()]
+    return b'\0\0' + assemble(p['gen'] / f"place_{p['name']}.asm", defines)
+
+
+def talk_file(p, letter, number=0):
+    """TALK <number><letter>"""
+    cast = [c['letter'] for c in p['cast']].index(letter)
+    name = p['cast'][cast]['portrait']
     portrait = (NL / 'gen' / f'portrait_{name}.bin').read_bytes()
     eyes = (NL / 'gen' / f'eyes_{name}.bin').read_bytes()
     if len(portrait) != PORTRAIT_BYTES:
         raise ValueError(f'{name}: portrait is {len(portrait)} bytes, not {PORTRAIT_BYTES}')
     if len(eyes) > MAX_EYES:
         raise ValueError(f'{name}: eye sprites are {len(eyes)} bytes, at most {MAX_EYES}')
-    with tempfile.TemporaryDirectory() as td:
-        out = Path(td) / 'block.bin'
-        src = NL / 'gen' / f'talk_cinderhill_{letter}.asm'
-        r = subprocess.run(['acme', '-f', 'plain', '-o', str(out), str(src)], capture_output=True, text=True)
-        if r.returncode != 0:
-            raise RuntimeError(f'acme failed:\n{r.stdout}{r.stderr}')
-        block = out.read_bytes()
-    cast = [c for c, _ in FACES].index(letter)
-    return b'\x00\x00' + portrait + eyes.ljust(MAX_EYES, b'\0') + bytes([ord('N'), place, cast]) + block
+    block = assemble(p['gen'] / f"talk_{p['name']}_{letter}.asm")
+    return b'\0\0' + portrait + eyes.ljust(MAX_EYES, b'\0') + bytes([ord('N'), number, cast]) + block
 
 
-def build(prg=None, d64=None):
-    prg = Path(prg or NL / 'build' / 'nland.prg')
-    d64 = Path(d64 or prg.with_suffix('.d64'))
+def write_d64(d64, prg, files):
+    """A new disk image with the program and files [(disk name, bytes)]."""
+    d64 = Path(d64)
     with tempfile.TemporaryDirectory() as td:
         cmd = [C1541, '-format', 'nuclear land,nl', 'd64', str(d64), '-write', str(prg), 'nuclear land']
-        for letter, _ in FACES:
-            f = Path(td) / f'talk_{letter}.bin'
-            f.write_bytes(talk_file(letter))
-            cmd += ['-write', str(f), f'talk 0{letter}']
+        for i, (name, data) in enumerate(files):
+            f = Path(td) / f'{i}.bin'
+            f.write_bytes(data)
+            cmd += ['-write', str(f), name]
         d64.unlink(missing_ok=True)
         r = subprocess.run(cmd, capture_output=True)        # its output has PETSCII in it: bytes
         if r.returncode != 0 or not d64.exists():
             raise RuntimeError('c1541 failed:\n' + (r.stdout + r.stderr).decode('latin-1'))
     return d64
-
-
-if __name__ == '__main__':
-    print(build(*sys.argv[1:3]))

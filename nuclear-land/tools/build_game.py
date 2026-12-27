@@ -1,0 +1,48 @@
+"""Build the whole game: python3 tools/build_game.py -> build/nland.prg and build/nland.d64.
+
+Converts the maps, places and dialogue, assembles the program, every location and everyone's talk file,
+and writes them to the game disk. The disk holds what places/list.txt names, in that order."""
+import functools
+import subprocess
+import sys
+from pathlib import Path
+
+NL = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(NL / 'tools'))
+import make_disk  # noqa: E402
+import make_place  # noqa: E402
+
+
+@functools.lru_cache(maxsize=None)
+def _files(name, number, numbers, gen, extra_meta):
+    """[(disk name, bytes)] of one location."""
+    p = make_place.build(name, gen=gen, extra_meta=extra_meta)
+    return [(f'place {number}', make_disk.place_file(p, number, dict(numbers)))] + \
+        [(f'talk {number}{c}', make_disk.talk_file(p, c, number)) for c in p['people']]
+
+
+def build(defines=None, out=None, extra_places=(), extra_meta=None):
+    """Assemble the program with -D defines to 'out' (default build/nland.prg) and write its disk next to
+    it. For tests: extra_places follow the listed ones; extra_meta {place: [map lines]} adds to a map.
+    Returns the PRG path."""
+    out = Path(out or NL / 'build' / 'nland.prg')
+    out.parent.mkdir(parents=True, exist_ok=True)
+    names = make_place.place_list() + list(extra_places)
+    numbers = tuple((n, i) for i, n in enumerate(names))
+    files = []
+    for i, name in enumerate(names):
+        more = tuple((extra_meta or {}).get(name, ()))
+        files += _files(name, i, numbers, out.parent / 'gen' if more else NL / 'gen', more)
+    make_place.write_shared()
+    labels = out.parent / (out.stem.replace('nland', 'labels') + '.txt')
+    r = subprocess.run(['acme', '-f', 'cbm', '-l', str(labels), '-o', str(out),
+                        *(f'-D{k}={v}' for k, v in (defines or {}).items()), str(NL / 'main.asm')],
+                       cwd=NL, capture_output=True, text=True)
+    if r.returncode != 0:
+        raise RuntimeError(f'acme failed:\n{r.stdout}{r.stderr}')
+    make_disk.write_d64(out.with_suffix('.d64'), out, files)
+    return out
+
+
+if __name__ == '__main__':
+    print(build().with_suffix('.d64'))

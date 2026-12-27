@@ -20,10 +20,6 @@ CAM_MAX_Y = MAP_H - MAP_ROWS
 GLIDE_FRAMES = 8
 
 walk_init
-        lda #MAP_START_X
-        sta leader_x
-        lda #MAP_START_Y
-        sta leader_y
         lda #DIR_NONE
         sta glide_dir
         lda #0
@@ -32,14 +28,6 @@ walk_init
         sta steps_done+1
         sta bumps
         sta glide_spr
-        sta spr_off_x
-        sta spr_off_y
-        lda #<LEADER_SX
-        sta spr_x
-        lda #>LEADER_SX
-        sta spr_x+1
-        lda #LEADER_SY
-        sta spr_y
         rts
 
 ; walk_update: once per frame, after input_read
@@ -174,55 +162,82 @@ cam_for_leader
         rts
 
 ; level_check: a step onto the open hatch takes the squad down to the basement's arrival cell, a step
-; onto the stairs up back to the yard beside the hatch (gen/<map>.inc DOWN_*, UP_*)
+; onto the stairs up back to the yard beside the hatch (the location's down_x ...)
 !zone level_check
 level_check
+        lda has_basement
+        beq .out
         lda underground
         bne .up
         lda #T_HATCH_OPEN
         jsr on_tile
         bcc .out
-        lda #DOWN_X
+        lda down_x
         sta leader_x
-        lda #DOWN_Y
+        lda down_y
         sta leader_y
         lda #1
         sta underground
         jsr travel
-        lda #<msg_down
-        ldx #>msg_down
+        lda loc_descend
+        ldx loc_descend+1
         jmp msg_set
 .up     lda #T_STAIRS_UP
         jsr on_tile
         bcc .out
-        lda #UP_X
+        lda up_x
         sta leader_x
-        lda #UP_Y
+        lda up_y
         sta leader_y
         lda #0
         sta underground
         jsr travel
-        lda #<msg_up
-        ldx #>msg_up
+        lda loc_climb
+        ldx loc_climb+1
         jmp msg_set
 .out    rts
 
-; travel: the squad is now at (leader_x, leader_y) on the level 'underground' says: that level's
-; camera limits, the camera, the leader sprite on the leader's cell, and the view redrawn on screen A
-; (display off meanwhile, as talk_leave does). Only called with the leader standing still.
+; travel: the squad is now at (leader_x, leader_y) on the level 'underground' says: the camera there,
+; and the view redrawn on screen A (display off meanwhile, as talk_leave does). Only called with the
+; leader standing still.
 !zone travel
 travel
+        jsr level_camera
+        sei
+        lda #D011_OFF
+        sta VIC_CTRL1
+        lda #0
+        sta vis_buf
+        lda #>SCREEN_A
+        jsr view_draw_full
+        lda #IRQ_TOP_LINE       ; the walking raster chain from its top again (irq_top restores $D011)
+        sta VIC_RASTER
+        lda #1
+        sta VIC_IRQ
+        cli
+        rts
+
+; level_camera: for the squad at (leader_x, leader_y) on the level 'underground' says: that level's
+; camera limits, the camera, the leader sprite on the leader's cell, and rad_now
+!zone level_camera
+level_camera
         jsr rad_update
-        ldx underground
-        lda lvl_lo_x,x
+        lda underground
+        beq .town
+        lda base_cam_x          ; pinned
         sta cam_lo_x
-        lda lvl_hi_x,x
         sta cam_hi_x
-        lda lvl_lo_y,x
+        lda base_cam_y
         sta cam_lo_y
-        lda lvl_hi_y,x
         sta cam_hi_y
-        jsr cam_for_leader
+        bne .limits             ; (row 48)
+.town   sta cam_lo_x
+        sta cam_lo_y
+        lda #CAM_MAX_X
+        sta cam_hi_x
+        lda #CAM_MAX_Y
+        sta cam_hi_y
+.limits jsr cam_for_leader
         lda bcam_x
         sta cam_x
         lda bcam_y
@@ -264,32 +279,14 @@ travel
         clc
         adc #LEADER_SY
         sta spr_y
-        sei
-        lda #D011_OFF
-        sta VIC_CTRL1
-        lda #0
-        sta vis_buf
-        lda #>SCREEN_A
-        jsr view_draw_full
-        lda #IRQ_TOP_LINE       ; the walking raster chain from its top again (irq_top restores $D011)
-        sta VIC_RASTER
-        lda #1
-        sta VIC_IRQ
-        cli
         rts
 
-lvl_lo_x !byte 0, BCAM_X        ; camera limits: town, basement (pinned)
-lvl_hi_x !byte CAM_MAX_X, BCAM_X
-lvl_lo_y !byte 0, BCAM_Y
-lvl_hi_y !byte CAM_MAX_Y, BCAM_Y
-cam_lo_x !byte 0
+cam_lo_x !byte 0                ; this level's camera limits
 cam_hi_x !byte CAM_MAX_X
 cam_lo_y !byte 0
 cam_hi_y !byte CAM_MAX_Y
 underground !byte 0
 tv_hi    !byte 0
-msg_down !scr "the squad climbs down into the dark.", 0
-msg_up   !scr "the squad climbs back up into the yard.", 0
 
 ; sprite_step: move the leader sprite 1 px in glide_dir
 sprite_step

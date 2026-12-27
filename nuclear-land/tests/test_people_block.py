@@ -9,7 +9,7 @@ from walksim import simulate  # noqa: E402
 
 UP, RIGHT = 0, 3
 SCRIPT = [(64, RIGHT), (48, UP), (1, None)]          # must match AUTOWALK=10 in input.asm
-PEOPLE = {(37, 14), (45, 12), (39, 28)}              # tests/test_people.inc
+PEOPLE = {(37, 14), (45, 12), (39, 28)}              # places/testpeople.txt
 
 
 def main():

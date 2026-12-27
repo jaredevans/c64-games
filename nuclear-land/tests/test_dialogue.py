@@ -3,6 +3,7 @@ against. Rules: a topic without a need answers at once; one with 'needs' answers
 is on the Known list (or its flag is set) and is brushed off until then; a brushed-off topic keeps the
 person "holding something back" until it is asked again and answered; CAPITALISED words in answers
 join the Known list. Matching: equal, or both >= 4 letters and the first 4 agree."""
+import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -11,37 +12,28 @@ NL = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(NL / 'tools'))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import make_dialogue  # noqa: E402
+import make_place  # noqa: E402
 from talksim import Talk  # noqa: E402
 from vice import check  # noqa: E402
 
 
 def main():
-    d = make_dialogue.build()
+    d = make_place.build('cinderhill')
     h = d['people']['h']
     check(all(len(line) <= 24 for p in d['people'].values() for line in make_dialogue.all_lines(p)),
           'every text line fits 24 columns')
-    check(d['keywords'][:4] == ['NAME', 'JOB', 'REACTOR', 'VOSS'], 'initial Known ids 0-3')
-    check((NL / 'gen' / 'dialogue.inc').exists(), 'gen/dialogue.inc written')
-
-    # M5: the skill spots' words have ids (after every answer's word, so no id moves), no topic
-    # reveals them, and the asm gets an id constant for every keyword
+    # the skill spots' words have ids after every answer's word, and no topic reveals them
     kw = d['keywords']
-    check(kw[-2:] == ['TRACKS', 'TAPPED'] and len(kw) == 28, f'TRACKS and TAPPED end the dictionary ({len(kw)} words)')
+    check(kw[-2:] == ['TAPPED', 'TRACKS'], f'TAPPED and TRACKS end the dictionary ({len(kw)} words)')
     check(not any(w in t['reveals'] for p in d['people'].values() for t in p['topics'].values()
                   for w in ('TRACKS', 'TAPPED')), 'no answer reveals TRACKS or TAPPED')
-    inc = (NL / 'gen' / 'dialogue.inc').read_text()
-    check(all(f'KW_{w} = {i}\n' in inc for i, w in enumerate(kw)), 'gen/dialogue.inc has KW_<WORD> = id for every keyword')
 
-    # M5 the ending: Voss's CORWIN topic index for the trigger, and the two ending texts
-    # (dialogue/ending.txt), wrapped to the ending screen's 36 columns, each fitting its rows
-    v = d['people']['v']
-    check(f"TOPIC_V_CORWIN = {v['order'].index('CORWIN')}\n" in inc, 'gen/dialogue.inc has TOPIC_V_CORWIN')
-    end = d['ending']
-    check(set(end) == {'good', 'open'}, 'ending.txt has the good and the open ending')
+    # the two ending texts (dialogue/cinderhill/ending.txt), wrapped to the ending screen's 36 columns,
+    # each fitting its rows
+    end = d['ending']['texts']
     for k, ls in end.items():
         check(all(len(ln) <= make_dialogue.END_WIDTH for ln in ls) and 3 <= len(ls) <= make_dialogue.END_ROWS
               and '' in ls, f'ending {k}: {len(ls)} lines of at most {make_dialogue.END_WIDTH} columns, paragraphs apart')
-        check(f'end_{k}\n' in inc, f'gen/dialogue.inc has end_{k}')
     check(' '.join(end['good'][:2]) == 'The squad brings Abel Voss up out of the dark.', 'good ending starts as written')
 
     def topic(who, name):
@@ -85,12 +77,18 @@ def main():
                       ('a leftover trust tier', 'topic PUMP\n  tier WARY\n  say A.\n'),
                       ('a leftover starting trust', 'start WARY\ntopic PUMP\n  say A.\n')):
         with tempfile.TemporaryDirectory() as td:
-            (Path(td) / 'bad.txt').write_text(base + body)
+            root = Path(td)
+            shutil.copytree(NL / 'maps', root / 'maps')
+            for f, text in (('places/bad.txt', 'title BAD\narrive hello.\nmap testmap\ncast h X colour 1 portrait hesper\n'
+                             'known REACTOR VOSS\n'),
+                            ('dialogue/shared.txt', 'NAME known\nJOB known\n'), ('dialogue/bad/h.txt', base + body)):
+                (root / f).parent.mkdir(parents=True, exist_ok=True)
+                (root / f).write_text(text)
             try:
-                make_dialogue.build(Path(td), Path(td) / 'out.inc')
+                make_place.load('bad', root)
                 check(False, f'rejected: {why}')
-            except ValueError:
-                check(True, f'rejected: {why}')
+            except ValueError as e:
+                check(True, f'rejected: {why} ({str(e)[-60:]})')
 
 
 if __name__ == '__main__':

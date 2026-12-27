@@ -12,7 +12,7 @@ from pathlib import Path
 NL = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(NL / 'tools'))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import make_map  # noqa: E402
+import make_place  # noqa: E402
 from vice import check  # noqa: E402
 
 W, H = 64, 48
@@ -36,13 +36,14 @@ def place_of_meta(meta, c):
 
 
 def check_map(name):
-    meta = make_map.convert(name)
+    meta = make_place.build(name)['map']
+    meta = {k: v for k, v in meta.items() if k not in ('data', 'below')}
     gen = NL / 'gen'
     tiles = inc_consts(gen / 'tiles.inc')
     bb = tiles['BLOCK_BASE']
     mp = (gen / f'{name}.bin').read_bytes()
     js = json.loads((gen / f'{name}.json').read_text())
-    check(js == json.loads(json.dumps(meta)), f'{name}: json matches convert() result')
+    check(js == json.loads(json.dumps(meta)), f'{name}: the json is what the map tool found')
     check(len(mp) == W * H, f'{name}: 64x48 map')
 
     gate = {tiles[k] for k in tiles if k.startswith('T_GATE')}
@@ -162,16 +163,12 @@ def main():
     check(len(ruts) >= 8 and all(not blocked(*c) and c in shut for c in ruts),
           f'cinderhill: {len(ruts)} cart-track cells, all passable and reachable with the gate shut')
     check(valve[0][1] - 1 == min(y for _, y in ruts) + 1, 'cinderhill: the tracks run just outside the back fence')
-    mi = inc_consts(NL / 'gen' / 'cinderhill.inc')
     gates = cells('T_GATE')
-    check(mi['GATE_N'] == len(gates) == 3, f'cinderhill: GATE_N = {mi["GATE_N"]} gate cells')
-    gtext = (NL / 'gen' / 'cinderhill.inc').read_text()
-    want_x = 'gate_x !byte ' + ', '.join(str(x) for x, _ in gates)
-    want_y = 'gate_y !byte ' + ', '.join(str(y) for _, y in gates)
-    want_t = 'gate_open !byte ' + ', '.join(str(mp[(y + 1) * 64 + x]) for x, y in gates)
-    check(want_x in gtext and want_y in gtext and want_t in gtext and
-          all(mp[(y + 1) * 64 + x] < tiles['BLOCK_BASE'] for x, y in gates),
-          'cinderhill: gate table - each gate cell opens to the passable tile below it')
+    spots = make_place.load('cinderhill')['spots']
+    opens = next(sp['cells'] for sp in spots if sp['open'] == 'GATE')
+    check(opens == [(x, y, mp[(y + 1) * 64 + x]) for x, y in gates] and len(gates) == 3 and
+          all(c < tiles['BLOCK_BASE'] for _, _, c in opens),
+          'cinderhill: each of the three gate cells opens to the passable tile below it')
     brandt = next(p for p in people if p['letter'] == 'b')
     check(any(n in shut for n in sides((brandt['x'], brandt['y']))), 'cinderhill: Brandt has a free side outside the gate')
 
@@ -186,10 +183,8 @@ def main():
     check(all(tiles[t] < bb for t in ('T_HATCH_OPEN', 'T_STAIRS_UP', 'T_FLOOR')) and
           all(tiles[t] >= bb for t in ('T_VOSS_HEAD', 'T_VOSS_BODY', 'T_DARK')),
           'cinderhill: open hatch, stairs and floor are passable; Voss and the dark are not')
-    mi = inc_consts(NL / 'gen' / 'cinderhill.inc')
-    down, up, bcam = (mi['DOWN_X'], mi['DOWN_Y']), (mi['UP_X'], mi['UP_Y']), (mi['BCAM_X'], mi['BCAM_Y'])
-    check(mi['HAS_BASEMENT'] == 1 and bcam[1] == 48, f'cinderhill: basement, camera pinned at {bcam}')
-    check(js['down'] == list(down) and js['up'] == list(up) and js['bcam'] == list(bcam), 'cinderhill: json has the arrival cells')
+    down, up, bcam = tuple(js['down']), tuple(js['up']), tuple(js['bcam'])
+    check(bcam[1] == 48, f'cinderhill: basement, camera pinned at {bcam}')
 
     def fcode(c):
         return full[c[1] * 64 + c[0]]
@@ -215,8 +210,7 @@ def main():
     check(all(place_of_meta(meta, c) == 'BASEMENT' for c in seen), 'cinderhill: the basement has its own place name')
 
     meta, mp, hot, *_ = check_map('testmap')
-    check(inc_consts(NL / 'gen' / 'testmap.inc')['HAS_BASEMENT'] == 0, 'testmap: no basement')
-    check(inc_consts(NL / 'gen' / 'testmap.inc')['GATE_N'] == 0, 'testmap: no gate (GATE_N = 0)')
+    check(meta['down'] is None and not (NL / 'gen' / 'testmap_below.bin').exists(), 'testmap: no basement')
     check(hot == {(10, 21), (11, 21)} and tuple(meta['start']) == (29, 19) and meta['people'] == [],
           'testmap: hot tiles (10,21),(11,21), start (29,19), nobody else')
 

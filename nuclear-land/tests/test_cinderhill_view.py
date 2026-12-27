@@ -13,7 +13,8 @@ SPRITE_BOX = (19 * 8, 11 * 8 - 8, 32, 24)   # leader over band cell (19,9) = scr
 def main():
     prg = vice.build()
     lab = vice.labels(prg)
-    vice.check((lab['MAP_START_X'], lab['MAP_START_Y']) == (32, 24), 'start cell (32,24)')
+    meta = json.loads((vice.NL / 'gen' / 'cinderhill.json').read_text())
+    vice.check(meta['start'] == [32, 24], 'start cell (32,24)')
     cam = (32 - 19, 24 - 9)
     shot = vice.screenshot(prg, 4_000_000)
     shot.save(vice.BUILD / 'cinderhill_view.png')
@@ -22,8 +23,7 @@ def main():
     dx, dy = vice.rest_shift(lab)
     mis = vice.band_mismatch(shot, exp, ignore_box=SPRITE_BOX, dx=dx, dy=dy)
     vice.check(mis <= 0.01, f'map band shows Cinderhill at camera {cam} (mismatch {mis:.3%})')
-    people = json.loads((vice.NL / 'gen' / 'cinderhill.json').read_text())['people']
-    for p in people:                     # anyone in view: their own box must not hide a mismatch
+    for p in meta['people']:                     # anyone in view: their own box must not hide a mismatch
         c, r = p['x'] - cam[0], p['y'] - cam[1]
         if 0 <= c < 40 and 0 <= r < 18:
             m = vice.band_mismatch(shot, exp, ignore_box=(c * 8, (r + 2) * 8 - 8, 16, 24), dx=dx, dy=dy)

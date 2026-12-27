@@ -1,0 +1,2 @@
+; The locations on the game disk, in order: the first is place 0, where the game starts. Eight at most.
+cinderhill

@@ -31,30 +31,7 @@ squad_init
         lda #ACT_NONE
         sta act_prev
         sta act_pending
-        jsr leader_colour
-!ifdef KNOW_HATCH {             ; tests/test_skills.py: the squad already knows Pip's word
-        lda #KW_HATCH
-        jsr known_add
-}
-!ifdef KNOW_TRACKS {            ; tests/test_talk_rules.py: Brandt held back on VOSS, then Rook found the tracks
-        lda #KW_TRACKS
-        jsr known_add
-        lda #1 << (TOPIC_B_VOSS & 7)
-        sta held + CAST_BRANDT*4 + (TOPIC_B_VOSS >> 3)
-}
-!ifdef PROOFS {                 ; tests/test_ending.py: the first PROOFS proofs are already known
-        ldy #0
--       cpy #PROOFS
-        beq +
-        lda proof_kw,y
-        jsr known_add
-        iny
-        bne -
-+
-}
-        lda #<msg_arrive
-        ldx #>msg_arrive
-        jmp msg_set
+        jmp leader_colour
 
 ; squad_act: run the pending action, if any, while the leader stands still
 !zone squad_act
@@ -95,37 +72,32 @@ act_lead
         ldx #>msg_takes_lead
         jmp msg_add
 
-; act_talk: the first person next to the leader (up, down, left, right) becomes the talk target
+; act_talk: talk to the first person next to the leader (up, down, left, right), or else to someone who
+; is a figure on the map there
 !zone act_talk
 act_talk
         jsr adjacent_person
         bcs .found
-        lda #T_VOSS_BODY        ; Voss is a figure on the basement map
-        jsr near_tile
-        bcs .voss
-        lda #T_VOSS_HEAD
-        jsr near_tile
-        bcs .voss
-        lda #$ff
+        ldx #0
+-       cpx cast_n
+        bcs +
+        jsr figure_near
+        bcs .cast
+        inx
+        bne -
++       lda #$ff
         sta talk_target
         lda #<msg_nobody
         ldx #>msg_nobody
         jmp msg_set
-.voss   lda #CAST_VOSS
-        ldx #$ff
-        jmp talk_enter_cast
 .found  stx talk_target
-        ldy people_cast,x       ; someone with dialogue: the talking screen
-        cpy #$ff
-        beq +
-        lda has_talk,y
-        beq +
-        jmp talk_enter
-+       lda people_name_lo,x    ; msg_set wants A = lo, X = hi
-        pha
-        lda people_name_hi,x
+        lda people_cast,x
         tax
-        pla
+.cast   lda cast_talk,x         ; someone with dialogue: the talking screen
+        beq +
+        txa
+        jmp talk_enter
++       jsr cast_name
         jsr msg_set
         lda #<msg_nothing_yet
         ldx #>msg_nothing_yet
@@ -136,14 +108,7 @@ act_talk
 !zone adjacent_person
 adjacent_person
         ldy #0
-.dir    lda leader_x
-        clc
-        adc dir_dx,y
-        sta zp_tmp
-        lda leader_y
-        clc
-        adc dir_dy,y
-        sta zp_row
+.dir    jsr cell_beside
         sty pp_dir
         jsr person_at
         bcs .out
@@ -154,116 +119,39 @@ adjacent_person
         clc
 .out    rts
 
-; act_use: the leader's skill (U). Each skill works at its own spots and says so on the message
-; line; anywhere else it reports that there is nothing here for it. Every spot can be used again:
-; the Known list holds a word once, and an open gate or hatch says it stands open.
-;   Vesna next to Brandt     the gate opens
-;   Dials beside the valve   TAPPED joins Known
-;   Dials beside the hatch   with HATCH known: forced open (the way down, next)
-;   Maren next to Jory       his fever is treated once (TREATED); otherwise the squad heal
-;   Rook on the cart tracks  TRACKS joins Known
-CAST_BRANDT = 1                 ; cast indexes (tools/make_map.py CAST)
-CAST_JORY   = 3
-CAST_VOSS   = 7
+; cell_beside: (zp_tmp, zp_row) = the cell next to the leader in direction Y. Clobbers A.
+cell_beside
+        lda leader_x
+        clc
+        adc dir_dx,y
+        sta zp_tmp
+        lda leader_y
+        clc
+        adc dir_dy,y
+        sta zp_row
+        rts
 
+; act_use: the leader's skill (U). First the location's skill spots (spots.asm); anywhere else Maren
+; treats the squad, and the others report that there is nothing here for them. A sick Maren can't help.
 !zone act_use
 act_use
         lda leader
-        beq vesna_use
-        cmp #1
-        beq dials_use
         cmp #2
-        bne rook_use
-        jmp maren_use
-
-!zone rook_use
-rook_use
-        lda #T_RUTS_H
-        jsr on_tile
-        bcs .found
-        lda #T_RUTS_V
-        jsr on_tile
-        bcs .found
-        lda #<msg_skill_r
-        ldx #>msg_skill_r
+        bne +
+        lda squad_hp+2
+        bne +
+        lda #<msg_maren_sick
+        ldx #>msg_maren_sick
         jmp msg_set
-.found  lda #KW_TRACKS
-        jsr known_add
-        lda #<msg_tracks
-        ldx #>msg_tracks
-        jmp msg_set
-
-!zone vesna_use
-vesna_use
-        jsr adjacent_person
-        bcc .none
-        lda people_cast,x
-        cmp #CAST_BRANDT
-        bne .none
-        lda gate_opened
-        beq +
-        lda #<msg_gate_open
-        ldx #>msg_gate_open
-        jmp msg_set
-+       lda #1
-        sta gate_opened
-        jsr open_gate
-        lda #<msg_persuade
-        ldx #>msg_persuade
-        jmp msg_set
-.none   lda #<msg_skill_v
-        ldx #>msg_skill_v
-        jmp msg_set
-
-!zone dials_use
-dials_use
-        lda #T_VALVE
-        jsr near_tile
-        bcc .hatch
-        lda #KW_TAPPED
-        jsr known_add
-        lda #<msg_tapped
-        ldx #>msg_tapped
-        jmp msg_set
-.hatch  lda #T_HATCH_OPEN
-        jsr near_tile
-        bcc +
-        lda #<msg_hatch_open
-        ldx #>msg_hatch_open
-        jmp msg_set
-+       lda #T_HATCH
-        jsr near_tile
-        bcc .none
-        lda #KW_HATCH           ; Pip's word for it: without it Dials doesn't know to look
-        jsr known_has
-        bcc .none
-        lda #1
-        sta hatch_opened
-        lda #T_HATCH_OPEN
-        jsr cell_set
-        lda #<msg_forced
-        ldx #>msg_forced
-        jmp msg_set
-.none   lda #<msg_skill_d
-        ldx #>msg_skill_d
-        jmp msg_set
-
-; open_gate: every gate cell becomes the passable tile below it (gen/<map>.inc gate table)
-!zone open_gate
-open_gate
-        ldx #0
-.g      cpx #GATE_N
++       jsr spot_use
         bcs .out
-        stx og_i
-        lda gate_x,x
-        sta zp_tmp
-        lda gate_y,x
-        sta zp_row
-        lda gate_open,x
-        jsr cell_set
-        ldx og_i
-        inx
-        bne .g
+        ldy leader
+        cpy #2
+        bne +
+        jmp squad_heal
++       lda skill_lo,y
+        ldx skill_hi,y
+        jmp msg_set
 .out    rts
 
 ; on_tile: C=1 if the leader stands on tile A. Clobbers A, Y, zp_tmp, zp_row, zp_src.
@@ -289,14 +177,7 @@ on_tile
 near_tile
         sta nt_code
         ldy #0
-.dir    lda leader_x
-        clc
-        adc dir_dx,y
-        sta zp_tmp
-        lda leader_y
-        clc
-        adc dir_dy,y
-        sta zp_row
+.dir    jsr cell_beside
         sty nt_dir
         jsr map_cell_ptr
         ldy #0
@@ -360,27 +241,10 @@ cell_set
         sta (zp_col),y
 .out    rts
 
-!zone maren_use
-maren_use
-        lda squad_hp+2
-        bne +
-        lda #<msg_maren_sick
-        ldx #>msg_maren_sick
-        jmp msg_set
-+       lda #NEED_FLAG + FLAG_TREATED   ; next to an untreated Jory: treat his fever
-        jsr need_met
-        bcs .squad
-        jsr adjacent_person
-        bcc .squad
-        lda people_cast,x
-        cmp #CAST_JORY
-        bne .squad
-        lda #FLAG_TREATED
-        jsr flag_set
-        lda #<msg_jory
-        ldx #>msg_jory
-        jmp msg_set
-.squad  lda rad_now
+; squad_heal: Maren treats the whole squad
+!zone squad_heal
+squad_heal
+        lda rad_now
         cmp #8
         bne +
         lda #<msg_too_hot
@@ -408,9 +272,9 @@ maren_use
         ldx #>msg_treats
         jmp msg_set
 
-; game_reset: everything a game changes that the start-up routines don't set themselves - the
-; Known list, who has been met, what they were asked and held back, the flags, the level,
-; and the map's gate and hatch. Called by start, so the first game and every new one begin alike.
+; game_reset: everything a game changes that the start-up routines don't set themselves - the Known
+; list, who has been met, what they were asked and held back, and the flags. (The map comes from the disk
+; again.) Called by start, so the first game and every new one begin alike.
 !zone game_reset
 game_reset
         lda #0
@@ -428,56 +292,13 @@ game_reset
 -       sta known_ids,x
         dex
         bpl -
-        ldx #3                  ; NAME JOB REACTOR VOSS
--       txa
-        sta known_ids,x
-        dex
-        bpl -
-        lda #4
-        sta known_n
-        lda #0
-        sta gate_opened
-        sta hatch_opened
+        sta known_n             ; (place_enter adds the first words)
         sta game_over
-        sta underground
-        sta cam_lo_x            ; the town's camera limits
-        sta cam_lo_y
-        lda #CAM_MAX_X
-        sta cam_hi_x
-        lda #CAM_MAX_Y
-        sta cam_hi_y
-        ldx #0                  ; the gate shut
-.gate   cpx #GATE_N
-        bcs +
-        stx og_i
-        lda gate_x,x
-        sta zp_tmp
-        lda gate_y,x
-        sta zp_row
-        jsr map_cell_ptr
-        ldy #0
-        lda #T_GATE
-        sta (zp_src),y
-        ldx og_i
-        inx
-        bne .gate
-+
-        lda #HAS_HATCH          ; the hatch shut (a run-time test: the map's .inc comes later)
-        beq +
-        lda #HATCH_X
-        sta zp_tmp
-        lda #HATCH_Y
-        sta zp_row
-        jsr map_cell_ptr
-        ldy #0
-        lda #T_HATCH
-        sta (zp_src),y
-+       rts
+        rts
 
-; the_end: leaving Voss once he has named Corwin. The ending screen in the walking charset: the
-; good ending with two or more of the four proofs on the Known list, the open one with fewer
-; (gen/dialogue.inc end_good / end_open, from dialogue/ending.txt), how many the squad found, and
-; THE END. RETURN then starts a new game (restart).
+; the_end: the location's ending (places/<name>.txt 'ending'), in the walking charset: the good one with
+; end_need or more of its proofs on the Known list, the open one with fewer, how many the squad found,
+; and THE END. RETURN then starts a new game (restart).
 !zone the_end
 the_end
         sei
@@ -506,21 +327,22 @@ the_end
         bne -
         lda #0                  ; the proofs found
         sta end_n
-        ldy #3
--       lda proof_kw,y
+        ldy #0
+-       lda end_proof,y
         jsr known_has           ; (keeps Y)
         bcc +
         inc end_n
-+       dey
-        bpl -
++       iny
+        cpy end_proof_n
+        bne -
         lda end_n
-        cmp #2
+        cmp end_need
         bcc +
-        lda #<end_good
-        ldx #>end_good
+        lda end_good
+        ldx end_good+1
         bne ++
-+       lda #<end_open
-        ldx #>end_open
++       lda end_open
+        ldx end_open+1
 ++      sta zp_src
         stx zp_src+1
         lda #<(SCREEN_A + END_TOP*40 + 2)
@@ -546,27 +368,16 @@ the_end
 +       jsr .down
         jmp .line
 .done   jsr .down               ; a blank row, then the count
-        ldy #0
-        ldx #0
--       lda txt_found,x
-        beq +
-        sta (zp_dst),y
-        inx
-        iny
-        bne -
-+       lda end_n
-        clc
-        adc #'0'
-        sta (zp_dst),y
-        iny
-        ldx #0
--       lda txt_found2,x
-        beq +
-        sta (zp_dst),y
-        inx
-        iny
-        bne -
-+       ldx #7
+        lda end_n
+        ora #'0'
+        sta txt_found_n
+        lda end_proof_n
+        ora #'0'
+        sta txt_found_of
+        lda #<txt_found
+        ldx #>txt_found
+        jsr text_put
+        ldx #7
 -       lda txt_the_end,x
         sta SCREEN_A + 22*40 + 16,x
         dex
@@ -620,9 +431,9 @@ restart
         inc zp_dst+1
 +       rts
 
-proof_kw    !byte KW_CARTS, KW_BARRELS, KW_TRACKS, KW_TAPPED
-txt_found   !scr "the squad found ", 0
-txt_found2  !scr " of the 4 proofs.", 0
+txt_found   !scr "the squad found "
+txt_found_n !scr "0 of the "
+txt_found_of !scr "0 proofs.", 0
 txt_the_end !scr "the end."
 txt_again   !scr "press return to play again."
 restarted   !byte 0             ; 1 once a game has been restarted (tests)
@@ -728,7 +539,6 @@ name_dials !scr "dials", 0
 name_maren !scr "maren", 0
 name_rook  !scr "rook", 0
 
-msg_arrive        !scr "the squad arrives in cinderhill.", 0
 msg_takes_lead    !scr " takes the lead.", 0
 msg_too_sick_lead !scr " is too sick to lead.", 0
 msg_nobody        !scr "nobody is close enough to talk to.", 0
@@ -742,13 +552,8 @@ msg_treats        !scr "maren treats the squad.", 0
 msg_rest          !scr "maren needs to rest first.", 0
 msg_too_hot       !scr "too hot here to treat anyone.", 0
 msg_maren_sick    !scr "maren is too sick to help.", 0
-msg_tracks        !scr "rook: cart tracks lead to the storehouse", 0
-msg_persuade      !scr "vesna talks brandt into opening up.", 0
-msg_gate_open     !scr "the gate stands open.", 0
-msg_tapped        !scr "dials: someone tapped the coolant line!", 0
-msg_forced        !scr "dials forces the hatch. stairs go down.", 0
-msg_hatch_open    !scr "the hatch stands open.", 0
-msg_jory          !scr "maren treats jory's fever.", 0
+skill_lo          !byte <msg_skill_v, <msg_skill_d, 0, <msg_skill_r
+skill_hi          !byte >msg_skill_v, >msg_skill_d, 0, >msg_skill_r
 
 squad_hp     !fill 4, HP_MAX
 leader       !byte 0
@@ -759,12 +564,9 @@ heal_cool    !byte 0
 maren_rec    !byte 0
 hot_steps    !byte 0
 heals_done   !byte 0
-gate_opened  !byte 0
-hatch_opened !byte 0
 nt_code      !byte 0
 nt_dir       !byte 0
 cs_code      !byte 0
 cs_col       !byte 0
-og_i         !byte 0
 msg_len      !byte 0
 msg_buf      !fill 40, ' '

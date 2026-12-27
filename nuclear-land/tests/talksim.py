@@ -4,26 +4,27 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'tools'))
 import make_dialogue  # noqa: E402
+import make_place  # noqa: E402
 
-_DATA = None
+_DATA = {}
 
 
-def data():
-    global _DATA
-    if _DATA is None:
-        _DATA = make_dialogue.parse_all()
-    return _DATA
+def data(place='cinderhill'):
+    """make_place.load() of a location"""
+    if place not in _DATA:
+        _DATA[place] = make_place.load(place)
+    return _DATA[place]
 
 
 class Talk:
     """One person's conversation state plus the squad's Known list (word ids) and the flags set."""
 
-    def __init__(self, letter, known=None, flags=()):
-        self.p = data()[0][letter]
-        self.keywords = data()[1]
+    def __init__(self, letter, known=None, flags=(), place='cinderhill'):
+        self.p = data(place)['people'][letter]
+        self.keywords = data(place)['keywords']
         self.asked = set()
         self.held = set()
-        self.known = list(known) if known is not None else list(range(len(make_dialogue.INITIAL_KNOWN)))
+        self.known = list(known) if known is not None else list(data(place)['known_ids'])
         self.flags = set(flags)
 
     def enter(self):

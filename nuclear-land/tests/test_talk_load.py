@@ -1,9 +1,11 @@
 """One file per person holds the portrait, the eyes and everything they say (disk.asm talk_load).
-Without the right file there is nothing to say, so a load that fails (no disk) or brings the wrong
+Without the right file there is nothing to say, so a load that fails (NODRIVE=1: the drive
+is off by then) or brings the wrong
 file (BADTALK=n spoils the first n loads) puts the squad back in the town, exactly where it was, with
 a message, and T works again afterwards. Keys pressed during the load (LOADKEYS=1 puts X, RETURN,
 RETURN in the keyboard buffer just before it ends) are dropped. No person's block may outgrow its
 buffer: the tool says so at build time."""
+import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -13,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'tools'))
 import vice  # noqa: E402
 import make_dialogue  # noqa: E402
 import make_disk  # noqa: E402
+import make_place  # noqa: E402
 import talkview  # noqa: E402
 from talksim import Talk  # noqa: E402
 
@@ -27,19 +30,19 @@ def band(shot):
 
 
 def main():
-    # no disk, and a file that isn't this person's
+    # no drive, and a file that isn't this person's
     walked = vice.build({'AUTOWALK': 21})                               # the same walk without the T
     town = band(vice.screenshot(walked, AT))
     cell = vice.memread(walked, vice.labels(walked)['leader_x'], 2, wait_s=T)
-    for what, defines, disk in (('no disk', {}, False), ('wrong file', {'BADTALK': 1}, True)):
+    for what, defines in (('no drive', {'NODRIVE': 1}), ('wrong file', {'BADTALK': 1})):
         prg = vice.build({'AUTOWALK': 18, **defines})
         lab = vice.labels(prg)
-        mode, at, msg, met = vice.memread(prg, lab['game_mode'], 1, wait_s=T, disk=disk, extra_reads=[
+        mode, at, msg, met = vice.memread(prg, lab['game_mode'], 1, wait_s=T, extra_reads=[
             (T, lab['leader_x'], 2), (T, MSG, 40), (T, lab['met'], 8)])
         vice.check(mode[0] == 0 and at == cell, f'{what}: back in the town on the same cell (mode {mode[0]}, {list(at)})')
         vice.check(msg == vice.scr("THE DISK CAN'T BE READ. TRY AGAIN.".ljust(40)), f'{what}: {msg!r}')
         vice.check(not any(met), f'{what}: nobody counts as met')
-        shot = vice.screenshot(prg, AT, disk=disk)
+        shot = vice.screenshot(prg, AT)
         shot.save(vice.BUILD / f'{what.replace(" ", "_")}.png')
         vice.check(band(shot) == town, f'{what}: the town looks as if T was never pressed')
 
@@ -61,19 +64,26 @@ def main():
     vice.check(mode[0] == 1 and typed[0] == 0 and got == greet, f'keys pressed while loading are dropped ({got})')
 
     # the files: every block fits, and the tool's own count is the assembled size
-    sizes = make_dialogue.build()['sizes']
-    for letter, _ in make_disk.FACES:
-        data = make_disk.talk_file(letter)
+    p = make_place.build('cinderhill')
+    for letter, size in p['sizes'].items():
+        data = make_disk.talk_file(p, letter)
         block = len(data) - 2 - make_disk.PORTRAIT_BYTES - make_disk.MAX_EYES - 3
-        vice.check(block == sizes[letter] and block + 3 <= 0x123f, f'{letter}: {block} bytes of dialogue')
+        vice.check(block == size and block + 3 <= 0x123f, f'{letter}: {block} bytes of dialogue')
     with tempfile.TemporaryDirectory() as td:
         (Path(td) / 'long.txt').write_text('person h\nname X\nrole Y\ngreet Hi.\ndeflect No.\nunknown What?\n' +
                                            ''.join(f'topic K{chr(65 + i)}X\n  say {"word " * 50}\n' for i in range(26)))
+        who = make_dialogue.parse(Path(td) / 'long.txt')
+        size = make_dialogue.data_size(make_dialogue.block('h', who, p['keywords'], p['flags']))
+        vice.check(size > make_dialogue.DLG_MAX, f'(26 long answers are {size} bytes)')
+        root = Path(td) / 'root'
+        for d in ('places', 'maps', 'dialogue'):
+            shutil.copytree(vice.NL / d, root / d)
+        (Path(td) / 'long.txt').rename(root / 'dialogue' / 'cinderhill' / 'hesper.txt')
         try:
-            make_dialogue.build(Path(td), Path(td) / 'out.inc')
+            make_place.build('cinderhill', root, Path(td) / 'gen')
             vice.check(False, 'too much dialogue for the buffer rejected')
         except ValueError as e:
-            vice.check('long.txt' in str(e) or ' h' in str(e), f'too much dialogue for the buffer rejected ({e})')
+            vice.check(str(size) in str(e), f'too much dialogue for the buffer rejected ({e})')
 
 
 if __name__ == '__main__':

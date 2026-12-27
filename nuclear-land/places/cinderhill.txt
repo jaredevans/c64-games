@@ -1,0 +1,42 @@
+; Cinderhill: who lives here, what the squad can do and where (format: tools/make_place.py). The map is
+; maps/cinderhill.txt, what people say is in dialogue/cinderhill/.
+title CINDERHILL
+arrive the squad arrives in cinderhill.
+descend the squad climbs down into the dark.
+climb the squad climbs back up into the yard.
+known REACTOR VOSS
+
+cast h HESPER colour 3 shape adult portrait hesper
+cast b WARDEN BRANDT colour 10 shape adult portrait Ilse-Brandt
+cast t TAMSIN colour 5 shape adult portrait Tamsin-Reyes
+cast j JORY colour 14 shape adult portrait Jory-Platt
+cast o ODALYS colour 4 shape adult portrait Odalys-Finch
+cast p PIP colour 7 shape kid portrait Pip
+cast c MAYOR CORWIN colour 15 shape adult portrait Silas-Corwin
+cast v VOSS tiles VOSS_BODY VOSS_HEAD portrait Abel-Voss
+
+; the gate to the reactor yard
+use VESNA person b
+  open GATE
+  say vesna talks brandt into opening up.
+  again the gate stands open.
+; the coolant valve behind the dome
+use DIALS beside VALVE
+  learn TAPPED
+  say dials: someone tapped the coolant line!
+; the way down to Voss: Pip's word for it, or Dials doesn't know to look
+use DIALS beside HATCH needs HATCH
+  become HATCH_OPEN
+  say dials forces the hatch. stairs go down.
+  again the hatch stands open.
+; the fever; after that Maren treats the squad here too
+use MAREN person j once
+  set TREATED
+  say maren treats jory's fever.
+; outside the back fence
+use ROOK on RUTS_H RUTS_V
+  learn TRACKS
+  say rook: cart tracks lead to the storehouse
+
+; once Voss has named Corwin, leaving him ends the game (texts: dialogue/cinderhill/ending.txt)
+ending after v CORWIN proofs CARTS BARRELS TRACKS TAPPED need 2

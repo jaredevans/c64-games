@@ -12,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'tools'))
 import vice  # noqa: E402
 import make_dialogue  # noqa: E402
+import make_place  # noqa: E402
 
 WAIT = 12.0
 
@@ -19,7 +20,7 @@ WAIT = 12.0
 def screen(kind, found):
     """The ending screen as screen codes, laid out as squad.asm the_end draws it."""
     rows = [' ' * 40] * 25
-    lines = make_dialogue.build()['ending'][kind]
+    lines = make_place.load('cinderhill')['ending']['texts'][kind]
     r = make_dialogue.END_TOP
     for ln in lines:
         rows[r] = ('  ' + ln).ljust(40)

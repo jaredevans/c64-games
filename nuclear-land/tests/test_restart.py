@@ -5,10 +5,11 @@ squad leaves), RETURN is pressed there (RESTART_TEST types it), and the game sta
 
 The strong check: a breakpoint at boot_done (the end of start-up, just before the interrupts go on)
 is hit on the first boot and again after the restart, and the two memory images must agree: zero
-page, the whole program with its data (the map included, so the gate and hatch are shut again),
-both screens, the character set and colour RAM. Only scratch and test-bookkeeping variables may
+page, the whole program with its data, the location (map included, so the gate and hatch are shut
+again), both screens, the character set and colour RAM. Only scratch and test-bookkeeping variables may
 differ (ALLOWED below); a game variable that keeps its value into the new game fails this test.
 After the restart the squad can walk: the script's last steps run in the new game."""
+import json
 import sys
 from pathlib import Path
 
@@ -23,17 +24,17 @@ ALLOWED = {
     'view_row', 'view_end', 'script_ptr', 'script_left', 'pp_i', 'pp_dir', 'pp_dx', 'pp_hi', 'pp_msb',
     'pp_bit', 'dlg_ptr', 'bm_ptr', 'bm_cptr', 'bm_src', 'txt_ptr', 'bm_col', 'bm_row', 'bm_fg', 'conv_n',
     'tr_rev', 'kb_row0', 'kb_row1', 'kb_row2', 'kb_row3', 'kb_row4', 'kb_row5', 'kb_row6', 'kb_row7',
-    'nt_code', 'nt_dir', 'cs_code', 'cs_col', 'og_i', 'tv_hi', 'tr_n', 'tr_t', 'tr_bit', 'end_n',
+    'nt_code', 'nt_dir', 'cs_code', 'cs_col', 'sp_i', 'sp_y', 'sp_cast', 'tv_hi', 'kw_local', 'txt_found_n', 'txt_found_of', 'tr_n', 'tr_t', 'tr_bit', 'end_n',
     'kd_col', 'kd_i', 'kd_w', 'kd_row', 'kd_len', 'kd_s', 'conv_buf', 'conv_i', 'conv_redraws', 'conv_batch',
     'conv_dirty', 'conv_j', 'conv_col', 'conv_text', 'eye_n', 'eye_i', 'talk_spren', 'spr_save',
-    'spr_save_col', 'spr_save_mc', 'talk_people_i', 'talk_person', 'input_len', 'input_buf',
+    'spr_save_col', 'spr_save_mc', 'talk_person', 'input_len', 'input_buf',
     'talk_loaded', 'talk_cached', 'talk_disk_loads', 'dl_to', 'dl_err', 'reu_c64', 'reu_off', 'reu_len', 'reu_probe',
     'ts_pos', 'ts_wait', 'tod_snap', 'restarted',
     # set before use in every step or frame: the camera being built, the decoded direction, the
     # glide pixel, the sprite-enable shadow, the raster chain's per-frame values; and the file name
     # talk_load last asked for
     'bcam_x', 'bcam_y', 'cur_dir', 'glide_p', 'spr_enable', 'map_k', 'map_d011', 'map_d016', 'hud_d011',
-    'talk_name_letter', 'disk_name', 'disk_name_len',
+    'disk_name', 'disk_name_len', 'place_loads',
 }
 WAIT = 8.0
 
@@ -51,7 +52,8 @@ def main():
     prg = vice.build({'AUTOWALK': 41, 'TYPESCRIPT': 13, 'KNOW_HATCH': 1, 'PROOFS': 2, 'RESTART_TEST': 1})
     lab = vice.labels(prg)
     top = lab['PROG_END']
-    regions = [(0x02, 0x4e), (0x0801, top - 0x0801), (0xc000, 0x1000), (0xd800, 1000)]
+    start = json.loads((vice.NL / 'gen' / 'cinderhill.json').read_text())['start']
+    regions = [(0x02, 0x4e), (0x0801, top - 0x0801), (0x5800, 0xa200 - 0x5800), (0xc000, 0x1000), (0xd800, 1000)]
     hits, later = vice.break_reads(prg, lab['boot_done'], 2, regions, after=[
         (WAIT, lab['leader_x'], 2), (WAIT, lab['game_over'], 1), (WAIT, lab['game_mode'], 1),
         (WAIT, lab['restarted'], 1), (WAIT, lab['known_n'], 1)])
@@ -69,7 +71,7 @@ def main():
                (', '.join(f'{n} ({len(v)} bytes from ${v[0]:04x})' for n, v in sorted(bad.items())) or 'no differences'))
     (lx, ly), over, mode, rs, kn = (later[0][0], later[0][1]), later[1][0], later[2][0], later[3][0], later[4][0]
     vice.check(rs == 1 and over == 0 and mode == 0, f'restarted (flag {rs}), no ending, walking (mode {mode})')
-    vice.check((lx, ly) == (lab['MAP_START_X'], lab['MAP_START_Y'] - 2) and kn == 4 + 1 + 2,
+    vice.check((lx, ly) == (start[0], start[1] - 2) and kn == 4 + 1 + 2,
                f'the squad walks in the new game: leader ({lx},{ly}), {kn} known (4 + HATCH + 2 proofs seeded)')
 
 

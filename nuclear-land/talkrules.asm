@@ -1,7 +1,7 @@
 ; Nuclear Land - conversation rules: keyword matching, answers that need a find, the Known list
 ;
 ; Matching: a typed word hits a keyword if they are equal, or if both have 4+ letters and their
-; first 4 agree (gen/dialogue.inc stores each keyword as its first 4 letters + its length).
+; first 4 agree (tools/make_dialogue.py stores each keyword as its first 4 letters + its length).
 ; A topic either answers at once or needs a find: up to three needs codes, any one of them met is
 ; enough. Until then the person brushes the question off and is "holding something back" (held bit),
 ; until it is asked again and answered (asked bit). Answers reveal keywords, which join the squad's
@@ -243,16 +243,19 @@ known_has
         rts
 
 !ifdef KNOWNTEST {
-; knowntest_fill: test hook - 30 known keywords (ids cycling through the dictionary)
+; knowntest_fill: test hook - 30 known keywords (ids cycling through the location's own)
 knowntest_fill
         ldx #0
-        ldy #0
+        ldy #SHARED_N
 -       tya
         sta known_ids,x
         iny
-        cpy #KW_N
+        tya
+        sec
+        sbc #SHARED_N
+        cmp loc_word_n
         bcc +
-        ldy #0
+        ldy #SHARED_N
 +       inx
         cpx #30
         bne -
@@ -267,4 +270,4 @@ tr_bit  !byte 0
 met     !fill 8, 0
 asked   !fill 8*4, 0            ; by cast index, a bit per topic: answered
 held    !fill 8*4, 0            ; ... brushed off, not answered since
-loc_flags !fill 8, 0            ; what the squad has done (FLAG_...), a bit each
+loc_flags !fill 8, 0            ; what the squad has done , a bit each: flags of 'set' lines, then a spot's 'done'

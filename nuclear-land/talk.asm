@@ -31,13 +31,9 @@ ROW_LEADS    = 21
 ROW_PROMPT   = 22
 ROW_THINT    = 23
 
-; talk_enter: X = people index of the person to talk to (who has dialogue). talk_enter_cast: A = cast
-; index, X = people index or $ff for Voss (a figure on the basement map, not a townsperson sprite).
+; talk_enter: A = cast index of the person to talk to (who has dialogue)
 !zone talk_enter
 talk_enter
-        lda people_cast,x
-talk_enter_cast
-        stx talk_people_i
         sta talk_person
         lda #<DLG_BLOCK         ; where every talk file puts its person's words
         sta dlg_ptr
@@ -260,7 +256,7 @@ known_draw
         jsr known_place         ; kd_col = where this word goes (row 19 or 20)
         ldy kd_i
         lda known_ids,y
-        jsr kw_ptr
+        jsr kw_addr
         ldy #0
         ldx kd_col
 -       lda (zp_src),y
@@ -289,7 +285,7 @@ known_start
 known_place
         ldy kd_i
         lda known_ids,y
-        jsr kw_ptr
+        jsr kw_addr
         ldy #0
 -       lda (zp_src),y          ; Y = length
         beq +
@@ -343,13 +339,20 @@ known_first
 .ok     ldy kd_s
         rts
 
-; kw_ptr: zp_src = kw_text + A * 12
-kw_ptr
+; kw_addr: zp_src = the KW_LEN bytes of word A: a shared one (ids below SHARED_N, gen/shared.inc) or one
+; of this location's (loc_words). Clobbers A, X, zp_tmp.
+!zone kw_addr
+kw_addr
+        ldx #0
+        cmp #SHARED_N
+        bcc +
+        sbc #SHARED_N
+        inx
++       stx kw_local
         sta zp_tmp
-        lda #0
-        sta zp_src+1
-        lda zp_tmp              ; *12 = *8 + *4
-        asl
+        ldx #0
+        stx zp_src+1
+        asl                     ; *12 = *8 + *4
         rol zp_src+1
         asl
         rol zp_src+1
@@ -363,14 +366,21 @@ kw_ptr
         txa
         adc zp_src+1
         sta zp_src+1
-        lda zp_src
-        clc
-        adc #<kw_text
+        lda kw_local
+        bne .local
+        lda #<shared_words
+        ldx #>shared_words
+        bne .add
+.local  lda loc_words
+        ldx loc_words+1
+.add    clc
+        adc zp_src
         sta zp_src
-        lda zp_src+1
-        adc #>kw_text
+        txa
+        adc zp_src+1
         sta zp_src+1
         rts
+kw_local !byte 0
 
 ; talk_frame: once per frame while talking
 !zone talk_frame
@@ -388,11 +398,13 @@ talk_frame
 ; talk_leave: back to the town, rebuilt from game state
 !zone talk_leave
 talk_leave
-        lda talk_person         ; Voss has named Corwin: leaving ends the game
-        cmp #CAST_VOSS
+        lda talk_person         ; the location's ending: leaving end_cast after they answered end_topic
+        cmp end_cast
         bne +
-        lda asked + CAST_VOSS*4 + (TOPIC_V_CORWIN >> 3)
-        and #1 << (TOPIC_V_CORWIN & 7)
+        lda end_topic
+        sta tr_t
+        jsr asked_bit
+        and asked,x
         beq +
         jmp the_end
 +       jsr town_back
@@ -452,20 +464,16 @@ town_on
         cli
         rts
 
-; talk_name: X:A (A = lo) = the screen-code name of who is being talked to
+; talk_name: X:A (A = lo) = the screen-code name of who is being talked to. cast_name: ... of cast member X
 talk_name
-        ldx talk_people_i
-        bmi +
-        lda people_name_lo,x
+        ldx talk_person
+cast_name
+        lda cast_name_lo,x
         pha
-        lda people_name_hi,x
+        lda cast_name_hi,x
         tax
         pla
         rts
-+       lda #<name_voss
-        ldx #>name_voss
-        rts
-name_voss !scr "voss", 0
 
 ; sprites_restore: sprite shapes and pointers after the bitmap overwrote them
 !zone sprites_restore
@@ -481,13 +489,13 @@ sprites_restore
         sta SCREEN_A + $3f8
         sta SCREEN_B + $3f8
         ldx #0
-        cpx #PEOPLE_N
+        cpx people_n
         beq +
 -       lda people_ptr,x
         sta SCREEN_A + $3f8 + 1,x
         sta SCREEN_B + $3f8 + 1,x
         inx
-        cpx #PEOPLE_N
+        cpx people_n
         bne -
 +       rts
 
@@ -723,7 +731,6 @@ txt_hint   !scr "return on an empty line: leave          "
 msg_leave  !scr "you leave ", 0
 msg_dot    !scr ".", 0
 msg_no_disk !scr "the disk can't be read. try again.", 0
-talk_people_i !byte 0
 talk_person   !byte 0
 input_len     !byte 0
 input_buf     !fill 12, ' '

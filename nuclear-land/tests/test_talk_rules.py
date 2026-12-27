@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'tools'))
 import vice  # noqa: E402
 import talkview  # noqa: E402
-import make_dialogue  # noqa: E402
+import make_place  # noqa: E402
 from talksim import Talk  # noqa: E402
 
 WORDS = 'tanks name job tanks wat wate banana name corwin'.split()     # TYPESCRIPT 5
@@ -40,7 +40,7 @@ def run(who, letter, defines, words, known=(), flags=(), held=()):
     """Ask 'words' in the game and in the model; everything the rules touch must agree."""
     prg = vice.build(defines)
     lab = vice.labels(prg)
-    t, c = 9.0, make_dialogue.CAST.index(letter)
+    t, c = 9.0, 'hbtjopcv'.index(letter)
     mode, kn, kids, conv, cn, asked, heldb = vice.memread(prg, lab['game_mode'], 1, wait_s=t, extra_reads=[
         (t, lab['known_n'], 1), (t, lab['known_ids'], 32), (t, lab['conv_text'], 15 * 24), (t, lab['conv_n'], 1),
         (t, lab['asked'], 32), (t, lab['held'], 32)])
@@ -76,7 +76,7 @@ def main():
     lab = vice.labels(prg)
     rows, kn, kids = vice.memread(prg, 0xc400 + 19 * 40, 120, wait_s=8.0, extra_reads=[
         (8.0, lab['known_n'], 1), (8.0, lab['known_ids'], 32)])
-    words = [make_dialogue.parse_all()[1][i] for i in kids[:kn[0]]]
+    words = [make_place.load('cinderhill')['keywords'][i] for i in kids[:kn[0]]]
     s = next(s for s in range(len(words) + 1) if known_layout(words[s:]))
     want = vice.scr(known_layout(words[s:]))
     vice.check(kn[0] >= 20 and rows[:80] == want,

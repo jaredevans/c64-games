@@ -47,20 +47,18 @@ def _tag(defines):
 
 
 def build(defines=None):
-    """Assemble main.asm with optional -D defines. Returns the PRG path; raises on failure."""
-    defines = defines or {}
-    tag = _tag(defines)
-    prg = BUILD / f'nland_{tag}.prg'
-    lab = BUILD / f'labels_{tag}.txt'
-    cmd = ['acme', '-f', 'cbm', '-l', str(lab), '-o', str(prg)]
-    cmd += [f'-D{k}={v}' for k, v in defines.items()]
-    cmd += [str(NL / 'main.asm')]
-    r = subprocess.run(cmd, cwd=NL, capture_output=True, text=True)
-    if r.returncode != 0:
-        raise RuntimeError(f'acme failed:\n{r.stdout}{r.stderr}')
-    import make_disk
-    make_disk.build(prg, prg.with_suffix('.d64'))   # the portraits the talking screen loads
-    return prg
+    """Build the game (tools/build_game.py) with optional -D defines, its disk next to it. TESTMAP=1 starts
+    it on the empty test map, TEST_PEOPLE=1 on the one with three people (places/testpeople.txt): those
+    follow the game's own locations on the disk. Returns the PRG path; raises on failure."""
+    import build_game
+    import make_place
+    defines = dict(defines or {})
+    prg = BUILD / f'nland_{_tag(defines)}.prg'
+    extra = ()
+    if 'TEST_PEOPLE' in defines or 'TESTMAP' in defines:
+        extra = ('testpeople' if 'TEST_PEOPLE' in defines else 'testmap',)
+        defines['START_PLACE'] = len(make_place.place_list())
+    return build_game.build(defines, prg, extra)
 
 
 def new_drive_opts():
@@ -102,12 +100,47 @@ def labels(prg):
     return out
 
 
-def screenshot(prg, cycles, truedrive=False, disk=True, extra=()):
-    """Run `prg` headless for `cycles` CPU cycles and return the exit screenshot.
+def clock_at(prg, label, truedrive=False, extra=()):
+    """The CPU cycle at which `prg` first gets to `label` (None if it never does), counted from power-on."""
+    addr = labels(prg)[label]
+    with tempfile.TemporaryDirectory() as td:
+        commands, log = Path(td) / 'commands.txt', Path(td) / 'log.txt'
+        commands.write_text(f'break exec ${addr:04x}\ncommand 1 "quit"\n')
+        subprocess.run([X64SC, *VIDEO, *drive_args(prg, truedrive), *extra, '-warp', '-limitcycles', '200000000',
+                        '-autostartprgmode', '1', '-sounddev', 'dummy', '-moncommands', str(commands), '-monlog',
+                        '-monlogname', str(log), '-autostart', str(prg)], cwd=td, capture_output=True, timeout=600)
+        m = re.search(rf'^\.C:{addr:04x} .*\s(\d+)\s*$', log.read_text(errors='replace'), re.M)
+        return int(m[1]) if m else None
+
+
+START_FRAME = 158               # the frame the tests' screenshot times count on as the first of the game
+_START = {}
+
+
+def start_shift(prg, truedrive=False, extra=()):
+    """How many cycles (whole frames) later than START_FRAME this build's first frame is: the start loads a
+    location from disk, and how long that takes depends on the location. Measured once per build."""
+    key = (str(prg), truedrive, tuple(extra))
+    if key not in _START:
+        _START[key] = 0
+        if Path(prg).name.startswith('nland') and 'boot_done' in labels(prg):
+            c = clock_at(prg, 'boot_done', truedrive, extra)
+            line = c % CYCLES_PER_FRAME // 63
+            first = c // CYCLES_PER_FRAME + (line >= labels(prg)['IRQ_TOP_LINE'])
+            _START[key] = (first - START_FRAME) * CYCLES_PER_FRAME
+    return _START[key]
+
+
+def screenshot(prg, cycles, truedrive=False, disk=True, extra=(), shift=True):
+    """Run `prg` headless for `cycles` CPU cycles and return the exit screenshot. `cycles` is moved by
+    start_shift(), so the same number is the same moment of the game in every build; shift=False (and
+    disk=False, where the game never starts) takes it as it is.
 
     -limitcycles stops mid-frame: rows the raster hasn't reached yet still show the previous frame.
     (5_000_000 stops ~117 lines into a frame.) To compare positions across frames, stop below the
     display, e.g. 5_009_500 + k * CYCLES_PER_FRAME."""
+    if shift and disk:
+        cycles += start_shift(prg, truedrive, extra)
     with tempfile.TemporaryDirectory() as td:
         png = os.path.join(td, 'shot.png')
         # VIDEO (with -default) must come first: -default resets every option given before it

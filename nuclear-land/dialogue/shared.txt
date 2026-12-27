@@ -1,0 +1,5 @@
+; Words every location shares (ids 0-15; tools/make_place.py). 'known' ones are on the Known list from
+; the start; the others join it when someone says them, and are then known everywhere.
+NAME known
+JOB known
+CINDERHILL

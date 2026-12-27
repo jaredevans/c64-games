@@ -1,4 +1,4 @@
-; Nuclear Land - townspeople: hardware sprites 1..PEOPLE_N (at most 7), one per person
+; Nuclear Land - townspeople: hardware sprites 1..people_n (at most 7), one per person
 ;
 ; Each person stands on a map cell. A sprite's screen position follows the same formula as the
 ; leader's, from the camera and this frame's fine scroll, so people move with the map pixel for pixel:
@@ -10,7 +10,7 @@
 ; and no pixel lands outside the map window. People pop in/out at the window's top/bottom edges.
 ; Left/right edges need nothing: the 38-column border covers sprites.
 ;
-; Movers (wander box bx0 != $ff; Pip in Cinderhill) step one cell at a time while the leader is idle:
+; Movers (wander box bx0 != $ff) step one cell at a time while the leader is idle:
 ; target inside the box, passable, not hot, not the leader, not another person. A step sets the new
 ; cell at once (the old one stays occupied as the from-cell until ox/oy reach 0, 1 px per frame).
 
@@ -19,7 +19,7 @@ PEOPLE_WAIT0 = 40               ; frames before a mover's first step
 !zone people_init
 people_init
         ldx #0
-        cpx #PEOPLE_N
+        cpx people_n
         beq .done
 -       lda people_x0,x
         sta people_x,x
@@ -38,7 +38,7 @@ people_init
         sta SCREEN_A + $3f8 + 1,x
         sta SCREEN_B + $3f8 + 1,x
         inx
-        cpx #PEOPLE_N
+        cpx people_n
         bne -
 .done   ldx #63                 ; kid shape after the adult/leader shape
 -       lda kid_shape,x
@@ -54,7 +54,7 @@ people_init
 !zone person_at
 person_at
         ldx #0
-        cpx #PEOPLE_N
+        cpx people_n
         beq .none
 -       lda people_x,x
         cmp zp_tmp
@@ -72,7 +72,7 @@ person_at
         cmp zp_row
         beq .hit
 +       inx
-        cpx #PEOPLE_N
+        cpx people_n
         bne -
 .none   clc
         rts
@@ -83,7 +83,7 @@ person_at
 !zone people_update
 people_update
         ldx #0
-        cpx #PEOPLE_N
+        cpx people_n
         bne .loop
         rts
 .loop   lda people_bx0,x
@@ -113,7 +113,7 @@ people_update
         adc #40
         sta people_wait,x
 .next   inx
-        cpx #PEOPLE_N
+        cpx people_n
         bne .loop
         rts
 
@@ -133,7 +133,7 @@ toward0
 ; people_try_step: person pp_i tries a step in a random direction
 !zone people_try_step
 people_try_step
-!ifdef NOWANDER {               ; tests/test_talk_leave.py: Pip stays put
+!ifdef NOWANDER {               ; tests/test_talk_leave.py: nobody moves
         rts
 }
         jsr lfsr_next
@@ -204,7 +204,7 @@ lfsr_next
 +       sta lfsr
         rts
 
-; people_place: write sprites 1..PEOPLE_N for this frame's camera and fine scroll (call after
+; people_place: write sprites 1..people_n for this frame's camera and fine scroll (call after
 ; walk_update and sprite_place, before the top split at raster 62). Clobbers A, X, Y.
 !zone people_place
 people_place
@@ -214,7 +214,7 @@ people_place
         and #1
         sta pp_msb
         ldx #0
-        cpx #PEOPLE_N
+        cpx people_n
         bne .pl
         jmp .out
 .pl     lda pp_bit_tbl,x
@@ -285,7 +285,7 @@ people_place
         ora pp_bit
         sta spr_enable
 .next   inx
-        cpx #PEOPLE_N
+        cpx people_n
         beq .out
         jmp .pl
 .out    lda spr_enable

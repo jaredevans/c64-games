@@ -1,0 +1,3 @@
+; The test map with nobody on it (tests only; not in list.txt)
+title TESTMAP
+arrive the squad arrives on the test map.

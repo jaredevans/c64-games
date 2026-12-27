@@ -15,12 +15,13 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'tools'))
 import vice  # noqa: E402
-import make_dialogue  # noqa: E402
+import make_place  # noqa: E402
 from c64render import set_palette  # noqa: E402
 
 MSG = 0xc000 + 22 * 40          # the squad strip's message line (same in both buffers)
 WAIT = 9.0
-KW = make_dialogue.parse_all()[1]
+PLACE = make_place.load('cinderhill')
+KW = PLACE['keywords']
 T_ADDR = {}
 
 
@@ -38,6 +39,12 @@ def run(autowalk, reads, extra=None):
     if not plan:                # (memread returns bare bytes when there are no extra reads)
         got = [got]
     return prg, lab, got[0], got[1:]
+
+
+def flag_bytes(*done, named=()):
+    """loc_flags with these spots (numbers in the place file) done and these named flags set."""
+    v = sum(1 << PLACE['flags'].index(f) for f in named) | sum(1 << (len(PLACE['flags']) + i) for i in done)
+    return list(v.to_bytes(8, 'little'))
 
 
 def tiles():
@@ -68,13 +75,14 @@ def main():
     vice.check(ink > 0, f'the 40th letter of the message shows on screen ({ink} px)')
 
     # Vesna: up to Brandt, bump the shut gate, U, walk through to (32,12)
-    _, lab, msg, (ly, bumps, flags, asked, held, gopen, gmap) = run(30, [
-        ('leader_y', 0, 1), ('bumps', 0, 1), ('loc_flags', 0, 8), ('asked', 4, 4), ('held', 4, 4), ('gate_opened', 0, 1),
+    _, lab, msg, (ly, bumps, flags, asked, held, gmap) = run(30, [
+        ('leader_y', 0, 1), ('bumps', 0, 1), ('loc_flags', 0, 8), ('asked', 4, 4), ('held', 4, 4),
         ('map_data', 13 * 64 + 31, 3)])
     vice.check(msg == line('vesna talks brandt into opening up.'), f'Vesna next to Brandt: {msg!r}')
     vice.check(bumps[0] > 0 and ly[0] == 12, f'the shut gate blocked ({bumps[0]} bumps), the open one lets the squad in (y {ly[0]})')
-    vice.check(not any(flags) and not any(asked) and not any(held), 'opening the gate changes nothing Brandt will say')
-    vice.check(gopen[0] == 1 and list(gmap) == [t['T_ROAD'], t['T_ROAD_LANE_V'], t['T_ROAD']],
+    vice.check(list(flags) == flag_bytes(0) and not any(asked) and not any(held),
+               'the gate is done, and that changes nothing Brandt will say')
+    vice.check(list(gmap) == [t['T_ROAD'], t['T_ROAD_LANE_V'], t['T_ROAD']],
                f'gate cells are road on the map: {list(gmap)}')
 
     # Vesna: U, U without walking - the screen on show and colour RAM were patched; U again
@@ -99,13 +107,13 @@ def main():
     vice.check(msg == line('dials finds nothing to fix.') and hm[0] == t['T_HATCH'],
                f'HATCH not known: {msg!r}, hatch shut ({hm[0]:#04x})')
     _, lab, msg, (hm, hopen, vb, cx, cy, sa, sb, vm) = run(33, [
-        ('map_data', hatch[1] * 64 + hatch[0], 1), ('hatch_opened', 0, 1), ('vis_buf', 0, 1),
+        ('map_data', hatch[1] * 64 + hatch[0], 1), ('loc_flags', 0, 8), ('vis_buf', 0, 1),
         ('cam_x', 0, 1), ('cam_y', 0, 1), (0xc000, 0, 1000), (0xc400, 0, 1000),
         ('map_data', valve[1] * 64 + valve[0], 1)], {'KNOW_HATCH': 1})
     vice.check(msg == line('dials forces the hatch. stairs go down.'), f'HATCH known: {msg!r}')
     scr = sa if vb[0] == 0 else sb
     o = (2 + hatch[1] - cy[0]) * 40 + hatch[0] - cx[0]
-    vice.check(hm[0] == t['T_HATCH_OPEN'] and hopen[0] == 1 and scr[o] == t['T_HATCH_OPEN'],
+    vice.check(hm[0] == t['T_HATCH_OPEN'] and list(hopen) == flag_bytes(0, 2) and scr[o] == t['T_HATCH_OPEN'],
                f'hatch open on the map ({hm[0]:#04x}) and on screen ({scr[o]:#04x})')
     vice.check(vm[0] == t['T_VALVE'], 'the valve is untouched')
     _, lab, msg, _ = run(34, [], {'KNOW_HATCH': 1})
@@ -114,7 +122,7 @@ def main():
     # Maren next to Jory (at (5,39)): U treats Jory, not the squad
     _, lab, msg, (heals, flags) = run(36, [('heals_done', 0, 1), ('loc_flags', 0, 8)])
     vice.check(msg == line("maren treats jory's fever."), f'Maren next to Jory: {msg!r}')
-    vice.check(heals[0] == 0 and list(flags) == [1 << make_dialogue.FLAGS.index('TREATED')] + [0] * 7,
+    vice.check(heals[0] == 0 and list(flags) == flag_bytes(3, named=['TREATED']),
                f'TREATED is set ({list(flags)}), squad not treated (heals {heals[0]})')
     # ...U again treats the squad; then T and NAME: Jory answers
     _, lab, msg, (heals, held, mode, who, asked) = run(35, [

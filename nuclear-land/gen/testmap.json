@@ -3,6 +3,7 @@
   29,
   19
  ],
+ "rows": 48,
  "people": [],
  "places": [
   {
@@ -32,6 +33,7 @@
  "down": null,
  "up": null,
  "bcam": null,
+ "exits": [],
  "n_passable": 21,
  "n_blocked": 52
 }
