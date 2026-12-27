@@ -43,13 +43,16 @@ def something_everywhere():
             w.grid[y * make_map.W + x] = code
     seen = solve_place._reach({'cinderhill': w}, 'cinderhill', tuple(p['map']['start']))[0]['cinderhill']
     codes = {p['tiles'][t] for k in p['kinds'] for t in k['tiles']}
-    cells = {(f['x'], f['y']) for f in [*p['finds'], *p['looks']]}
-    cells |= {(i % make_map.W, i // make_map.W) for i, c in enumerate(p['map']['data']) if c in codes}
+    cells = {(f['x'], make_place.rows_of(f['room']) + f['y']) for f in [*p['finds'], *p['looks']]}
+    cells |= {(i % make_map.W, i // make_map.W) for i, c in enumerate(p['grid']) if c in codes}
     cells = {c for c in cells if c in seen or any(n in seen for n in solve_place._sides(c))}
     empty = [(cx, cy) for cy in range(make_map.CAM_MAX_Y + 1) for cx in range(make_map.CAM_MAX_X + 1)
              if not any(cx <= x < cx + 38 and cy <= y < cy + 17 for x, y in cells)]
-    check(not empty, f'something to examine wherever the camera is ({len(cells)} cells in town; none at {empty[:3]})')
-    check(all((f['x'], f['y']) in cells for f in [*p['finds'], *p['looks']]), 'every find and look can be reached')
+    check(not empty, f'something to examine wherever the camera is ({len(cells)} cells; none at {empty[:3]})')
+    for n, r in enumerate(p['rooms'], 1):
+        here = [c for c in cells if make_place.rows_of(n) <= c[1] < make_place.rows_of(n + 1)]
+        check(here, f"something to examine in {r['key']} ({len(here)} cells)")
+    check(all((f['x'], make_place.rows_of(f['room']) + f['y']) in cells for f in [*p['finds'], *p['looks']]), 'every find and look can be reached')
 
 
 def main():

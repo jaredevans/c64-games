@@ -2,9 +2,10 @@
 
 The squad starts where the first location's map says, knowing the words its place file says, and walks the
 real maps: walls, people and hot spots are in the way, and so are gates and hatches until their skill spot
-is used. Ways lead into rooms and out again, exits to the other locations, and shared words go along. The squad uses every spot, makes every find and asks
-every topic it can, again and again until nothing new turns up. (Nothing it does ever closes a way, and
-every way and exit has to have a way back, so the order doesn't matter.) What is still shut then can never be opened.
+is used. Ways lead into rooms and out again, exits to the other locations, and shared words go along.
+The squad uses every spot, makes every find and asks every topic it can, again and again until nothing new turns up. (Nothing it does ever closes a way, and
+every way and exit has to have a way back, so the order doesn't matter.) What is still shut then can
+never be opened.
 
 Usage: python3 tools/solve_place.py [name ...]     prints the finds in order; without names it plays all of
 places/list.txt, with names only those, starting in the first"""
@@ -16,7 +17,7 @@ NL = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(NL / 'tools'))
 import make_place  # noqa: E402
 import make_tiles  # noqa: E402
-from make_map import H, ROOM_H, W  # noqa: E402
+from make_map import W  # noqa: E402
 
 
 class Unsolvable(ValueError):
@@ -57,7 +58,7 @@ class _Place:
 
     def where(self, c):
         """A cell as the place file has it: with its room."""
-        room = (c[1] - H) // ROOM_H + 1 if c[1] >= H else 0
+        room = make_place.room_at(c[1])
         return f"{self.p['rooms'][room - 1]['key']} {c[0]} {c[1] - make_place.rows_of(room)}" if room else f'{c[0]} {c[1]}'
 
     def free(self, c):
@@ -139,7 +140,8 @@ def solve(names=None, root=NL):
         reach, arrivals = _reach(world, *start)
         for name, cell in sorted(arrivals, key=lambda a: (a[1] in world[a[0]].ways.values(), a)):
             if start[1] not in _reach(world, name, cell)[0][start[0]]:
-                raise Unsolvable(f"{' '.join(names)}: {name} {world[name].where(cell)}, where {'a way' if cell in world[name].ways.values() else 'an exit'} leads: there is no way back")
+                raise Unsolvable(f"{' '.join(names)}: {name} {world[name].where(cell)}, where "
+                                 f"{'a way' if cell in world[name].ways.values() else 'an exit'} leads: there is no way back")
         for name, w in world.items():
             p, seen = w.p, reach[name]
             for s in list(w.spots):
@@ -159,7 +161,7 @@ def solve(names=None, root=NL):
                     w.spots.remove(s)
                     progress = True
             for x in list(w.finds):
-                cell = (x['x'], x['y'])
+                cell = _cell((x['room'], x['x'], x['y']))
                 if cell in seen or _beside({cell}, seen):
                     steps.append(f"{pre[name]}{x['by'] or 'anyone'} find {x['word']}" + w.learn([x['word']]))
                     w.finds.remove(x)

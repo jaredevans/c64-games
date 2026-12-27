@@ -122,6 +122,19 @@ def main():
             else:
                 check(False, f'refused: a room with {why}')
 
+    # things in rooms
+    rook = 'use ROOK beside RUTS_H RUTS_V\n'
+    hear = 'hear in BASEMENT 7 3 9 5\n  say x\n'
+    broken('a look in an unknown room', 'look at 52 41', 'look in ATTIC at 5 5', 'ATTIC')
+    broken('a look off its room', 'look at 52 41', 'look in BASEMENT at 40 5', 'off the map')
+    broken('a tile to change in the town and in a room', '  learn TRACKS', '  learn TRACKS\n  become ROAD', 'BASEMENT', line=False,
+           also=('use ROOK beside RUTS_H RUTS_V', 'use ROOK beside BARREL'))
+    broken('else without needs', rook, rook + '  else x\n', 'needs', line=False)
+    broken('a sound outside its room', rook, 'hear in BASEMENT 7 3 40 5\n  say x\n' + rook, 'off the map')
+    broken('a sound in an unknown room', rook, 'hear in ATTIC 7 3 9 5\n  say x\n' + rook, 'ATTIC')
+    broken('a sound until something nobody finds', rook, 'hear 7 3 9 5 until FOREVER\n  say x\n' + rook, 'FOREVER')
+    broken('17 sounds', rook, hear * 17 + rook, '16 sounds', line=False)
+
     # exits are checked with every location at hand
     def exits(line, word):
         ps = [make_place.load('cinderhill', extra_meta=[line]), make_place.load('testroad')]

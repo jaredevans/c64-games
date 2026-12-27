@@ -97,6 +97,10 @@ start
         jsr cam_set
         jsr town_back
 }
+!ifdef KNOW_ID {                ; tests: the squad knows this word
+        lda #KNOW_ID
+        jsr known_add
+}
 !ifdef KNOW_HATCH {             ; tests/test_skills.py: the squad already knows Pip's word
         lda #KW_HATCH
         jsr known_add

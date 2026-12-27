@@ -34,9 +34,36 @@ kind SIGN
   ROOK a post in the ground.
 person k 30 18
 exit 25 19 25 19 cinderhill 6 41
-; a shed with a door each way (tests/test_rooms.py)
+; a shed with a door each way, and a loft of the same size with something else in every place
+; (tests/test_rooms.py): what is in one of them must never show up in the other
 room SHED OLD SHED
+room LOFT OLD LOFT
 way 29 41 to SHED 19 7
   say the squad steps into the shed.
 way SHED 19 6 to 29 40
   say the squad steps out of the shed.
+way SHED 23 11 to LOFT 22 11
+  say the squad climbs into the loft.
+way LOFT 23 11 to SHED 22 11
+  say the squad climbs back to the shed.
+; from (19,9) in the shed: a spot for anyone, a find, a look and a kind
+use ANY beside VALVE needs TOLLGATE
+  become PUMP
+  set OPENED
+  say the wheel turns. something stops.
+  else the wheel won't turn.
+  again the wheel has been turned.
+find LANTERN in SHED at 18 9
+  say a lantern, still full.
+  again just the lantern hook.
+look in SHED at 20 9
+  ALL somebody's initials on this one.
+; the nearer zone first
+hear in SHED 14 10 18 11 until flag OPENED
+  say drip! right behind that wall.
+hear in SHED 14 10 23 11 until flag OPENED
+  say drip. drip.
+hear in LOFT 14 7 23 11
+  say the loft creaks.
+hear 29 36 30 39
+  say wind in the shed roof.

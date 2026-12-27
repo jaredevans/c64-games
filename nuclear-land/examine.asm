@@ -3,7 +3,7 @@
 ;
 ; Something new always comes first: a skill spot (spots.asm), then a find that is the leader's. A find
 ; teaches a word that comes from nowhere else, so a find is made when its word is on the Known list. Then
-; Maren treats a hurt squad if she can. Otherwise every press goes to the next stop: used spots, finds for
+; Maren treats a hurt squad if she can. Otherwise every press goes to the next stop: spots that aren't open yet, used spots, finds for
 ; somebody else, finds made, looks, remarks about the tiles beside and under the leader and, for Maren,
 ; the treatment. After the last comes the first, so nothing here can hide anything else.
 
@@ -77,9 +77,11 @@ examine
 
 .cycle  lda ex_turn             ; stops to pass by before the one whose turn it is
         sta ex_left
+        jsr spot_shut
+        bcs ++
         jsr spot_old
         bcc +
-        rts
+++      rts
 +       lda #0                  ; finds: first those for somebody else, then those made
         sta ex_pass
 .finds  ldx #0
@@ -124,6 +126,9 @@ examine
 .lookat cpx look_n
         bcs .kinds
         stx ex_i
+        lda look_room,x
+        cmp cur_room
+        bne .nextl
         lda look_x,x
         ldy look_y,x
         jsr cell_here
@@ -204,7 +209,12 @@ find_made
 ; find_here: C=1 if the leader is on or beside find ex_i. Clobbers A, X, Y.
 find_here
         ldx ex_i
-        lda find_x,x
+        lda find_room,x
+        cmp cur_room
+        beq +
+        clc
+        rts
++       lda find_x,x
         ldy find_y,x
         ; fall through
 

@@ -42,10 +42,13 @@ way_check
         sec
         rts
 
-; room_enter: the squad is in room A (0: the town, whose map is always there)
+; room_enter: the squad is in room A (0: the town, whose map is always there), with every spot done there as
+; it was left
 !zone room_enter
 room_enter
         sta cur_room
+        ldx #$ff
+        stx hear_cur
         tax
         beq .out
         lda room_map_lo-1,x
@@ -56,7 +59,51 @@ room_enter
         sta zp_dst
         lda #>map_below
         sta zp_dst+1
-        jmp map_unpack
+        jsr map_unpack
+        jmp spots_reapply       ; spots.asm
+.out    rts
+
+; hear_check: on entering a zone where there is something to hear, its line. Of several zones here the first
+; in the file counts whose 'until' isn't met.
+!zone hear_check
+hear_check
+        ldx #0
+.zone   cpx hear_n
+        bcs .none
+        stx hear_i
+        lda hear_room,x
+        cmp cur_room
+        bne .next
+        lda leader_x
+        cmp hear_x0,x
+        bcc .next
+        lda hear_x1,x
+        cmp leader_x
+        bcc .next
+        lda leader_y
+        cmp hear_y0,x
+        bcc .next
+        lda hear_y1,x
+        cmp leader_y
+        bcc .next
+        lda hear_until,x
+        cmp #NEED_NONE          ; (which need_met takes for met)
+        beq .here
+        jsr need_met
+        bcc .here
+.next   ldx hear_i
+        inx
+        bne .zone
+.none   ldx #$ff
+        stx hear_cur
+        rts
+.here   ldx hear_i
+        cpx hear_cur
+        beq .out
+        stx hear_cur
+        lda hear_say_lo,x
+        ldy hear_say_hi,x
+        jmp msg_set_y
 .out    rts
 
 ; map_unpack: map rows from zp_src to zp_dst. A byte from 1 to TILE_FIRST-1 says how many times the next
@@ -101,6 +148,8 @@ map_unpack
 .out    rts
 
 cur_room   !byte 0              ; the room the squad is in, 0: the town
+hear_cur   !byte $ff            ; the zone whose sound was the last one, $ff: none
+hear_i     !byte 0
 way_i      !byte 0
 way_wait   !byte 0              ; 1: just arrived, the direction key is still down
 ways_taken !byte 0              ; (tests)

@@ -137,8 +137,12 @@ on_step_end
         jsr rad_update
         jsr squad_step          ; radiation, Maren's recovery, heal cooldown
         jsr way_check           ; into a room or out of it (room.asm)
-        jsr exit_check          ; onto an exit: another location
-        jmp status_draw
+        bcs +                   ; (the way has its own message)
+        jsr hear_check          ; what there is to hear here
++       jsr exit_check          ; onto an exit: another location
+        jsr status_draw
+step_done                       ; (tests/test_rooms.py breaks here)
+        rts
 
 ; cam_for_leader: (bcam_x, bcam_y) = clamp(leader - (LEADER_COL, LEADER_ROW)) to the camera
 ; limits here
@@ -169,8 +173,8 @@ cam_for_leader
 +       sta bcam_y
         rts
 
-; travel: the squad is now at (leader_x, leader_y) of cur_room: the camera there, and the view redrawn on screen A (display off meanwhile, as talk_leave does). Only called with the
-; leader standing still.
+; travel: the squad is now at (leader_x, leader_y) of cur_room: the camera there, and the view redrawn on
+; screen A (display off meanwhile, as talk_leave does). Only called with the leader standing still.
 !zone travel
 travel
         jsr cam_set

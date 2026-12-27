@@ -1,40 +1,52 @@
 ; Nuclear Land - skill spots: what U does where, from the location file (places/<name>.txt 'use' lines)
 ;
-; A spot belongs to one squad member, who has to lead; it is a person to stand next to, a tile to stand
+; A spot belongs to one squad member, who has to lead, or to anyone; it is a person to stand next to, a tile to stand
 ; beside or a tile to stand on. It may need a find first (the same needs codes as in conversations: with
-; none of them met it isn't there yet). Using it can teach a word, set a flag and change map cells. Each
+; none of them met it isn't there yet, or only says what is wrong: 'else'). Using it can teach a word, set a flag and change map cells. Each
 ; spot has a flag of its own that says it is done: from then on it only says so, or, if it works
 ; 'once', it is no spot any more.
 
 ; spot_new: the leader uses the first spot here that is theirs, open and not done yet, in the file's order.
 ; C=1 if there was one: its message is on the message line, and the word it teaches lights up there.
 ; spot_old: C=1 if it is the turn of one that is done (examine.asm ex_stop), which says so again.
+; spot_shut: ... of one that isn't open yet and has something to say about that.
 !zone spot_new
 spot_new
         lda #0
         beq .go
 spot_old
         lda #1
+        bne .go
+spot_shut
+        lda #2
 .go     sta sp_old
         ldx #0
 .spot   cpx spot_n
         bcs .none
         stx sp_i
         lda spot_member,x
+        bmi +                   ; ($ff: anyone's)
         cmp leader
         bne .next
-        jsr spot_is_done
++       jsr spot_is_done        ; done? only spot_old wants that
         lda #0
         rol
-        cmp sp_old
-        bne .next
-        tax
-        beq +
+        eor sp_old
+        lsr
+        bcs .next
+        lda sp_old
+        lsr
+        bcc +
         ldx sp_i
         lda spot_once,x
         bne .next
-+       jsr spot_open
-        bcc .next
++       jsr spot_open           ; open? all but spot_shut want that
+        lda #0
+        rol
+        asl
+        eor sp_old
+        and #2
+        beq .next
         jsr spot_here
         bcc .next
         lda sp_old
@@ -52,18 +64,31 @@ spot_old
         jsr msg_mark_word
 +       sec
         rts
-.again  jsr ex_stop
+.next   ldx sp_i
+        inx
+        jmp .spot
+.none   clc
+        rts
+.again  lsr
+        bcs +
+        ldx sp_i
+        lda spot_else_hi,x
+        beq .next
++       jsr ex_stop
         bcc .next
         ldx sp_i
-        lda spot_again_lo,x
-        ldy spot_again_hi,x
+        lda sp_old
+        lsr
+        bcs +
+        lda spot_else_lo,x
+        ldy spot_else_hi,x
         jsr msg_set_y
         sec
         rts
-.next   ldx sp_i
-        inx
-        bne .spot
-.none   clc
++       lda spot_again_lo,x
+        ldy spot_again_hi,x
+        jsr msg_set_y
+        sec
         rts
 
 ; msg_set_y: msg_set for a text at Y:A (A = lo)
@@ -177,10 +202,15 @@ spot_apply
 +       ldx sp_i
         ; fall through
 
-; spot_cells: make spot X's map changes, on the map and on the screen on show
+; spot_cells: make spot X's map changes, on the map and on the screen on show. Those in a room the squad
+; isn't in are made when it gets there (spots_reapply).
 !zone spot_cells
 spot_cells
-        lda spot_cells_lo,x
+        lda spot_room,x
+        beq +                   ; (the town is always there)
+        cmp cur_room
+        bne .out
++       lda spot_cells_lo,x
         sta spot_ptr
         lda spot_cells_hi,x
         sta spot_ptr+1
@@ -201,12 +231,16 @@ spot_cells
         bne .cell
 .out    rts
 
-; spots_reapply: on arriving, the map (fresh from the disk) gets the changes of every spot already done
+; spots_reapply: the map of cur_room, fresh from the location file, gets the changes of every spot already
+; done there
 !zone spots_reapply
 spots_reapply
         ldx #0
 .spot   cpx spot_n
         bcs .out
+        lda spot_room,x
+        cmp cur_room
+        bne +
         stx sp_i
         jsr spot_is_done
         ldx sp_i
@@ -218,6 +252,6 @@ spots_reapply
 .out    rts
 
 sp_i    !byte 0
-sp_old  !byte 0                 ; 0: spot_new, 1: spot_old
+sp_old  !byte 0                 ; 0: spot_new, 1: spot_old, 2: spot_shut
 sp_y    !byte 0
 sp_cast !byte 0

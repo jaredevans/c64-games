@@ -129,6 +129,8 @@ place_enter
         inx
         stx talk_cached         ; ...and in the REU
 +       jsr state_load
+        lda #0
+        jsr room_enter
         jsr spots_reapply
         ldx pe_x
         ldy pe_y
@@ -138,8 +140,6 @@ place_enter
         ldy map_start_y
 +       stx leader_x
         sty leader_y
-        lda #0
-        sta cur_room
         jsr cam_set
         jsr people_init
         jsr town_back

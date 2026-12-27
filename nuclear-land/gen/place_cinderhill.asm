@@ -100,6 +100,8 @@
         !byte 5
 * = spot_member
         !byte 0, 1, 1, 2, 3
+* = spot_room
+        !byte 0, 0, 0, 0, 0
 * = spot_how
         !byte 0, 1, 1, 0, 1
 * = spot_what0
@@ -134,8 +136,14 @@
         !byte <t_again0, <t_again1, <t_again2, <t_again3, <t_again4
 * = spot_again_hi
         !byte >t_again0, >t_again1, >t_again2, >t_again3, >t_again4
+* = spot_else_lo
+        !byte <0, <0, <0, <0, <0
+* = spot_else_hi
+        !byte >0, >0, >0, >0, >0
 * = find_n
         !byte 5
+* = find_room
+        !byte 0, 0, 0, 0, 0
 * = find_x
         !byte 7, 47, 58, 15, 42
 * = find_y
@@ -154,6 +162,8 @@
         !byte >t_refind0, >t_refind1, >t_refind2, >t_refind3, >t_refind4
 * = look_n
         !byte 3
+* = look_room
+        !byte 0, 0, 0
 * = look_x
         !byte 40, 52, 29
 * = look_y
@@ -170,6 +180,8 @@
         !byte <t_set0, <t_set1, <t_set2, <t_set3, <t_set4, <t_set5, <t_set6, <t_set7, <t_set8, <t_set9, <t_set10, <t_set11, <t_set12, <t_set13, <t_set14, <t_set15, <t_set16, <t_set17, <t_set18, <t_set19, <t_set20, <t_set21, <t_set22, <t_set23, <t_set24, <t_set25, <t_set26, <t_set27, <t_set28, <t_set29, <t_set30, <t_set31, <t_set32, <t_set33, <t_set34, <t_set35, <t_set36, <t_set37, <t_set38, <t_set39, <t_set40, <t_set41, <t_set42, <t_set43, <t_set44, <t_set45, <t_set46, <t_set47, <t_set48, <t_set49, <t_set50, <t_set51, <t_set52, <t_set53, <t_set54, <t_set55, <t_set56, <t_set57, <t_set58, <t_set59, <t_set60, <t_set61, <t_set62, <t_set63, <t_set64, <t_set65, <t_set66, <t_set67, <t_set68, <t_set69, <t_set70, <t_set71, <t_set72, <t_set73, <t_set74, <t_set75, <t_set76, <t_set77, <t_set78, <t_set79, <t_set80, <t_set81, <t_set82, <t_set83, <t_set84, <t_set85, <t_set86, <t_set87
 * = set_say_hi
         !byte >t_set0, >t_set1, >t_set2, >t_set3, >t_set4, >t_set5, >t_set6, >t_set7, >t_set8, >t_set9, >t_set10, >t_set11, >t_set12, >t_set13, >t_set14, >t_set15, >t_set16, >t_set17, >t_set18, >t_set19, >t_set20, >t_set21, >t_set22, >t_set23, >t_set24, >t_set25, >t_set26, >t_set27, >t_set28, >t_set29, >t_set30, >t_set31, >t_set32, >t_set33, >t_set34, >t_set35, >t_set36, >t_set37, >t_set38, >t_set39, >t_set40, >t_set41, >t_set42, >t_set43, >t_set44, >t_set45, >t_set46, >t_set47, >t_set48, >t_set49, >t_set50, >t_set51, >t_set52, >t_set53, >t_set54, >t_set55, >t_set56, >t_set57, >t_set58, >t_set59, >t_set60, >t_set61, >t_set62, >t_set63, >t_set64, >t_set65, >t_set66, >t_set67, >t_set68, >t_set69, >t_set70, >t_set71, >t_set72, >t_set73, >t_set74, >t_set75, >t_set76, >t_set77, >t_set78, >t_set79, >t_set80, >t_set81, >t_set82, >t_set83, >t_set84, >t_set85, >t_set86, >t_set87
+* = hear_n
+        !byte 0
 * = end_cast
         !byte 7, 5, 2, 4, 31, 34, 41, 40
 * = end_good

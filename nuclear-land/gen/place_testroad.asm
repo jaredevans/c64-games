@@ -7,7 +7,7 @@
 * = loc_words
         !word t_words
 * = loc_word_n
-        !byte 6
+        !byte 7
 * = loc_title_len
         !byte 8, 20, 5, 19, 20, 18, 15, 1, 4
 * = loc_arrive
@@ -19,33 +19,33 @@
 * = loc_map
         !word t_map0
 * = room_n
-        !byte 1
-* = room_map_lo
-        !byte <t_map1
-* = room_map_hi
-        !byte >t_map1
-* = room_name_lo
-        !byte <t_room0
-* = room_name_hi
-        !byte >t_room0
-* = way_n
         !byte 2
+* = room_map_lo
+        !byte <t_map1, <t_map2
+* = room_map_hi
+        !byte >t_map1, >t_map2
+* = room_name_lo
+        !byte <t_room0, <t_room1
+* = room_name_hi
+        !byte >t_room0, >t_room1
+* = way_n
+        !byte 4
 * = way_from
-        !byte 0, 1
+        !byte 0, 1, 1, 2
 * = way_x
-        !byte 29, 19
+        !byte 29, 19, 23, 23
 * = way_y
-        !byte 41, 54
+        !byte 41, 54, 59, 59
 * = way_to
-        !byte 1, 0
+        !byte 1, 0, 2, 1
 * = way_tx
-        !byte 19, 29
+        !byte 19, 29, 22, 22
 * = way_ty
-        !byte 55, 40
+        !byte 55, 40, 59, 59
 * = way_say_lo
-        !byte <t_way0, <t_way1
+        !byte <t_way0, <t_way1, <t_way2, <t_way3
 * = way_say_hi
-        !byte >t_way0, >t_way1
+        !byte >t_way0, >t_way1, >t_way2, >t_way3
 * = place_last
         !byte 1
 * = place_x0
@@ -111,88 +111,120 @@
 * = exit_ay
         !byte 41
 * = spot_n
-        !byte 2
+        !byte 3
 * = spot_member
-        !byte 0, 0
+        !byte 0, 0, 255
+* = spot_room
+        !byte 0, 0, 1
 * = spot_how
-        !byte 2, 2
+        !byte 2, 2, 1
 * = spot_what0
-        !byte 67, 67
+        !byte 67, 67, 150
 * = spot_need0
-        !byte 255, 19
+        !byte 255, 19, 19
 * = spot_what1
-        !byte 255, 255
+        !byte 255, 255, 145
 * = spot_need1
-        !byte 255, 255
+        !byte 255, 255, 255
 * = spot_what2
-        !byte 255, 255
+        !byte 255, 255, 255
 * = spot_need2
-        !byte 255, 255
+        !byte 255, 255, 255
 * = spot_once
-        !byte 0, 0
+        !byte 0, 0, 0
 * = spot_done
-        !byte 1, 2
+        !byte 2, 3, 4
 * = spot_learn
-        !byte 19, 255
+        !byte 19, 255, 255
 * = spot_set
-        !byte 255, 0
+        !byte 255, 0, 1
 * = spot_cells_lo
-        !byte <t_cells0, <t_cells1
+        !byte <t_cells0, <t_cells1, <t_cells2
 * = spot_cells_hi
-        !byte >t_cells0, >t_cells1
+        !byte >t_cells0, >t_cells1, >t_cells2
 * = spot_say_lo
-        !byte <t_say0, <t_say1
+        !byte <t_say0, <t_say1, <t_say2
 * = spot_say_hi
-        !byte >t_say0, >t_say1
+        !byte >t_say0, >t_say1, >t_say2
 * = spot_again_lo
-        !byte <t_again0, <t_again1
+        !byte <t_again0, <t_again1, <t_again2
 * = spot_again_hi
-        !byte >t_again0, >t_again1
+        !byte >t_again0, >t_again1, >t_again2
+* = spot_else_lo
+        !byte <0, <0, <t_else2
+* = spot_else_hi
+        !byte >0, >0, >t_else2
 * = find_n
-        !byte 2
+        !byte 3
+* = find_room
+        !byte 0, 0, 1
 * = find_x
-        !byte 31, 31
+        !byte 31, 31, 18
 * = find_y
-        !byte 18, 20
+        !byte 18, 20, 57
 * = find_by
-        !byte 2, 255
+        !byte 2, 255, 255
 * = find_word
-        !byte 20, 21
+        !byte 20, 21, 22
 * = find_say_lo
-        !byte <t_find0, <t_find1
+        !byte <t_find0, <t_find1, <t_find2
 * = find_say_hi
-        !byte >t_find0, >t_find1
+        !byte >t_find0, >t_find1, >t_find2
 * = find_again_lo
-        !byte <t_refind0, <t_refind1
+        !byte <t_refind0, <t_refind1, <t_refind2
 * = find_again_hi
-        !byte >t_refind0, >t_refind1
+        !byte >t_refind0, >t_refind1, >t_refind2
 * = look_n
-        !byte 1
+        !byte 2
+* = look_room
+        !byte 0, 1
 * = look_x
-        !byte 31
+        !byte 31, 20
 * = look_y
-        !byte 20
+        !byte 20, 57
 * = look_set
-        !byte 0
+        !byte 0, 1
 * = kind_n
         !byte 2
 * = kind_tile
         !byte 140, 139
 * = kind_set
-        !byte 1, 2
+        !byte 2, 3
 * = set_say_lo
-        !byte <t_set0, <t_set1, <t_set2, <t_set3, <t_set4, <t_set5, <t_set6, <t_set7, <t_set8, <t_set9, <t_set10, <t_set11
+        !byte <t_set0, <t_set1, <t_set2, <t_set3, <t_set4, <t_set5, <t_set6, <t_set7, <t_set8, <t_set9, <t_set10, <t_set11, <t_set12, <t_set13, <t_set14, <t_set15
 * = set_say_hi
-        !byte >t_set0, >t_set1, >t_set2, >t_set3, >t_set4, >t_set5, >t_set6, >t_set7, >t_set8, >t_set9, >t_set10, >t_set11
+        !byte >t_set0, >t_set1, >t_set2, >t_set3, >t_set4, >t_set5, >t_set6, >t_set7, >t_set8, >t_set9, >t_set10, >t_set11, >t_set12, >t_set13, >t_set14, >t_set15
+* = hear_n
+        !byte 4
+* = hear_room
+        !byte 1, 1, 2, 0
+* = hear_x0
+        !byte 14, 14, 14, 29
+* = hear_y0
+        !byte 58, 58, 55, 36
+* = hear_x1
+        !byte 18, 23, 23, 30
+* = hear_y1
+        !byte 59, 59, 59, 39
+* = hear_until
+        !byte 65, 65, 255, 255
+* = hear_say_lo
+        !byte <t_hear0, <t_hear1, <t_hear2, <t_hear3
+* = hear_say_hi
+        !byte >t_hear0, >t_hear1, >t_hear2, >t_hear3
 * = end_cast
         !byte 255
 * = loc_data
 t_arrive !byte 20, 8, 5, 32, 19, 17, 21, 1, 4, 32, 9, 19, 32, 15, 14, 32, 20, 8, 5, 32, 20, 5, 19, 20, 32, 18, 15, 1, 4, 46, 0
 t_map0 !binary "gen/testroad.pak"
 t_map1 !binary "gen/testroad_shed.pak"
+t_map2 !binary "gen/testroad_loft.pak"
 t_room0 !byte 15, 12, 4, 32, 19, 8, 5, 4, 32, 32, 32, 32, 32, 32
+t_room1 !byte 15, 12, 4, 32, 12, 15, 6, 20, 32, 32, 32, 32, 32, 32
 t_way0 !byte 20, 8, 5, 32, 19, 17, 21, 1, 4, 32, 19, 20, 5, 16, 19, 32, 9, 14, 20, 15, 32, 20, 8, 5, 32, 19, 8, 5, 4, 46, 0
 t_way1 !byte 20, 8, 5, 32, 19, 17, 21, 1, 4, 32, 19, 20, 5, 16, 19, 32, 15, 21, 20, 32, 15, 6, 32, 20, 8, 5, 32, 19, 8, 5, 4, 46, 0
+t_way2 !byte 20, 8, 5, 32, 19, 17, 21, 1, 4, 32, 3, 12, 9, 13, 2, 19, 32, 9, 14, 20, 15, 32, 20, 8, 5, 32, 12, 15, 6, 20, 46, 0
+t_way3 !byte 20, 8, 5, 32, 19, 17, 21, 1, 4, 32, 3, 12, 9, 13, 2, 19, 32, 2, 1, 3, 11, 32, 20, 15, 32, 20, 8, 5, 32, 19, 8, 5, 4, 46, 0
 t_area0 !byte 23, 5, 19, 20, 32, 19, 9, 4, 5, 32, 32, 32, 32, 32
 t_area1 !byte 20, 5, 19, 20, 32, 13, 1, 16, 32, 32, 32, 32, 32, 32
 t_cast0 !byte 14, 15, 2, 15, 4, 25, 0
@@ -201,26 +233,40 @@ t_cast2 !byte 14, 15, 2, 15, 4, 25, 0
 t_cast3 !byte 11, 5, 5, 16, 5, 18, 0
 t_cells0 !byte 255
 t_cells1 !byte 255
+t_cells2 !byte 19, 56, 145, 255
 t_say0 !byte 22, 5, 19, 14, 1, 32, 6, 9, 14, 4, 19, 32, 1, 14, 32, 15, 12, 4, 32, 20, 15, 12, 12, 7, 1, 20, 5, 46, 0
 t_say1 !byte 22, 5, 19, 14, 1, 32, 6, 9, 14, 4, 19, 32, 1, 32, 3, 15, 9, 14, 32, 21, 14, 4, 5, 18, 32, 9, 20, 46, 0
+t_say2 !byte 20, 8, 5, 32, 23, 8, 5, 5, 12, 32, 20, 21, 18, 14, 19, 46, 32, 19, 15, 13, 5, 20, 8, 9, 14, 7, 32, 19, 20, 15, 16, 19, 46, 0
 t_again0 !byte 10, 21, 19, 20, 32, 20, 8, 5, 32, 15, 12, 4, 32, 20, 15, 12, 12, 7, 1, 20, 5, 46, 0
 t_again1 !byte 22, 5, 19, 14, 1, 32, 6, 9, 14, 4, 19, 32, 1, 32, 3, 15, 9, 14, 32, 21, 14, 4, 5, 18, 32, 9, 20, 46, 0
+t_again2 !byte 20, 8, 5, 32, 23, 8, 5, 5, 12, 32, 8, 1, 19, 32, 2, 5, 5, 14, 32, 20, 21, 18, 14, 5, 4, 46, 0
+t_else2 !byte 20, 8, 5, 32, 23, 8, 5, 5, 12, 32, 23, 15, 14, 39, 20, 32, 20, 21, 18, 14, 46, 0
 t_find0 !byte 1, 32, 14, 1, 9, 12, 44, 32, 2, 5, 14, 20, 32, 2, 21, 20, 32, 7, 15, 15, 4, 46, 0
 t_find1 !byte 1, 32, 18, 5, 4, 32, 18, 9, 2, 2, 15, 14, 44, 32, 20, 9, 5, 4, 32, 20, 15, 32, 20, 8, 5, 32, 16, 15, 19, 20, 46, 0
+t_find2 !byte 1, 32, 12, 1, 14, 20, 5, 18, 14, 44, 32, 19, 20, 9, 12, 12, 32, 6, 21, 12, 12, 46, 0
 t_refind0 !byte 1, 32, 14, 1, 9, 12, 44, 32, 2, 5, 14, 20, 32, 2, 21, 20, 32, 7, 15, 15, 4, 46, 0
 t_refind1 !byte 1, 32, 16, 15, 19, 20, 32, 23, 9, 20, 8, 15, 21, 20, 32, 1, 32, 18, 9, 2, 2, 15, 14, 46, 0
+t_refind2 !byte 10, 21, 19, 20, 32, 20, 8, 5, 32, 12, 1, 14, 20, 5, 18, 14, 32, 8, 15, 15, 11, 46, 0
 t_set0 !byte 20, 5, 19, 20, 32, 18, 15, 1, 4, 46, 32, 4, 18, 9, 22, 5, 32, 19, 12, 15, 23, 12, 25, 46, 0
 t_set1 !byte 20, 5, 19, 20, 32, 18, 15, 1, 4, 46, 32, 4, 18, 9, 22, 5, 32, 19, 12, 15, 23, 12, 25, 46, 0
 t_set2 !byte 20, 5, 19, 20, 32, 18, 15, 1, 4, 46, 32, 4, 18, 9, 22, 5, 32, 19, 12, 15, 23, 12, 25, 46, 0
 t_set3 !byte 19, 15, 13, 5, 15, 14, 5, 32, 19, 8, 15, 20, 32, 1, 20, 32, 20, 8, 9, 19, 32, 15, 14, 5, 46, 0
-t_set4 !byte 1, 32, 2, 1, 18, 18, 5, 12, 46, 32, 9, 20, 39, 19, 32, 5, 13, 16, 20, 25, 46, 0
-t_set5 !byte 1, 32, 2, 1, 18, 18, 5, 12, 46, 32, 9, 20, 39, 19, 32, 5, 13, 16, 20, 25, 46, 0
-t_set6 !byte 1, 32, 2, 1, 18, 18, 5, 12, 46, 32, 9, 20, 39, 19, 32, 5, 13, 16, 20, 25, 46, 0
-t_set7 !byte 1, 32, 2, 1, 18, 18, 5, 12, 46, 32, 9, 20, 39, 19, 32, 5, 13, 16, 20, 25, 46, 0
-t_set8 !byte 1, 32, 19, 9, 7, 14, 46, 0
-t_set9 !byte 1, 32, 19, 8, 5, 5, 20, 32, 15, 6, 32, 19, 20, 5, 5, 12, 46, 0
-t_set10 !byte 9, 32, 3, 1, 14, 39, 20, 32, 18, 5, 1, 4, 32, 20, 8, 1, 20, 46, 0
-t_set11 !byte 1, 32, 16, 15, 19, 20, 32, 9, 14, 32, 20, 8, 5, 32, 7, 18, 15, 21, 14, 4, 46, 0
+t_set4 !byte 19, 15, 13, 5, 2, 15, 4, 25, 39, 19, 32, 9, 14, 9, 20, 9, 1, 12, 19, 32, 15, 14, 32, 20, 8, 9, 19, 32, 15, 14, 5, 46, 0
+t_set5 !byte 19, 15, 13, 5, 2, 15, 4, 25, 39, 19, 32, 9, 14, 9, 20, 9, 1, 12, 19, 32, 15, 14, 32, 20, 8, 9, 19, 32, 15, 14, 5, 46, 0
+t_set6 !byte 19, 15, 13, 5, 2, 15, 4, 25, 39, 19, 32, 9, 14, 9, 20, 9, 1, 12, 19, 32, 15, 14, 32, 20, 8, 9, 19, 32, 15, 14, 5, 46, 0
+t_set7 !byte 19, 15, 13, 5, 2, 15, 4, 25, 39, 19, 32, 9, 14, 9, 20, 9, 1, 12, 19, 32, 15, 14, 32, 20, 8, 9, 19, 32, 15, 14, 5, 46, 0
+t_set8 !byte 1, 32, 2, 1, 18, 18, 5, 12, 46, 32, 9, 20, 39, 19, 32, 5, 13, 16, 20, 25, 46, 0
+t_set9 !byte 1, 32, 2, 1, 18, 18, 5, 12, 46, 32, 9, 20, 39, 19, 32, 5, 13, 16, 20, 25, 46, 0
+t_set10 !byte 1, 32, 2, 1, 18, 18, 5, 12, 46, 32, 9, 20, 39, 19, 32, 5, 13, 16, 20, 25, 46, 0
+t_set11 !byte 1, 32, 2, 1, 18, 18, 5, 12, 46, 32, 9, 20, 39, 19, 32, 5, 13, 16, 20, 25, 46, 0
+t_set12 !byte 1, 32, 19, 9, 7, 14, 46, 0
+t_set13 !byte 1, 32, 19, 8, 5, 5, 20, 32, 15, 6, 32, 19, 20, 5, 5, 12, 46, 0
+t_set14 !byte 9, 32, 3, 1, 14, 39, 20, 32, 18, 5, 1, 4, 32, 20, 8, 1, 20, 46, 0
+t_set15 !byte 1, 32, 16, 15, 19, 20, 32, 9, 14, 32, 20, 8, 5, 32, 7, 18, 15, 21, 14, 4, 46, 0
+t_hear0 !byte 4, 18, 9, 16, 33, 32, 18, 9, 7, 8, 20, 32, 2, 5, 8, 9, 14, 4, 32, 20, 8, 1, 20, 32, 23, 1, 12, 12, 46, 0
+t_hear1 !byte 4, 18, 9, 16, 46, 32, 4, 18, 9, 16, 46, 0
+t_hear2 !byte 20, 8, 5, 32, 12, 15, 6, 20, 32, 3, 18, 5, 1, 11, 19, 46, 0
+t_hear3 !byte 23, 9, 14, 4, 32, 9, 14, 32, 20, 8, 5, 32, 19, 8, 5, 4, 32, 18, 15, 15, 6, 46, 0
 t_words
         !byte 19, 9, 7, 14, 16, 15, 19, 20, 0, 0, 0, 0
         !byte 20, 15, 12, 12, 0, 0, 0, 0, 0, 0, 0, 0
@@ -228,6 +274,7 @@ t_words
         !byte 20, 15, 12, 12, 7, 1, 20, 5, 0, 0, 0, 0
         !byte 14, 1, 9, 12, 0, 0, 0, 0, 0, 0, 0, 0
         !byte 18, 9, 2, 2, 15, 14, 0, 0, 0, 0, 0, 0
+        !byte 12, 1, 14, 20, 5, 18, 14, 0, 0, 0, 0, 0
 !if * > LOC_END {
         !error "this location is too big for memory (LOC_END)"
 }

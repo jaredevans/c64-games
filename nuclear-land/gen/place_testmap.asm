@@ -50,6 +50,8 @@
         !byte 0
 * = kind_n
         !byte 0
+* = hear_n
+        !byte 0
 * = end_cast
         !byte 255
 * = loc_data

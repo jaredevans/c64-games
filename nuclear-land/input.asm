@@ -515,6 +515,7 @@ walk_script
         +press 2, 3, K3_U
         +idle 4
 }
+!macro uses .n { !for .i, 1, .n { +use } }
 !macro to_brandt {              ; start (32,24) -> (32,14), beside Brandt (31,14), facing the gate
         +steps 10, K4_I, K_NONE
 }
@@ -656,6 +657,63 @@ walk_script
         +hold 100, K_NONE, K_NONE, K4_K, K_NONE, K_NONE
         +idle 1
 }
+; things to do in the test road's shed (tests/test_rooms.py; START_ROOM: at (19,9))
+!if AUTOWALK >= 64 & AUTOWALK <= 68 {
+        +idle 4
+!if AUTOWALK = 66 { +press 2, 7, K7_2 }
+!if AUTOWALK = 67 { +press 2, 1, K1_3 }
+!if AUTOWALK = 68 { +press 2, 1, K1_4 }
+        +idle 4
+        +uses 7
+}
+!if AUTOWALK = 69 {             ; into the zone, U, on in it, into the nearer one, back; step by step
+        +steps 1, K4_K, K_NONE
+        +idle 4
+        +use
+        +steps 1, K4_K, K_NONE
+        +steps 1, K4_J, K_NONE
+        +steps 1, K_NONE, K5_L
+        +idle 4
+        +use
+        +steps 1, K_NONE, K5_L
+        +idle 1
+}
+!macro shed_to_loft {           ; (19,9) in one -> (22,11) in the other -> (19,9)
+        +steps 2, K4_K, K_NONE
+        +steps 4, K_NONE, K5_L
+        +idle 4
+        +steps 3, K4_J, K_NONE
+        +steps 2, K4_I, K_NONE
+}
+!if AUTOWALK = 70 {             ; the wheel first, then the steps
+        +idle 4
+        +use
+        +steps 1, K4_K, K_NONE
+        +steps 1, K4_K, K_NONE
+        +steps 1, K4_J, K_NONE
+        +steps 1, K_NONE, K5_L
+        +idle 1
+}
+!if AUTOWALK = 71 {             ; the wheel, the loft and back, out, to Cinderhill and back in: 32 steps
+        +idle 4
+        +use
+        +shed_to_loft                           ; 11 steps
+        +steps 2, K4_K, K_NONE
+        +steps 4, K_NONE, K5_L
+        +idle 4                                 ; (22,11) in the shed
+        +steps 1, K4_J, K_NONE
+        +steps 4, K4_I, K_NONE
+        +steps 2, K4_J, K_NONE
+        +steps 1, K4_I, K_NONE                  ; out: (29,40)
+        +idle 4
+        +steps 2, K_NONE, K5_L                  ; the exit: (6,41)
+        +idle 4
+        +steps 1, K4_J, K_NONE                  ; back: (31,39)
+        +idle 4
+        +steps 2, K4_J, K_NONE
+        +steps 2, K4_K, K_NONE                  ; in
+        +idle 1
+}
 !if AUTOWALK = 40 {             ; tests/test_ending.py: Dials finds the tap on the way, then down to Voss, T
         +into_yard
         +to_valve
@@ -727,7 +785,6 @@ walk_script
 }
 }
 ; tests/test_examine.py. On the test road, (31,19) has something on both sides.
-!macro uses .n { !for .i, 1, .n { +use } }
 !if AUTOWALK = 56 {             ; Vesna: everything there is, once round, then a step away and back
         +steps 2, K_NONE, K5_L
         +idle 4

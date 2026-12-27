@@ -16,7 +16,8 @@ LOC_PROOFS    = 8
 LOC_FINDS     = 16
 LOC_LOOKS     = 16
 LOC_KINDTILES = 64
-LOC_SETS      = 32              ; looks and kinds: a line for each member
+LOC_SETS      = 48              ; looks and kinds: a line for each member
+LOC_HEARS     = 16              ; zones with something to hear
 LOC_KNOWN     = 16              ; words known on arrival
 
 loc_magic     = LOC_HDR                         ; 'N', 'L'
@@ -92,7 +93,7 @@ exit_ay       = exit_ax + LOC_EXITS
 
 ; skill spots (spots.asm)
 spot_n        = exit_ay + LOC_EXITS
-spot_member   = spot_n + 1                      ; who leads
+spot_member   = spot_n + 1                      ; who leads, $ff: anyone
 spot_how      = spot_member + LOC_SPOTS         ; SPOT_PERSON, SPOT_BESIDE or SPOT_ON
 spot_what0    = spot_how + LOC_SPOTS            ; a cast index, or up to three tiles ($ff: none)
 spot_what1    = spot_what0 + LOC_SPOTS
@@ -106,17 +107,21 @@ spot_learn    = spot_done + LOC_SPOTS           ; a word id, $ff: none
 spot_set      = spot_learn + LOC_SPOTS          ; a flag, $ff: none
 spot_cells_lo = spot_set + LOC_SPOTS            ; -> map changes: x, y, tile ... $ff
 spot_cells_hi = spot_cells_lo + LOC_SPOTS
-spot_say_lo   = spot_cells_hi + LOC_SPOTS       ; -> message
+spot_room     = spot_cells_hi + LOC_SPOTS       ; the room those are in
+spot_say_lo   = spot_room + LOC_SPOTS           ; -> message
 spot_say_hi   = spot_say_lo + LOC_SPOTS
 spot_again_lo = spot_say_hi + LOC_SPOTS         ; -> ... when it's done already
 spot_again_hi = spot_again_lo + LOC_SPOTS
+spot_else_lo  = spot_again_hi + LOC_SPOTS       ; -> ... while its needs aren't met (hi = 0: nothing)
+spot_else_hi  = spot_else_lo + LOC_SPOTS
 SPOT_PERSON   = 0
 SPOT_BESIDE   = 1
 SPOT_ON       = 2
 
 ; what U finds and what the squad says about things (examine.asm)
-find_n        = spot_again_hi + LOC_SPOTS
-find_x        = find_n + 1
+find_n        = spot_else_hi + LOC_SPOTS
+find_room     = find_n + 1
+find_x        = find_room + LOC_FINDS
 find_y        = find_x + LOC_FINDS
 find_by       = find_y + LOC_FINDS              ; whose find it is, $ff: anyone's
 find_word     = find_by + LOC_FINDS             ; the word it teaches: known = found
@@ -125,7 +130,8 @@ find_say_hi   = find_say_lo + LOC_FINDS
 find_again_lo = find_say_hi + LOC_FINDS         ; -> ... once found
 find_again_hi = find_again_lo + LOC_FINDS
 look_n        = find_again_hi + LOC_FINDS       ; one particular cell
-look_x        = look_n + 1
+look_room     = look_n + 1
+look_x        = look_room + LOC_LOOKS
 look_y        = look_x + LOC_LOOKS
 look_set      = look_y + LOC_LOOKS
 kind_n        = look_set + LOC_LOOKS            ; every tile of a kind
@@ -134,8 +140,19 @@ kind_set      = kind_tile + LOC_KINDTILES
 set_say_lo    = kind_set + LOC_KINDTILES        ; set * 4 + member -> line
 set_say_hi    = set_say_lo + LOC_SETS*4
 
+; what there is to hear (room.asm hear_check): a line on entering a rectangle
+hear_n        = set_say_hi + LOC_SETS*4
+hear_room     = hear_n + 1
+hear_x0       = hear_room + LOC_HEARS
+hear_y0       = hear_x0 + LOC_HEARS
+hear_x1       = hear_y0 + LOC_HEARS
+hear_y1       = hear_x1 + LOC_HEARS
+hear_until    = hear_y1 + LOC_HEARS             ; needs code: silent once it is met ($ff: never)
+hear_say_lo   = hear_until + LOC_HEARS          ; -> message
+hear_say_hi   = hear_say_lo + LOC_HEARS
+
 ; the ending: leaving end_cast after they answered topic end_topic
-end_cast      = set_say_hi + LOC_SETS*4         ; $ff: none here
+end_cast      = hear_say_hi + LOC_HEARS         ; $ff: none here
 end_topic     = end_cast + 1
 end_need      = end_topic + 1                   ; proofs for the good one
 end_proof_n   = end_need + 1

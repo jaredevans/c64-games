@@ -24,8 +24,11 @@ places/<name>.txt (';' starts a comment):
     become HATCH_OPEN                   the tile used becomes this one, everywhere on the map
     say <text>                          the message
     again <text>                        ... from the second time on (without it: 'say' again)
+  use ANY beside VALVE needs WHEEL    whoever leads, and
+    else <text>                         what U says while none of the needs is met
   find GAUGE at 7 16 by DIALS         on or beside this cell, U with this leader finds a word (without
     say chalk on the gauge.             'by': any leader); the line has the word in it. 'again' as above.
+  find RAG in CELLAR at 9 4           ... in a room
   look at 52 41                       on or beside this cell, U has the leader say something: a line per
     ROOK locked.                        member, or ALL for everyone without one
     ALL it's a door.
@@ -33,6 +36,8 @@ places/<name>.txt (';' starts a comment):
     ALL ...
                                       The game puts the speaker's name in front of these lines; name and
                                       line together have 40 columns.
+  hear in CELLAR 3 3 9 5 until flag SHUT     a line on entering this rectangle (of the town without 'in'),
+    say <text>                          until a word is known or a flag is set; without 'until' always
   ending after v CORWIN proofs CARTS BARRELS need 2     leaving v once CORWIN is answered ends the
                                       game: dialogue/<name>/ending.txt, 'good' with 2 of the proofs
 
@@ -58,7 +63,7 @@ HOWS = ['person', 'beside', 'on']
 SHARED_N = 16                   # word ids 0-15 are shared
 MAX_LOCAL, MAX_FLAGS, MAX_SPOTS, MAX_CAST, MAX_PLACES = 48, 64, 16, 8, 8
 MAX_KNOWN, MAX_PROOFS = 16, 8
-MAX_FINDS, MAX_LOOKS, MAX_KINDTILES, MAX_SETS = 16, 16, 64, 32
+MAX_FINDS, MAX_LOOKS, MAX_KINDTILES, MAX_SETS, MAX_HEARS = 16, 16, 64, 48, 16
 MAX_ROOMS, MAX_WAYS, ROOM_NAME_W = 8, 24, 14
 PLAIN = ('GROUND', 'ROAD', 'FLOOR', 'DARK')      # tiles with nothing to see on them
 MAX_CELLS = 85                  # map cells one spot changes (spots.asm: 3 bytes each, one-byte index)
@@ -101,8 +106,8 @@ def _until(f, stops):
 def _parse(path, tiles):
     """The place file as a dict. Every error names the file and the line."""
     p = {'title': None, 'arrive': None, 'map': None, 'rooms': [], 'ways': [], 'known': [], 'cast': [],
-         'spots': [], 'finds': [], 'looks': [], 'kinds': [], 'ending': None, 'map_lines': []}
-    spot = find = remarks = way = None  # what the indented lines belong to
+         'spots': [], 'finds': [], 'looks': [], 'kinds': [], 'hears': [], 'ending': None, 'map_lines': []}
+    spot = find = remarks = told = None # what the indented lines belong to
     n = 0
 
     def bad(msg):
@@ -143,13 +148,15 @@ def _parse(path, tiles):
                 if who not in MEMBERS and who != 'ALL' or who in remarks['lines']:
                     bad(f'{word}: a line each for {", ".join(MEMBERS)}, or ALL')
                 remarks['lines'][who] = message(rest, max(MEMBERS, key=len) if who == 'ALL' else who)
-            elif way is not None:
+            elif told is not None:
                 if word != 'say':
                     bad(f'unknown line {raw.strip()!r}')
-                way['say'] = message(rest)
+                told['say'] = message(rest)
             elif spot is None:
-                bad(f'indented line outside a way, use, find, look or kind: {raw.strip()!r}')
-            elif word in ('say', 'again'):
+                bad(f'indented line outside a way, hear, use, find, look or kind: {raw.strip()!r}')
+            elif word in ('say', 'again', 'else'):
+                if word == 'else' and not spot['needs']:
+                    bad('else is for a use with needs')
                 spot[word] = message(rest)
             elif word in ('learn', 'set') and len(f) == 1:
                 spot[word] = f[0]
@@ -162,7 +169,7 @@ def _parse(path, tiles):
             else:
                 bad(f'unknown line {raw.strip()!r}')
             continue
-        spot = find = remarks = way = None
+        spot = find = remarks = told = None
         if word == 'title':
             if not 1 <= len(rest) <= TITLE_W:
                 bad(f'title {rest!r}: 1 to {TITLE_W} characters')
@@ -180,8 +187,8 @@ def _parse(path, tiles):
             m = re.fullmatch(r'(?:([A-Z]+) )?(\d+) (\d+) to (?:([A-Z]+) )?(\d+) (\d+)', rest)
             if not m:
                 bad('way [ROOM] X Y to [ROOM] X Y')
-            way = {'from': (m[1], int(m[2]), int(m[3])), 'to': (m[4], int(m[5]), int(m[6])), 'say': None, 'line': n}
-            p['ways'].append(way)
+            told = {'from': (m[1], int(m[2]), int(m[3])), 'to': (m[4], int(m[5]), int(m[6])), 'say': None, 'line': n}
+            p['ways'].append(told)
             if len(p['ways']) > MAX_WAYS:
                 bad(f'more than {MAX_WAYS} ways')
         elif word == 'map':
@@ -219,8 +226,8 @@ def _parse(path, tiles):
             once = f[-1:] == ['once']
             f = f[:-1] if once else f
             f, needs = _until(f, ('needs',))
-            if len(f) < 3 or f[0] not in MEMBERS or f[1] not in HOWS:
-                bad(f'use {"|".join(MEMBERS)} {"|".join(HOWS)} ...')
+            if len(f) < 3 or f[0] not in [*MEMBERS, 'ANY'] or f[1] not in HOWS:
+                bad(f'use {"|".join(MEMBERS)}|ANY {"|".join(HOWS)} ...')
             if f[1] == 'person' and (len(f) != 3 or f[2] not in letters()):
                 bad(f'person {" ".join(f[2:])}: not in the cast')
             if f[1] != 'person':
@@ -229,25 +236,25 @@ def _parse(path, tiles):
                 if len(f) > 5:
                     bad('at most three tiles')
             spot = {'member': f[0], 'how': f[1], 'what': f[2:], 'needs': [], 'once': once, 'line': n, 'learn': None,
-                    'set': None, 'open': None, 'become': None, 'say': None, 'again': None}
+                    'set': None, 'open': None, 'become': None, 'say': None, 'again': None, 'else': None}
             if needs:
                 spot['needs'] = make_dialogue.parse_needs(f'{path}, line {n}', ' '.join(needs[1:]))
             p['spots'].append(spot)
             if len(p['spots']) > MAX_SPOTS:
                 bad(f'more than {MAX_SPOTS} spots')
         elif word == 'find':
-            m = re.fullmatch(r'([A-Z]+) at (\d+) (\d+)(?: by ([A-Z]+))?', rest)
-            if not m or m[4] and m[4] not in MEMBERS:
-                bad(f'find WORD at X Y by {"|".join(MEMBERS)}')
-            find = {'word': m[1], 'x': int(m[2]), 'y': int(m[3]), 'by': m[4], 'say': None, 'again': None, 'line': n}
+            m = re.fullmatch(r'([A-Z]+)(?: in ([A-Z]+))? at (\d+) (\d+)(?: by ([A-Z]+))?', rest)
+            if not m or m[5] and m[5] not in MEMBERS:
+                bad(f'find WORD [in ROOM] at X Y by {"|".join(MEMBERS)}')
+            find = {'word': m[1], 'room': m[2], 'x': int(m[3]), 'y': int(m[4]), 'by': m[5], 'say': None, 'again': None, 'line': n}
             p['finds'].append(find)
             if len(p['finds']) > MAX_FINDS:
                 bad(f'more than {MAX_FINDS} finds')
         elif word == 'look':
-            m = re.fullmatch(r'at (\d+) (\d+)', rest)
+            m = re.fullmatch(r'(?:in ([A-Z]+) )?at (\d+) (\d+)', rest)
             if not m:
-                bad('look at X Y')
-            remarks = {'x': int(m[1]), 'y': int(m[2]), 'lines': {}, 'line': n}
+                bad('look [in ROOM] at X Y')
+            remarks = {'room': m[1], 'x': int(m[2]), 'y': int(m[3]), 'lines': {}, 'line': n}
             p['looks'].append(remarks)
             if len(p['looks']) > MAX_LOOKS:
                 bad(f'more than {MAX_LOOKS} looks')
@@ -258,6 +265,17 @@ def _parse(path, tiles):
                 bad(f'kind {" ".join(f)}: ' + (f'{twice[0]} has a kind already' if twice else 'which tiles?'))
             remarks = {'tiles': names, 'lines': {}, 'line': n}
             p['kinds'].append(remarks)
+        elif word == 'hear':
+            m = re.fullmatch(r'(?:in ([A-Z]+) )?(\d+) (\d+) (\d+) (\d+)(?: until (.+))?', rest)
+            if not m or int(m[2]) > int(m[4]) or int(m[3]) > int(m[5]):
+                bad('hear [in ROOM] X0 Y0 X1 Y1 [until WORD or flag FLAG]')
+            told = {'room': m[1], 'rect': [int(v) for v in m.groups()[1:5]], 'say': None, 'line': n,
+                    'until': make_dialogue.parse_needs(f'{path}, line {n}', m[6]) if m[6] else []}
+            if len(told['until']) > 1:
+                bad('until takes one word or flag')
+            p['hears'].append(told)
+            if len(p['hears']) > MAX_HEARS:
+                bad(f'more than {MAX_HEARS} sounds')
         elif word == 'ending':
             m = re.fullmatch(r'after (\S) (\S+) proofs (.+) need (\d+)', rest)
             if not m or m[1] not in letters() or not 1 <= int(m[4]) <= len(m[3].split()) <= MAX_PROOFS:
@@ -271,10 +289,10 @@ def _parse(path, tiles):
     for s in p['spots']:
         if s['say'] is None:
             raise ValueError(f"{path}, line {s['line']}: this use has no say")
-    for w in p['ways']:
+    for w in [*p['ways'], *p['hears']]:
         n = w['line']
         if w['say'] is None:
-            bad('this way has no say')
+            bad(f"this {'way' if 'from' in w else 'hear'} has no say")
     for x in p['finds']:
         n = x['line']
         if x['say'] is None:
@@ -296,20 +314,37 @@ def rows_of(room):
     return make_map.H + (room - 1) * make_map.ROOM_H if room else 0
 
 
+def room_at(row):
+    """The room a row of that grid is in."""
+    return (row - make_map.H) // make_map.ROOM_H + 1 if row >= make_map.H else 0
+
+
+def _number_rooms(p, bad):
+    """Rooms by number instead of key everywhere, and every cell inside its room."""
+    numbers = {None: 0, **{r['key']: i for i, r in enumerate(p['rooms'], 1)}}
+
+    def number(line, key, *cells):
+        if key not in numbers:
+            bad(line, f'there is no room {key}')
+        for x, y in cells:
+            if not (x < (make_map.ROOM_W if key else make_map.W) and y < (make_map.ROOM_H if key else make_map.H)):
+                bad(line, f'{x} {y} is off the map')
+        return numbers[key]
+    for w in p['ways']:
+        for k in ('from', 'to'):
+            w[k] = (number(w['line'], w[k][0], w[k][1:]), *w[k][1:])
+    for x in [*p['finds'], *p['looks']]:
+        x['room'] = number(x['line'], x['room'], (x['x'], x['y']))
+    for h in p['hears']:
+        h['room'] = number(h['line'], h['room'], h['rect'][:2], h['rect'][2:])
+
+
 def _check_ways(p, grid, names, bad):
-    """Rooms by number instead of key, and no way that leads into something or straight on."""
-    m, numbers = p['map'], {None: 0, **{r['key']: i for i, r in enumerate(p['rooms'], 1)}}
+    """No way that leads into something or straight on."""
+    m = p['map']
 
     def code(at):
         return grid[(rows_of(at[0]) + at[2]) * make_map.W + at[1]]
-    for w in p['ways']:
-        for k in ('from', 'to'):
-            key, x, y = w[k]
-            if key not in numbers:
-                bad(w['line'], f'there is no room {key}')
-            w[k] = (numbers[key], x, y)
-            if not (x < (make_map.ROOM_W if key else make_map.W) and y < (make_map.ROOM_H if key else make_map.H)):
-                bad(w['line'], f'{x} {y} is off the map')
     opened = {(x, y) for s in p['spots'] for x, y, c in s['cells'] if c < make_tiles.BLOCK_BASE}
     starts = [w['from'] for w in p['ways']]
     for w in p['ways']:
@@ -340,8 +375,8 @@ def _check_ways(p, grid, names, bad):
 def load(name, root=NL, extra_meta=()):
     """Read and check one location. The result has the place file's parts plus: people (dialogue by cast
     letter), keywords (index = word id, '' = unused shared id), known_ids, flags, map (make_map.convert), the rooms'
-    data (make_map.room),
-    and each spot's cells [(x, y, tile code)]."""
+    data (make_map.room), the grid (the town's rows, then each room's: rows_of) and each spot's cells in it
+    [(x, y, tile code)]."""
     root = Path(root)
     tiles = make_tiles.main()
     codes = {k: v for k, v in tiles.items() if not k.startswith('_')}
@@ -355,6 +390,7 @@ def load(name, root=NL, extra_meta=()):
 
     def bad(line, msg):
         raise ValueError(f'{path}, line {line}: {msg}')
+    _number_rooms(p, bad)
 
     # what people say
     talk = root / 'dialogue' / name
@@ -413,6 +449,8 @@ def load(name, root=NL, extra_meta=()):
                     bad_need(f'needs {need}: no spot sets it')
             elif need not in words:
                 bad_need(f'needs {need}, a word nobody can find')
+    for h in p['hears']:
+        needs_ok(h['until'], lambda msg, h=h: bad(h['line'], msg))
     for s in p['spots']:
         needs_ok(s['needs'], lambda msg, s=s: bad(s['line'], msg))
     for who in p['people'].values():
@@ -425,14 +463,12 @@ def load(name, root=NL, extra_meta=()):
     grid = p['grid'] = m['data'] + b''.join(r['data'] for r in p['rooms'])
     names = {v: k for k, v in codes.items()}
     for x in [*p['finds'], *p['looks']]:
-        cx, cy, rows = x['x'], x['y'], make_map.H
-        if not (cx < make_map.W and cy < rows):
-            bad(x['line'], f'{cx} {cy} is off the map')
+        cx, cy = x['x'], rows_of(x['room']) + x['y']
         if names[grid[cy * make_map.W + cx]].startswith(PLAIN):
-            bad(x['line'], f'{cx} {cy} is plain ground: nothing to see there')
-        if not any(0 <= a < make_map.W and 0 <= b < rows and grid[b * make_map.W + a] < make_tiles.BLOCK_BASE and
+            bad(x['line'], f"{cx} {x['y']} is plain ground: nothing to see there")
+        if not any(0 <= a < make_map.W and 0 <= b < len(grid) // make_map.W and room_at(b) == x['room'] and grid[b * make_map.W + a] < make_tiles.BLOCK_BASE and
                    [a, b] not in m['hot'] for a, b in ((cx, cy), (cx, cy - 1), (cx, cy + 1), (cx - 1, cy), (cx + 1, cy))):
-            bad(x['line'], f'nobody can stand on or beside {cx} {cy}')
+            bad(x['line'], f"nobody can stand on or beside {cx} {x['y']}")
 
     # map changes
     for s in p['spots']:
@@ -448,6 +484,10 @@ def load(name, root=NL, extra_meta=()):
                 s['cells'].append((x, y, codes[s['become']]))
         if (s['open'] or s['become']) and not s['cells']:
             bad(s['line'], 'nothing on the map to change')
+        where = ['the town' if not r else p['rooms'][r - 1]['key'] for r in sorted({room_at(y) for _, y, _ in s['cells']})]
+        if len(where) > 1:
+            bad(s['line'], f"changes {' and '.join(where)}: only one of them")
+        s['room'] = room_at(s['cells'][0][1]) if s['cells'] else 0
         if len(s['cells']) > MAX_CELLS:
             bad(s['line'], f"changes {len(s['cells'])} cells of the map, at most {MAX_CELLS}")
         if s['become'] and s['become'] not in s['what']:
@@ -506,6 +546,9 @@ def _place_asm(p, packed):
         return label
     scr = make_dialogue.upper_scr
 
+    def row(room, y):               # in memory every room is right below the town
+        return y + (make_map.H if room else 0)
+
     put('loc_magic', "'N'", "'L'", 'LOC_VERSION', 'PLACE_NO')
     put('loc_words', 't_words', word=True)
     put('loc_word_n', len(p['keywords']) - SHARED_N)
@@ -529,7 +572,7 @@ def _place_asm(p, packed):
     put('way_n', len(ways))
     for table, k, i in (('way_from', 'from', 0), ('way_x', 'from', 1), ('way_y', 'from', 2),
                         ('way_to', 'to', 0), ('way_tx', 'to', 1), ('way_ty', 'to', 2)):
-        put(table, *(w[k][i] + (make_map.H if i == 2 and w[k][0] else 0) for w in ways))
+        put(table, *(row(w[k][0], w[k][2]) if i == 2 else w[k][i] for w in ways))
     names('t_way', 'way_say', [w['say'] for w in ways])
     rects = [r['rect'] or [0, 0, make_map.W - 1, make_map.H - 1] for r in m['places']]
     put('place_last', len(rects) - 1)
@@ -565,7 +608,8 @@ def _place_asm(p, packed):
     spots = p['spots']
     none = make_dialogue.NEED_NONE
     put('spot_n', len(spots))
-    put('spot_member', *(MEMBERS.index(s['member']) for s in spots))
+    put('spot_member', *(MEMBERS.index(s['member']) if s['member'] != 'ANY' else none for s in spots))
+    put('spot_room', *(s['room'] for s in spots))
     put('spot_how', *(HOWS.index(s['how']) for s in spots))
     for s in spots:
         s['codes'] = [letters.index(s['what'][0])] if s['how'] == 'person' else [codes[t] for t in s['what']]
@@ -577,11 +621,13 @@ def _place_asm(p, packed):
     put('spot_done', *(len(p['flags']) + i for i in range(len(spots))))
     put('spot_learn', *(p['keywords'].index(s['learn']) if s['learn'] else none for s in spots))
     put('spot_set', *(p['flags'].index(s['set']) if s['set'] else none for s in spots))
-    for key, table in (('cells', 'spot_cells'), ('say', 'spot_say'), ('again', 'spot_again')):
+    for key, table in (('cells', 'spot_cells'), ('say', 'spot_say'), ('again', 'spot_again'), ('else', 'spot_else')):
         labels = []
         for i, s in enumerate(spots):
             if key == 'cells':
-                labels.append(text(f't_cells{i}', [v for c in s['cells'] for v in c], (255,)))
+                labels.append(text(f't_cells{i}', [v for x, y, c in s['cells'] for v in (x, row(s['room'], y - rows_of(s['room'])), c)], (255,)))
+            elif key == 'else' and not s['else']:
+                labels.append('0')
             else:
                 labels.append(text(f't_{key}{i}', scr(s[key] or s['say'])))
         put(f'{table}_lo', *(f'<{lb}' for lb in labels))
@@ -589,21 +635,31 @@ def _place_asm(p, packed):
 
     finds = p['finds']
     put('find_n', len(finds))
+    put('find_room', *(x['room'] for x in finds))
     put('find_x', *(x['x'] for x in finds))
-    put('find_y', *(x['y'] for x in finds))
+    put('find_y', *(row(x['room'], x['y']) for x in finds))
     put('find_by', *(MEMBERS.index(x['by']) if x['by'] else none for x in finds))
     put('find_word', *(p['keywords'].index(x['word']) for x in finds))
     names('t_find', 'find_say', [x['say'] for x in finds])
     names('t_refind', 'find_again', [x['again'] for x in finds])
     put('look_n', len(p['looks']))
+    put('look_room', *(x['room'] for x in p['looks']))
     put('look_x', *(x['x'] for x in p['looks']))
-    put('look_y', *(x['y'] for x in p['looks']))
+    put('look_y', *(row(x['room'], x['y']) for x in p['looks']))
     put('look_set', *range(len(p['looks'])))
     kinds = [(codes[t], i) for i, k in enumerate(p['kinds'], len(p['looks'])) for t in k['tiles']]
     put('kind_n', len(kinds))
     put('kind_tile', *(c for c, _ in kinds))
     put('kind_set', *(i for _, i in kinds))
     names('t_set', 'set_say', [r['lines'][who] for r in [*p['looks'], *p['kinds']] for who in MEMBERS])
+
+    hears = p['hears']
+    put('hear_n', len(hears))
+    put('hear_room', *(h['room'] for h in hears))
+    for i, k in enumerate(('x0', 'y0', 'x1', 'y1')):
+        put(f'hear_{k}', *(row(h['room'], h['rect'][i]) if i % 2 else h['rect'][i] for h in hears))
+    put('hear_until', *(make_dialogue.need_code(h['until'][0], p['keywords'], p['flags']) if h['until'] else none for h in hears))
+    names('t_hear', 'hear_say', [h['say'] for h in hears])
 
     e = p['ending']
     if e:
