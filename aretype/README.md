@@ -17,6 +17,8 @@ shooting down a whole formation drops a **pickup**. Lose your last ship and it's
 score table** with your new entry flashing, then it's back to the animated title screen, ready for
 another run.
 
+<img src="aretype-terrain.png" alt="The player's ship flying between rocks and machinery in stage 4" width="640" height="400" />
+
 <img src="aretype-boss.png" alt="The player's ship firing at the stage 1 boss" width="640" height="400" />
 
 ### Controls
