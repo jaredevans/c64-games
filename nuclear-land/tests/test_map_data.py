@@ -164,6 +164,7 @@ def main():
     check(not set(sides(valve[0])) & set(sides(hatch[0])), 'cinderhill: no cell is beside both valve and hatch')
     check(len(ruts) >= 8 and all(not blocked(*c) and c in shut for c in ruts),
           f'cinderhill: {len(ruts)} cart-track cells, all passable and reachable with the gate shut')
+    check(all(any(n in ruts for n in sides(c)) for c in ruts), 'cinderhill: whoever stands on the tracks is beside them too')
     check(valve[0][1] - 1 == min(y for _, y in ruts) + 1, 'cinderhill: the tracks run just outside the back fence')
     gates = cells('T_GATE')
     spots = make_place.load('cinderhill')['spots']
