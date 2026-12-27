@@ -58,6 +58,7 @@ BS_ENTER    = 1
 BS_FIGHT    = 2
 BS_DYING    = 3
 BS_CLEAR    = 4
+BS_WARN     = 5
 
 PLAYER_LIVES    = 3
 PEXPLODE_FRAMES = 24
@@ -5162,7 +5163,7 @@ bu_clr  lda vsActive,x
         lda trClear
         cmp #TERR_OPEN
         bcc bu_ret
-        jmp boss_spawn
+        jmp warn_start
 bu_ret  rts
 bu_active
         cmp #BS_FIGHT
@@ -5172,7 +5173,10 @@ bu_active
         cmp #BS_CLEAR
         bne bu_boom
         jmp stage_clear
-bu_boom jmp bu_dying
+bu_boom cmp #BS_WARN
+        bne bu_bang
+        jmp boss_warn
+bu_bang jmp bu_dying
 bu_enter
         ldy bossKind
         lda bossXlo
@@ -5604,7 +5608,6 @@ bs_txt  lda label_boss,x
         sta BUF_B+60,x
         dex
         bpl bs_txt
-        jsr boss_alarm
         jsr boss_bar
         jmp boss_place_pieces
 
@@ -5688,6 +5691,96 @@ bd_max  plp
         inc level
 bd_next jsr boss_next
         jmp stage_begin
+
+; =====================================================================
+;  BOSS WARNING
+;  The way is clear for the boss: WARNING flies in from the right, blinks in
+;  the color of this boss and leaves to the left. Then the boss comes. Same
+;  letters as STAGE CLEAR (cl_char), painted into the blocks of the title
+;  letters. Slots 6-10, free because no enemy is left.
+; =====================================================================
+WA_HOLD     = 64
+WA_CHARS    = 7
+
+; warn_start: instead of an immediate boss_spawn.
+warn_start
+        lda #BS_WARN
+        sta bossState
+        jsr boss_alarm
+        ldx #15
+ws_ch   lda waGlyphs,x
+        sta CHARSET+CL_L*8,x
+        dex
+        bpl ws_ch
+        ldx #6
+        lda #$aa
+ws_row  sta clRow,x
+        dex
+        bpl ws_row
+        lda #WA_HOLD
+        sta clHold
+        lda #CL_FAR
+        sta clDist
+        ldx #0
+        stx clStep
+        txa
+ws_wipe sta CL_WORD3,x
+        sta CL_WORD3+64,x
+        inx
+        bne ws_wipe
+        rts
+
+; boss_warn: one frame of it (from boss_update).
+boss_warn
+        ldx clStep
+        cpx #WA_CHARS
+        bcs wa_fly
+        inc clStep
+        txa
+        adc #CL_CHARS+1
+        tax
+        jmp cl_char
+wa_fly  jsr cl_move
+        bcc wa_put
+        jmp boss_spawn
+wa_put  ldx #4
+wa_lp   lda clHold
+        beq wa_left
+        lda waX,x
+        clc
+        adc clDist
+        sta vsXlo+6,x
+        lda #0
+        rol
+        bpl wa_hi
+wa_left lda waX,x
+        sec
+        sbc clDist
+        bcs wa_l
+        lda #0
+wa_l    sta vsXlo+6,x
+        lda #0
+wa_hi   sta vsXhi+6,x
+        lda #WA_Y
+        sta vsY+6,x
+        txa
+        clc
+        adc #CL_WORD3/64
+        sta vsPtr+6,x
+        lda #1
+        sta vsState+6,x
+        sta vsActive+6,x
+        ldy bossKind
+        lda clHold
+        and #8
+        beq wa_col
+        ldy #3
+wa_col  lda waColor,y
+        sta vsColor+6,x
+        dex
+        bpl wa_lp
+        rts
+WA_Y        = 112
 
 ; ---------------------------------------------------------------------
 ; Sound effects: priority, first step, and the steps (see sfx_play)
@@ -9071,7 +9164,7 @@ nhWho       !byte 0
 FX_BANG     = 6
 FX_BIG      = 24
 CL_HOLD     = 110
-CL_FAR      = 188
+CL_FAR      = 208
 CL_CHARS    = 15
 CL_SAVE     = $c000
 CL_L        = 254
@@ -9114,6 +9207,8 @@ cs_hud  lda clHud,x
         sta BUF_B+65,x
         lda #7
         sta COLORRAM+65,x
+        lda clRowT,x
+        sta clRow,x
         dex
         bpl cs_hud
         lda #0
@@ -9157,25 +9252,7 @@ cw_sl   lda clPtr,x
         rts
 
         ; --- the words ---
-cl_fly  lda clDist
-        lsr
-        lsr
-        lsr
-        ldy clHold
-        beq cl_out
-        ldy clDist
-        bne cl_in
-        dec clHold
-        jmp cl_put
-cl_in   eor #$ff
-        clc
-        adc clDist
-        sta clDist
-        jmp cl_put
-cl_out  sec
-        adc clDist
-        sta clDist
-        cmp #CL_FAR
+cl_fly  jsr cl_move
         bcs cl_end
 cl_put  ldx #8
 cp_lp   lda clY,x
@@ -9232,6 +9309,31 @@ ce_txt  sta BUF_A+60,x
         bpl ce_txt
         sta bossState
         jmp stage_next
+
+; cl_move: let clDist go to 0, wait clHold frames, let it grow again.
+; C set = gone. Also for the boss warning.
+cl_move lda clDist
+        lsr
+        lsr
+        lsr
+        ldy clHold
+        beq cl_out
+        ldy clDist
+        bne cl_in
+        dec clHold
+        clc
+        rts
+cl_in   eor #$ff
+        clc
+        adc clDist
+        sta clDist
+        clc
+        rts
+cl_out  sec
+        adc clDist
+        sta clDist
+        cmp #CL_FAR
+        rts
 
 ; cl_char: paint character X-1. A pixel of the 8x8 character becomes two pixels
 ; wide and three lines high; characters are 7 pixels apart, so five of them
@@ -9302,6 +9404,8 @@ cc_next lsr clBit
 cl_save ldx #0
 ck_lp   lda CL_WORD3,x
         sta CL_SAVE,x
+        lda CL_WORD3+64,x
+        sta CL_SAVE+64,x
         inx
         bne ck_lp
         rts
@@ -9309,22 +9413,33 @@ cl_letters
         ldx #0
 cr_lp   lda CL_SAVE,x
         sta CL_WORD3,x
+        lda CL_SAVE+64,x
+        sta CL_WORD3+64,x
         inx
         bne cr_lp
         rts
 
 clText      !byte 26,48,39,42,40, 50,CL_L,40,39,47, CL_PLUS,16,16,16,16
+            !byte CL_L,39,47,CL_PLUS,43,CL_PLUS,42
 clHud       !byte 17,16,16,16,0,53,16
-clRow       !byte $55,$55,$aa,$aa,$aa,$ff,$ff
+clRowT      !byte $55,$55,$aa,$aa,$aa,$ff,$ff
+clRow       !fill 7,0
+waX         !byte 135,159,183,207,231
+waColor     !byte 4,8,3,1
 clX         !byte 148,172,196, 148,172,196, 148,172,196
 clY         !byte 98,98,98, 126,126,126, 162,162,162
 clPtr       !for i,0,5 { !byte SPR_BTOP+i }
             !for i,0,2 { !byte CL_WORD3/64+i }
 clDstLo     !for w,0,2 { !for p,0,4 { !byte <((w=2)*CL_WORD3+(w<2)*(spr_btop+w*192)+int(p*7/12)*64+int(p*7%12/4)) } }
+            !for p,0,6 { !byte <(CL_WORD3+int((p*7+(p>0))/12)*64+int((p*7+(p>0))%12/4)) }
 clDstHi     !for w,0,2 { !for p,0,4 { !byte >((w=2)*CL_WORD3+(w<2)*(spr_btop+w*192)+int(p*7/12)*64+int(p*7%12/4)) } }
+            !for p,0,6 { !byte >(CL_WORD3+int((p*7+(p>0))/12)*64+int((p*7+(p>0))%12/4)) }
 clMask      !for w,0,2 { !byte $c0,$03,$0c,$30,$c0 }
+            !byte $c0,$c0,$03,$0c,$30,$c0,$03
 clGlyphs    !byte %01100000,%01100000,%01100000,%01100000,%01100000,%01100000,%01111110,0
             !byte 0,%00011000,%00011000,%01111110,%00011000,%00011000,0,0
+waGlyphs    !byte %01100011,%01100011,%01100011,%01101011,%01111111,%01110111,%01100011,0
+            !byte %01100110,%01110110,%01111110,%01111110,%01101110,%01100110,%01100110,0
 fxTimer     !byte 0
 clStep      !byte 0
 clHold      !byte 0

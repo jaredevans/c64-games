@@ -58,6 +58,7 @@ BS_ENTER    = 1                 ; bossState: boss sliding onto screen from right
 BS_FIGHT    = 2                 ; bossState: boss active, bobbing and firing
 BS_DYING    = 3                 ; bossState: boss hit-kill animation playing
 BS_CLEAR    = 4                 ; bossState: STAGE CLEAR on screen
+BS_WARN     = 5                 ; bossState: WARNING on screen, the boss comes next
 
 PLAYER_LIVES    = 3             ; starting lives
 PEXPLODE_FRAMES = 24            ; frames for player explosion animation
@@ -5211,7 +5212,7 @@ bu_clr  lda vsActive,x          ; still someone there?
         lda trClear             ; rock still on screen?
         cmp #TERR_OPEN          ; all columns flat?
         bcc bu_ret              ; the boss needs open sky
-        jmp boss_spawn          ; bring it in (returns for us)
+        jmp warn_start          ; announce it (returns for us)
 bu_ret  rts                     ; done
 bu_active
         cmp #BS_FIGHT           ; fighting?
@@ -5221,7 +5222,10 @@ bu_active
         cmp #BS_CLEAR           ; STAGE CLEAR?
         bne bu_boom             ; no
         jmp stage_clear         ; yes (returns for us)
-bu_boom jmp bu_dying            ; BS_DYING
+bu_boom cmp #BS_WARN            ; WARNING?
+        bne bu_bang             ; no
+        jmp boss_warn           ; yes (returns for us)
+bu_bang jmp bu_dying            ; BS_DYING
 bu_enter
         ldy bossKind            ; which boss?
         lda bossXlo             ; slide left
@@ -5653,7 +5657,6 @@ bs_txt  lda label_boss,x        ; "BOSS"
         sta BUF_B+60,x          ; same cell, buffer B
         dex                     ; previous letter
         bpl bs_txt              ; until done
-        jsr boss_alarm          ; each boss has its own
         jsr boss_bar            ; full HUD bar
         jmp boss_place_pieces   ; draw it (returns for us)
 
@@ -5737,6 +5740,96 @@ bd_max  plp                     ; binary mode and interrupts back
         inc level               ; no: one step up
 bd_next jsr boss_next           ; another boss next time
         jmp stage_begin         ; on to the next stage (returns for us)
+
+; =====================================================================
+;  BOSS WARNING
+;  The way is clear for the boss: WARNING flies in from the right, blinks in
+;  the color of this boss and leaves to the left. Then the boss comes. Same
+;  letters as STAGE CLEAR (cl_char), painted into the blocks of the title
+;  letters. Slots 6-10, free because no enemy is left.
+; =====================================================================
+WA_HOLD     = 64                ; frames it stands still
+WA_CHARS    = 7                 ; letters to paint
+
+; warn_start: instead of an immediate boss_spawn.
+warn_start
+        lda #BS_WARN            ; no more enemies
+        sta bossState           ; boss_warn takes over
+        jsr boss_alarm          ; each boss has its own
+        ldx #15                 ; two letters
+ws_ch   lda waGlyphs,x          ; that only this word needs
+        sta CHARSET+CL_L*8,x    ; into the character set
+        dex                     ; next byte
+        bpl ws_ch               ; until done
+        ldx #6                  ; seven rows
+        lda #$aa                ; all in the
+ws_row  sta clRow,x             ; sprite's own color
+        dex                     ; next row
+        bpl ws_row              ; until done
+        lda #WA_HOLD            ; how long it stays
+        sta clHold              ; count down
+        lda #CL_FAR             ; far outside
+        sta clDist              ; comes closer
+        ldx #0                  ; nothing
+        stx clStep              ; painted yet
+        txa                     ; empty blocks
+ws_wipe sta CL_WORD3,x          ; four of them
+        sta CL_WORD3+64,x       ; and the fifth
+        inx                     ; next byte
+        bne ws_wipe             ; until done
+        rts                     ; done
+
+; boss_warn: one frame of it (from boss_update).
+boss_warn
+        ldx clStep              ; still painting?
+        cpx #WA_CHARS           ; one letter per frame
+        bcs wa_fly              ; no: move
+        inc clStep              ; next one
+        txa                     ; its number
+        adc #CL_CHARS+1         ; behind those of STAGE CLEAR (carry is clear)
+        tax                     ; cl_char wants one more
+        jmp cl_char             ; paint it (returns for us)
+wa_fly  jsr cl_move             ; new distance
+        bcc wa_put              ; still there
+        jmp boss_spawn          ; gone: bring in the boss (returns for us)
+wa_put  ldx #4                  ; five sprites
+wa_lp   lda clHold              ; leaving?
+        beq wa_left             ; yes
+        lda waX,x               ; its place
+        clc                     ; clear carry for add
+        adc clDist              ; to the right of it
+        sta vsXlo+6,x           ; X
+        lda #0                  ; ninth bit
+        rol                     ; is the carry
+        bpl wa_hi               ; always
+wa_left lda waX,x               ; its place
+        sec                     ; set carry for subtract
+        sbc clDist              ; to the left of it
+        bcs wa_l                ; still on the screen
+        lda #0                  ; behind the border
+wa_l    sta vsXlo+6,x           ; X
+        lda #0                  ; left part of the screen
+wa_hi   sta vsXhi+6,x           ; X, ninth bit
+        lda #WA_Y               ; height
+        sta vsY+6,x             ; stays the same
+        txa                     ; 0..4
+        clc                     ; clear carry for add
+        adc #CL_WORD3/64        ; its block
+        sta vsPtr+6,x           ; shape
+        lda #1                  ; harmless,
+        sta vsState+6,x         ; shots go through
+        sta vsActive+6,x        ; visible
+        ldy bossKind            ; which boss?
+        lda clHold              ; blink clock
+        and #8                  ; toggles every 8 frames
+        beq wa_col              ; its color
+        ldy #3                  ; or white
+wa_col  lda waColor,y           ; look it up
+        sta vsColor+6,x         ; store
+        dex                     ; next sprite
+        bpl wa_lp               ; until done
+        rts                     ; done
+WA_Y        = 112               ; height of the word
 
 ; ---------------------------------------------------------------------
 ; Sound effects: priority, first step, and the steps (see sfx_play)
@@ -9120,7 +9213,7 @@ nhWho       !byte 0
 FX_BANG     = 6                 ; frames the picture shakes when a piece blows up
 FX_BIG      = 24                ; ...and at the end, with the flash
 CL_HOLD     = 110               ; frames the text stands still
-CL_FAR      = 188               ; pixels each word flies
+CL_FAR      = 208               ; pixels each word flies
 CL_CHARS    = 15                ; characters to paint: three words of five
 CL_SAVE     = $c000             ; copy of the title letters
 CL_L        = 254               ; free characters: a capital L
@@ -9163,6 +9256,8 @@ cs_hud  lda clHud,x             ; next to "BOSS"
         sta BUF_B+65,x          ; buffer B
         lda #7                  ; yellow
         sta COLORRAM+65,x       ; color
+        lda clRowT,x            ; seven rows, too: the colors
+        sta clRow,x             ; of the letters
         dex                     ; next cell
         bpl cs_hud              ; until done
         lda #0                  ; begin with
@@ -9206,26 +9301,8 @@ cw_sl   lda clPtr,x             ; its block
         rts                     ; done
 
         ; --- the words ---
-cl_fly  lda clDist              ; an eighth of the way
-        lsr                     ; divide
-        lsr                     ; by
-        lsr                     ; eight
-        ldy clHold              ; time to leave?
-        beq cl_out              ; yes
-        ldy clDist              ; there already?
-        bne cl_in               ; no
-        dec clHold              ; yes: wait
-        jmp cl_put              ; draw
-cl_in   eor #$ff                ; minus an eighth, minus 1:
-        clc                     ; fast at first,
-        adc clDist              ; then slower
-        sta clDist              ; never below 0
-        jmp cl_put              ; draw
-cl_out  sec                     ; plus an eighth, plus 1
-        adc clDist              ; faster and faster
-        sta clDist              ; store
-        cmp #CL_FAR             ; gone?
-        bcs cl_end              ; yes
+cl_fly  jsr cl_move             ; new distance
+        bcs cl_end              ; gone
 cl_put  ldx #8                  ; nine sprites
 cp_lp   lda clY,x               ; its height, each time: far outside, slot 11
         sta vsY+6,x             ; is parked by update_enemy_bullets
@@ -9281,6 +9358,31 @@ ce_txt  sta BUF_A+60,x          ; wipe "BOSS 1000 xn", buffer A
         bpl ce_txt              ; until done
         sta bossState           ; enemies may spawn again
         jmp stage_next          ; on to the next stage (returns for us)
+
+; cl_move: let clDist go to 0, wait clHold frames, let it grow again.
+; C set = gone. Also for the boss warning.
+cl_move lda clDist              ; an eighth of the way
+        lsr                     ; divide
+        lsr                     ; by
+        lsr                     ; eight
+        ldy clHold              ; time to leave?
+        beq cl_out              ; yes
+        ldy clDist              ; there already?
+        bne cl_in               ; no
+        dec clHold              ; yes: wait
+        clc                     ; not gone
+        rts                     ; done
+cl_in   eor #$ff                ; minus an eighth, minus 1:
+        clc                     ; fast at first,
+        adc clDist              ; then slower
+        sta clDist              ; never below 0
+        clc                     ; not gone
+        rts                     ; done
+cl_out  sec                     ; plus an eighth, plus 1
+        adc clDist              ; faster and faster
+        sta clDist              ; store
+        cmp #CL_FAR             ; gone?
+        rts                     ; done
 
 ; cl_char: paint character X-1. A pixel of the 8x8 character becomes two pixels
 ; wide and three lines high; characters are 7 pixels apart, so five of them
@@ -9351,6 +9453,8 @@ cc_next lsr clBit               ; next column
 cl_save ldx #0                  ; 256 bytes
 ck_lp   lda CL_WORD3,x          ; A, R, E, dash
         sta CL_SAVE,x           ; copy
+        lda CL_WORD3+64,x       ; and T
+        sta CL_SAVE+64,x        ; the same way
         inx                     ; next byte
         bne ck_lp               ; until done
         rts                     ; done
@@ -9358,22 +9462,33 @@ cl_letters
         ldx #0                  ; 256 bytes
 cr_lp   lda CL_SAVE,x           ; the copy
         sta CL_WORD3,x          ; back in place
+        lda CL_SAVE+64,x        ; and T
+        sta CL_WORD3+64,x       ; the same way
         inx                     ; next byte
         bne cr_lp               ; until done
         rts                     ; done
 
 clText      !byte 26,48,39,42,40, 50,CL_L,40,39,47, CL_PLUS,16,16,16,16; STAGE CLEAR +n000
+            !byte CL_L,39,47,CL_PLUS,43,CL_PLUS,42; WARNING (W and N are in the place of L and +)
 clHud       !byte 17,16,16,16,0,53,16; "1000 xn"
-clRow       !byte $55,$55,$aa,$aa,$aa,$ff,$ff; yellow, own color, red
+clRowT      !byte $55,$55,$aa,$aa,$aa,$ff,$ff; yellow, own color, red
+clRow       !fill 7,0           ; colors of the rows being painted
+waX         !byte 135,159,183,207,231; WARNING: places
+waColor     !byte 4,8,3,1       ; claw purple, vault orange, carrier cyan; white
 clX         !byte 148,172,196, 148,172,196, 148,172,196
 clY         !byte 98,98,98, 126,126,126, 162,162,162
 clPtr       !for i,0,5 { !byte SPR_BTOP+i }
             !for i,0,2 { !byte CL_WORD3/64+i }
 clDstLo     !for w,0,2 { !for p,0,4 { !byte <((w=2)*CL_WORD3+(w<2)*(spr_btop+w*192)+int(p*7/12)*64+int(p*7%12/4)) } }
+            !for p,0,6 { !byte <(CL_WORD3+int((p*7+(p>0))/12)*64+int((p*7+(p>0))%12/4)) }
 clDstHi     !for w,0,2 { !for p,0,4 { !byte >((w=2)*CL_WORD3+(w<2)*(spr_btop+w*192)+int(p*7/12)*64+int(p*7%12/4)) } }
+            !for p,0,6 { !byte >(CL_WORD3+int((p*7+(p>0))/12)*64+int((p*7+(p>0))%12/4)) }
 clMask      !for w,0,2 { !byte $c0,$03,$0c,$30,$c0 }
+            !byte $c0,$c0,$03,$0c,$30,$c0,$03
 clGlyphs    !byte %01100000,%01100000,%01100000,%01100000,%01100000,%01100000,%01111110,0; L
             !byte 0,%00011000,%00011000,%01111110,%00011000,%00011000,0,0; +
+waGlyphs    !byte %01100011,%01100011,%01100011,%01101011,%01111111,%01110111,%01100011,0; W
+            !byte %01100110,%01110110,%01111110,%01111110,%01101110,%01100110,%01100110,0; N
 fxTimer     !byte 0             ; frames of shake and flash to go
 clStep      !byte 0             ; what is painted next
 clHold      !byte 0             ; frames until the words leave

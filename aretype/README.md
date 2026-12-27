@@ -1,5 +1,10 @@
 # C64 Horizontal Shoot-'Em-Up
 
+All three bosses, beaten without losing a ship. The ship is flown by a computer program written by Claude,
+not by a person; the game itself is unchanged, running in the VICE emulator:
+
+https://github.com/user-attachments/assets/4f53f40c-f1fd-4eee-b770-f58aee638c58
+
 <img src="aretype-c64-preview.png" alt="OpeningTitle" width="600" height="400" />
 
 An R-Type-style, horizontally-scrolling shoot-'em-up for the **Commodore 64**, written from
@@ -121,6 +126,8 @@ From stage 4 on there are new enemies: the minelayer, the splitter and the shiel
     stops, opens its jaws and fires a burst: that is your chance.
   - **Carrier** (stages 3, 6, 9...) — sweeps up and down and launches pairs of small ships that steer
     toward you and shoot. Shoot them down for points; the core hangs under the hull.
+- **A warning you can see** — before a boss arrives, WARNING flies in and blinks in that boss's color
+  (purple for the Claw, orange for the Vault, cyan for the Carrier) while its alarm sounds.
 - **A proper finish** — a beaten boss blows up piece by piece, shaking the screen, and ends in one bright
   flash that fades from white to black (a single flash, never a strobe). Then **STAGE CLEAR** flies in from
   both sides and shows your bonus. The letters are painted at that moment from the small text characters
