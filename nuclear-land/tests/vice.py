@@ -123,20 +123,22 @@ def clock_at(prg, label, truedrive=False, extra=()):
 
 
 START_FRAME = 158               # the frame the tests' screenshot times count on as the first of the game
-_START = {}
+_START, _start_locks = {}, {}
 
 
 def start_shift(prg, truedrive=False, extra=()):
     """How many cycles (whole frames) later than START_FRAME this build's first frame is: the start loads a
     location from disk, and how long that takes depends on the location. Measured once per build."""
     key = (str(prg), truedrive, tuple(extra))
-    if key not in _START:
-        _START[key] = 0
-        if Path(prg).name.startswith('nland') and 'boot_done' in labels(prg):
-            c = clock_at(prg, 'boot_done', truedrive, extra)
-            line = c % CYCLES_PER_FRAME // 63
-            first = c // CYCLES_PER_FRAME + (line >= labels(prg)['IRQ_TOP_LINE'])
-            _START[key] = (first - START_FRAME) * CYCLES_PER_FRAME
+    with _start_locks.setdefault(key, threading.Lock()):     # (screenshots at the same time wait for the first one's)
+        if key not in _START:
+            shift = 0
+            if Path(prg).name.startswith('nland') and 'boot_done' in labels(prg):
+                c = clock_at(prg, 'boot_done', truedrive, extra)
+                line = c % CYCLES_PER_FRAME // 63
+                first = c // CYCLES_PER_FRAME + (line >= labels(prg)['IRQ_TOP_LINE'])
+                shift = (first - START_FRAME) * CYCLES_PER_FRAME
+            _START[key] = shift
     return _START[key]
 
 

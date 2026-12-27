@@ -66,12 +66,12 @@ irq_init
 }
 
 ; poll_store: with A preloaded, wait for line .l and store A to .reg as early in that line as
-; possible (9-cycle poll + 4-cycle store: lands by ~cycle 13, before the first visible pixel).
-; Clobbers X.
+; possible: a 7-cycle poll, so that the store lands by ~cycle 12, before the first visible pixel, however the
+; interrupt fell. (9 cycles were too many: the first dots of line 74 flickered.) Clobbers X.
 !macro poll_store .l, .reg {
--       ldx VIC_RASTER
-        cpx #.l
-        bcc -
+        ldx #.l-1
+-       cpx VIC_RASTER          ; C=1 while the raster is above line .l
+        bcs -
         sta .reg
 }
 
