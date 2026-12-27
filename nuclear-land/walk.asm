@@ -185,7 +185,11 @@ travel
         sta vis_buf
         lda #>SCREEN_A
         jsr view_draw_full
-        lda #IRQ_TOP_LINE       ; the walking raster chain from its top again (irq_top restores $D011)
+        lda #<irq_top           ; the walking raster chain from its top again (irq_top restores $D011/18): unpacking
+        sta $0314               ; a room ended on any line, with any of the chain's three steps next
+        lda #>irq_top
+        sta $0315
+        lda #IRQ_TOP_LINE
         sta VIC_RASTER
         lda #1
         sta VIC_IRQ

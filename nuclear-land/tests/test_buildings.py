@@ -59,6 +59,18 @@ def doors(pool):
         check_view(view.result(), TOWN, key)
 
 
+def first_frames(pool):
+    """Nothing but black between the old view and the new one (the unpacking ends on any raster line)."""
+    for key, start, script, extra in (('HOUSE', (16, 12), 74, {}), ('HALL', (30, 40), 74, {}),
+                                      ('STOREHOUSE', (43, 41), 72, {'KNOW_ID': WORD('TRACKS')})):
+        prg = vice.build({'AUTOWALK': script, 'START_ROOM': 0, 'START_X': start[0], 'START_Y': start[1], **extra})
+        frame = vice.clock_at(prg, 'travel') // vice.CYCLES_PER_FRAME
+        shots = [s.crop((32, 35, 352, 235)) for s in pool.map(
+            lambda k: vice.screenshot(prg, (frame + k) * vice.CYCLES_PER_FRAME + 16876, shift=False), (1, 2, 3, 4, 5))]
+        kinds = ''.join('r' if s.tobytes() == shots[-1].tobytes() else 'b' if len(s.getcolors()) == 1 else '?' for s in shots)
+        check('?' not in kinds and kinds.endswith('rr') and len(shots[-1].getcolors()) > 1, f'{key}: frame by frame, black or the room: {kinds}')
+
+
 def house(pool):
     books = [pool.submit(told, 'use_done', 1, 65 + m, 'HOUSE', (16, 9), TOWN) for m in range(4)]
     rook, vesna = (pool.submit(told, 'use_done', 1, s, 'HOUSE', (15, 5), TOWN) for s in (68, 65))
@@ -84,6 +96,7 @@ def hall(pool):
 def main():
     with ThreadPoolExecutor(8) as pool:
         doors(pool)
+        first_frames(pool)
         house(pool)
         hall(pool)
         storehouse(pool)

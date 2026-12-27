@@ -1,4 +1,6 @@
 """Headless VICE helpers for Nuclear Land tests: build, screenshot, label lookup, memory reads."""
+import contextlib
+import fcntl
 import os
 import re
 import socket
@@ -41,6 +43,32 @@ def free_port():
     with socket.socket() as s:
         s.bind(('127.0.0.1', 0))
         return s.getsockname()[1]
+
+
+SLOTS = max(2, (os.cpu_count() or 4) * 2 // 3)
+
+
+@contextlib.contextmanager
+def slot():
+    """Wait for one of the machine's SLOTS emulator places, and keep it meanwhile. Every test process of every checkout
+    shares them: with more emulators than processors each gets so little done that a read after a fixed number
+    of seconds comes too early. (File locks: a killed test gives its place back.)"""
+    folder = Path(tempfile.gettempdir()) / f'nland-vice-{os.getuid()}'
+    folder.mkdir(exist_ok=True)
+    while True:
+        for i in range(SLOTS):
+            f = open(folder / str(i), 'w')
+            try:
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError:
+                f.close()
+                continue
+            try:
+                yield
+            finally:
+                f.close()
+            return
+        time.sleep(0.05)
 
 
 def _tag(defines):
@@ -115,9 +143,10 @@ def clock_at(prg, label, truedrive=False, extra=()):
     with tempfile.TemporaryDirectory() as td:
         commands, log = Path(td) / 'commands.txt', Path(td) / 'log.txt'
         commands.write_text(f'break exec ${addr:04x}\ncommand 1 "quit"\n')
-        subprocess.run([X64SC, *VIDEO, *drive_args(prg, truedrive), *extra, '-warp', '-limitcycles', '200000000',
-                        '-autostartprgmode', '1', '-sounddev', 'dummy', '-moncommands', str(commands), '-monlog',
-                        '-monlogname', str(log), '-autostart', str(prg)], cwd=td, capture_output=True, timeout=600)
+        with slot():
+            subprocess.run([X64SC, *VIDEO, *drive_args(prg, truedrive), *extra, '-warp', '-limitcycles', '200000000',
+                            '-autostartprgmode', '1', '-sounddev', 'dummy', '-moncommands', str(commands), '-monlog',
+                            '-monlogname', str(log), '-autostart', str(prg)], cwd=td, capture_output=True, timeout=600)
         m = re.search(rf'^\.C:{addr:04x} .*\s(\d+)\s*$', log.read_text(errors='replace'), re.M)
         return int(m[1]) if m else None
 
@@ -156,10 +185,11 @@ def screenshot(prg, cycles, truedrive=False, disk=True, extra=(), shift=True):
         png = os.path.join(td, 'shot.png')
         # VIDEO (with -default) must come first: -default resets every option given before it
         drive = drive_args(prg, truedrive) if disk else no_drive8_args()
-        subprocess.run([X64SC, *VIDEO, *drive, *extra, '-warp', '-limitcycles', str(int(cycles)),
-                        '-autostartprgmode', '1', '-sounddev', 'dummy', '-exitscreenshot', png,
-                        '-autostart', str(prg)],
-                       capture_output=True, timeout=600)
+        with slot():
+            subprocess.run([X64SC, *VIDEO, *drive, *extra, '-warp', '-limitcycles', str(int(cycles)),
+                            '-autostartprgmode', '1', '-sounddev', 'dummy', '-exitscreenshot', png,
+                            '-autostart', str(prg)],
+                           capture_output=True, timeout=600)
         if not os.path.exists(png):
             raise RuntimeError('VICE produced no screenshot')
         return Image.open(png).convert('RGB').copy()
@@ -212,6 +242,7 @@ def _recv_exact(s, n):
     return buf
 
 
+@slot()
 def memread(prg, addr, length, wait_s=4.0, warp=True, port=None, extra_reads=(), extra=(), disk=True):
     """Launch VICE with the binary monitor, let `prg` run `wait_s` seconds, then read memory.
 
@@ -291,6 +322,7 @@ def memread(prg, addr, length, wait_s=4.0, warp=True, port=None, extra_reads=(),
                 break
 
 
+@slot()
 def break_reads(prg, addr, hits, regions, after=(), port=None, timeout=120):
     """Run `prg` (warp, game disk attached) with an exec breakpoint at `addr`. Each of the first
     `hits` times the CPU gets there, read `regions` [(addr, length)] while it is stopped. After the

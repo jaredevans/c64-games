@@ -71,6 +71,13 @@ def main():
     broken('no stairs up from the cellar', ['CELLAR 9 4', 'no way back'],
            (place, 'way CELLAR 8 4 to 35 4\n  say the squad climbs back up into the yard.\n', ''))
 
+    # a step onto a doorway goes straight through: nobody can do anything from there
+    secret = (place, 'find BOLT', 'find SECRET in TUNNELS at 2 8\n  say a secret.\nfind BOLT')
+    tunnels = 'XXxxxxxfxxxxxxfffffffxxxxxxxxxxxxfxxxxXX\n'
+    broken('a find that only a doorway touches', ['nobody can stand on or beside 2 8'], secret)
+    broken('the floor beside it is walled in', ['find SECRET', 'nobody can get there'], secret,
+           ('maps/cinderhill-tunnels.txt', tunnels, tunnels.replace('XXx', 'XXf', 1)))
+
     text = (NL / place).read_text()
     bolt = text[text.index('find BOLT'):text.index('find BISCUIT')]
     broken('nobody can find the bolt', ['BOLT'], (place, bolt, ''))
@@ -87,6 +94,9 @@ def main():
         check(said in steps and used in steps[steps.index(said):], 'a shared word found on the road opens a topic in Cinderhill')
     broken('without the road nobody says CINDERHILL', ['PIP: ROAD (needs CINDERHILL)'], road)
     broken('nothing leads to the road', ['testroad (nobody can get there)'], names=both)
+    broken('a find that only an exit touches', ['nobody can stand on or beside 2 1'],
+           (place, 'known REACTOR VOSS\n', 'known REACTOR VOSS\nexit 2 2 2 2 testroad 29 18\n'),
+           (place, 'find BOLT', 'find SECRET at 2 1\n  say a secret.\nfind BOLT'), names=both)
     broken('no way back from the road', ['testroad 29 18', 'no way back'], there,
            ('places/testroad.txt', 'exit 25 19 25 19 cinderhill 6 41\n', ''), names=both)
 

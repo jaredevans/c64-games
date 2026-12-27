@@ -462,12 +462,14 @@ def load(name, root=NL, extra_meta=()):
     # where finds and looks are: something to be seen, with room for the squad beside or on it
     grid = p['grid'] = m['data'] + b''.join(r['data'] for r in p['rooms'])
     names = {v: k for k, v in codes.items()}
+    through = {(x, rows_of(r) + y) for r, x, y in (w['from'] for w in p['ways'])}      # no standing in a doorway or exit
+    through |= {(x, y) for e in m['exits'] for x in range(e['rect'][0], e['rect'][2] + 1) for y in range(e['rect'][1], e['rect'][3] + 1)}
     for x in [*p['finds'], *p['looks']]:
         cx, cy = x['x'], rows_of(x['room']) + x['y']
         if names[grid[cy * make_map.W + cx]].startswith(PLAIN):
             bad(x['line'], f"{cx} {x['y']} is plain ground: nothing to see there")
         if not any(0 <= a < make_map.W and 0 <= b < len(grid) // make_map.W and room_at(b) == x['room'] and grid[b * make_map.W + a] < make_tiles.BLOCK_BASE and
-                   [a, b] not in m['hot'] for a, b in ((cx, cy), (cx, cy - 1), (cx, cy + 1), (cx - 1, cy), (cx + 1, cy))):
+                   [a, b] not in m['hot'] and (a, b) not in through for a, b in ((cx, cy), (cx, cy - 1), (cx, cy + 1), (cx - 1, cy), (cx + 1, cy))):
             bad(x['line'], f"nobody can stand on or beside {cx} {x['y']}")
 
     # map changes

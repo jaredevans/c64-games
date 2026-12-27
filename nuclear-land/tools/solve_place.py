@@ -56,6 +56,10 @@ class _Place:
         """The cells one step from cell c, before asking whether anything is in the way."""
         return [self.ways[c]] if c in self.ways else _sides(c)
 
+    def stands(self, cells):
+        """Those of these cells where the squad stops and can do something: a step onto a way or exit goes straight on."""
+        return cells - self.ways.keys() - self.exits.keys()
+
     def where(self, c):
         """A cell as the place file has it: with its room."""
         room = make_place.room_at(c[1])
@@ -143,7 +147,7 @@ def solve(names=None, root=NL):
                 raise Unsolvable(f"{' '.join(names)}: {name} {world[name].where(cell)}, where "
                                  f"{'a way' if cell in world[name].ways.values() else 'an exit'} leads: there is no way back")
         for name, w in world.items():
-            p, seen = w.p, reach[name]
+            p, seen = w.p, w.stands(reach[name])
             for s in list(w.spots):
                 if s['how'] == 'on':
                     here = bool(_cells(p, w.grid, s['what']) & seen)
@@ -184,7 +188,7 @@ def solve(names=None, root=NL):
         shut += [f"{pre[name]}{x['by'] or 'anyone'} find {x['word']} (line {x['line']}, nobody can get there)" for x in w.finds]
         for letter, who in p['people'].items():
             left = [t for c, t in w.topics if c == letter]
-            if left and not _beside(_where(p, w.grid, letter), reach[name]):
+            if left and not _beside(_where(p, w.grid, letter), w.stands(reach[name])):
                 shut.append(f'{pre[name]}{w.names[letter]} (nobody can get there)')
             else:
                 shut += [f"{pre[name]}{w.names[letter]}: {t} (needs {' or '.join(who['topics'][t]['needs'])})" for t in left]
