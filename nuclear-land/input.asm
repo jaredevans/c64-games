@@ -618,8 +618,8 @@ walk_script
         +use
         +idle 1
 }
-; M5 the basement (tests/test_basement.py, built with KNOW_HATCH)
-!macro to_basement {            ; through the gate, Dials forces the hatch, steps onto it: (20,53)
+; the basement (tests/test_rooms.py, built with KNOW_HATCH)
+!macro to_basement {            ; through the gate, Dials forces the hatch, steps onto it: (8,5) down there
         +into_yard
         +to_valve
         +valve_to_hatch
@@ -631,16 +631,29 @@ walk_script
         +to_basement
         +idle 1
 }
-!if AUTOWALK = 38 {             ; down, over to (35,56) beside Voss (36,56), T
+!if AUTOWALK = 38 {             ; down, over to (23,8) beside Voss, T
         +to_basement
         +steps 15, K_NONE, K5_L
         +steps 3, K4_K, K_NONE
         +press 2, 2, K2_T
         +idle 1
 }
-!if AUTOWALK = 39 {             ; down, then back up the stairs (20,52)
+!if AUTOWALK = 39 {             ; down, then back up the stairs
         +to_basement
         +steps 1, K4_I, K_NONE
+        +idle 1
+}
+!if AUTOWALK = 62 {             ; START_ROOM: beside the hatch. Dials opens it, then Left stays held; then Down
+        +press 2, 7, K7_2
+        +idle 4
+        +use
+        +hold 200, K_NONE, K_NONE, K4_J, K_NONE, K_NONE
+        +idle 4
+        +steps 1, K4_K, K_NONE
+        +idle 1
+}
+!if AUTOWALK = 63 {             ; START_ROOM: above the test road's shed, Down held
+        +hold 100, K_NONE, K_NONE, K4_K, K_NONE, K_NONE
         +idle 1
 }
 !if AUTOWALK = 40 {             ; tests/test_ending.py: Dials finds the tap on the way, then down to Voss, T

@@ -38,6 +38,8 @@ ALLOWED = {
     # talk_load last asked for
     'bcam_x', 'bcam_y', 'cur_dir', 'glide_p', 'spr_enable', 'map_k', 'map_d011', 'map_d016', 'hud_d011',
     'disk_name', 'disk_name_len', 'place_loads',
+    # the 18 rows for a room: unpacked again on entering one
+    'map_below', 'mu_tile', 'mu_ground', 'ways_taken',
 }
 WAIT = 8.0
 

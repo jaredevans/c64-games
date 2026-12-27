@@ -16,7 +16,7 @@ import make_place  # noqa: E402
 EXIT = {'cinderhill': ('exit 5 41 5 41 testroad 29 18',)}
 WAIT = 16.0
 TOWN, ROAD = make_place.load('cinderhill'), make_place.load('testroad')
-NAMES = ['loc_place', 'leader_x', 'leader_y', 'cam_x', 'cam_y', 'vis_buf', 'game_mode', 'leader', 'known_n', 'underground',
+NAMES = ['loc_place', 'leader_x', 'leader_y', 'cam_x', 'cam_y', 'vis_buf', 'game_mode', 'leader', 'known_n', 'cur_room',
          'talk_loaded', 'talk_disk_loads', 'place_loads']
 BLOCKS = [('squad_hp', 4), ('known_ids', 64), ('met', 8), ('asked', 32), ('held', 32), ('loc_flags', 8), ('people_x', 14),
           ('map_data', 3072)]

@@ -3,7 +3,6 @@
   29,
   19
  ],
- "rows": 48,
  "people": [
   {
    "letter": "k",
@@ -40,9 +39,6 @@
    21
   ]
  ],
- "down": null,
- "up": null,
- "bcam": null,
  "exits": [
   {
    "rect": [

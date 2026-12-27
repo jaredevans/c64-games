@@ -12,6 +12,7 @@ from pathlib import Path
 NL = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(NL / 'tools'))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import make_map  # noqa: E402
 import make_place  # noqa: E402
 from vice import check  # noqa: E402
 
@@ -27,17 +28,9 @@ def inc_consts(path):
     return out
 
 
-def place_of_meta(meta, c):
-    for p in meta['places']:
-        r = p['rect']
-        if r is None or (r[0] <= c[0] <= r[2] and r[1] <= c[1] <= r[3]):
-            return p['name']
-    return None
-
-
 def check_map(name):
     meta = make_place.build(name)['map']
-    meta = {k: v for k, v in meta.items() if k not in ('data', 'below')}
+    meta = {k: v for k, v in meta.items() if k != 'data'}
     gen = NL / 'gen'
     tiles = inc_consts(gen / 'tiles.inc')
     bb = tiles['BLOCK_BASE']
@@ -175,45 +168,45 @@ def main():
     brandt = next(p for p in people if p['letter'] == 'b')
     check(any(n in shut for n in sides((brandt['x'], brandt['y']))), 'cinderhill: Brandt has a free side outside the gate')
 
-    # M5 the basement: 18 more map rows below the town (gen/cinderhill_below.bin, straight after the
-    # town's rows in memory). The open hatch and the stairs up are passable; stepping on one moves
-    # the squad to the other side's arrival cell. Underground the camera is pinned at BCAM_X, 48.
-    js = json.loads((NL / 'gen' / 'cinderhill.json').read_text())
-    below = (NL / 'gen' / 'cinderhill_below.bin').read_bytes()
-    check(len(below) == 18 * 64, 'cinderhill: 18 basement rows of 64')
-    full = mp + below
-    bb = tiles['BLOCK_BASE']
-    check(all(tiles[t] < bb for t in ('T_HATCH_OPEN', 'T_STAIRS_UP', 'T_FLOOR')) and
-          all(tiles[t] >= bb for t in ('T_VOSS_HEAD', 'T_VOSS_BODY', 'T_DARK')),
+    # rooms: one screen each, sealed off, every open cell in view columns 1-37 and rows 2-15 (the leader's
+    # sprite stays clear of the raster splits), and all of it reached from any way in
+    p = make_place.load('cinderhill')
+    check(all(tiles[t] < tiles['BLOCK_BASE'] for t in ('T_HATCH_OPEN', 'T_STAIRS_UP', 'T_FLOOR')) and
+          all(tiles[t] >= tiles['BLOCK_BASE'] for t in ('T_VOSS_HEAD', 'T_VOSS_BODY', 'T_DARK')),
           'cinderhill: open hatch, stairs and floor are passable; Voss and the dark are not')
-    down, up, bcam = tuple(js['down']), tuple(js['up']), tuple(js['bcam'])
-    check(bcam[1] == 48, f'cinderhill: basement, camera pinned at {bcam}')
+    for n, r in enumerate(p['rooms'], 1):
+        d = r['data']
+        free = {(i % 64, i // 64) for i, c in enumerate(d) if c < tiles['BLOCK_BASE']}
+        arrive = [w['to'][1:] for w in p['ways'] if w['to'][0] == n]
+        check(len(d) == 18 * 64 and (NL / 'gen' / f"cinderhill_{r['key'].lower()}.bin").read_bytes() == d, f"{r['key']}: 18 rows of 64")
+        check(all(1 <= x <= 37 and 2 <= y <= 15 for x, y in free), f"{r['key']}: open cells in columns 1-37, rows 2-15")
+        for a in arrive:
+            seen, q = {a}, deque([a])
+            while q:
+                for c in sides(q.popleft()):
+                    if c in free and c not in seen:
+                        seen.add(c)
+                        q.append(c)
+            check(seen == free, f"{r['key']}: from {a} everywhere can be reached ({len(free)} cells)")
+        for i in (i for i, c in enumerate(d) if c == tiles['T_VOSS_BODY']):
+            check(d[i - 64] == tiles['T_VOSS_HEAD'] and any(c in free for c in sides((i % 64, i // 64))), 'Voss: head above, a free side')
+    for w in p['ways']:
+        if w['from'][0] == 0:
+            check(w['from'][1:] not in opened or not blocked(*w['from'][1:]), f"the way at {w['from'][1:]} is an opening")
+    back = next(w['to'][1:] for w in p['ways'] if w['to'][0] == 0 and w['say'].endswith('yard.'))
+    check(back in opened and hatch[0] in sides(back), f'cinderhill: coming up, the squad lands at {back}, beside the hatch, inside the yard')
 
-    def fcode(c):
-        return full[c[1] * 64 + c[0]]
-    seen, q = {down}, deque([down])
-    while q:
-        c = q.popleft()
-        for n in sides(c):
-            if n not in seen and 0 <= n[1] < 66 and fcode(n) < bb:
-                seen.add(n)
-                q.append(n)
-    stairs = [c for c in seen if fcode(c) == tiles['T_STAIRS_UP']]
-    voss = [(i % 64, i // 64) for i, c in enumerate(full) if c == tiles['T_VOSS_BODY']]
-    check(all(c[1] >= 48 for c in seen) and len(seen) >= 60, f'cinderhill: the basement ({len(seen)} cells) is sealed off from the town')
-    check(all(c[1] < 48 for c in opened), 'cinderhill: no walk from the town reaches the basement')
-    check(fcode(down) == tiles['T_FLOOR'] and len(stairs) == 1 and stairs[0] in sides(down),
-          f'cinderhill: the squad lands on floor at {down}, beside the stairs up {stairs}')
-    check(len(voss) == 1 and fcode((voss[0][0], voss[0][1] - 1)) == tiles['T_VOSS_HEAD'] and
-          any(n in seen for n in sides(voss[0])), f'cinderhill: Voss at {voss}, head above, a free side')
-    check(all(1 <= x - bcam[0] <= 38 and 2 <= y - bcam[1] <= 15 for x, y in seen),
-          'cinderhill: every basement cell is in view columns 1-38, rows 2-15 (sprite clear of the splits)')
-    check(up in opened and fcode(up) < bb and up != hatch[0] and hatch[0] in sides(up),
-          f'cinderhill: coming up, the squad lands at {up}, beside the hatch, inside the yard')
-    check(all(place_of_meta(meta, c) == 'BASEMENT' for c in seen), 'cinderhill: the basement has its own place name')
+    # packed as they are in the location file
+    road = make_place.load('testroad')
+    for what, data in [('the town', p['map']['data']), ('the test road', road['map']['data']),
+                       *((r['key'], r['data']) for r in p['rooms'] + road['rooms'])]:
+        packed = make_map.pack(data)
+        check(make_map.unpack(packed) == data and len(packed) < len(data) // 2, f'{what}: {len(data)} bytes, {len(packed)} packed, and back')
+    noise = bytes(tiles['BLOCK_BASE'] + i % 7 for i in range(64)) + bytes([tiles['T_ROAD']] * 200)
+    check(make_map.unpack(make_map.pack(noise)) == noise, 'single tiles and long runs, too')
 
     meta, mp, hot, *_ = check_map('testmap')
-    check(meta['down'] is None and not (NL / 'gen' / 'testmap_below.bin').exists(), 'testmap: no basement')
+    check(make_place.load('testmap')['rooms'] == [], 'testmap: no rooms')
     check(hot == {(10, 21), (11, 21)} and tuple(meta['start']) == (29, 19) and meta['people'] == [],
           'testmap: hot tiles (10,21),(11,21), start (29,19), nobody else')
 

@@ -2,8 +2,6 @@
 ; maps/cinderhill.txt, what people say is in dialogue/cinderhill/.
 title CINDERHILL
 arrive the squad arrives in cinderhill.
-descend the squad climbs down into the dark.
-climb the squad climbs back up into the yard.
 known REACTOR VOSS
 
 cast h HESPER colour 3 shape adult portrait hesper
@@ -14,6 +12,13 @@ cast o ODALYS colour 4 shape adult portrait Odalys-Finch
 cast p PIP colour 7 shape kid portrait Pip
 cast c MAYOR CORWIN colour 15 shape adult portrait Silas-Corwin
 cast v VOSS tiles VOSS_BODY VOSS_HEAD portrait Abel-Voss
+
+; down the hatch and back up
+room BASEMENT BASEMENT
+way 34 4 to BASEMENT 8 5
+  say the squad climbs down into the dark.
+way BASEMENT 8 4 to 35 4
+  say the squad climbs back up into the yard.
 
 ; the gate to the reactor yard
 use VESNA person b

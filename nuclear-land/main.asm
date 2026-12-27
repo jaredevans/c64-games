@@ -87,6 +87,16 @@ start
         lda #START_PLACE
         ldx #$ff                ; on its start cell
         jsr place_enter         ; place.asm: loads it
+!ifdef START_ROOM {             ; tests: straight to this room and cell (0: the town)
+        lda #START_ROOM
+        jsr room_enter
+        lda #START_X
+        sta leader_x
+        lda #START_Y + (START_ROOM != 0) * MAP_H
+        sta leader_y
+        jsr cam_set
+        jsr town_back
+}
 !ifdef KNOW_HATCH {             ; tests/test_skills.py: the squad already knows Pip's word
         lda #KW_HATCH
         jsr known_add
@@ -279,6 +289,7 @@ stress_x !byte 0, 40, 70, 100, 130, 200, 230, 250      ; all inside the screen (
 !source "spots.asm"
 !source "examine.asm"
 !source "place.asm"
+!source "room.asm"
 !source "state.asm"
 !source "people.asm"
 !zone timing
@@ -342,7 +353,7 @@ STATE_END   = (state_store + PLACES_MAX * STATE_SIZE + 255) & $ff00
 !if STATE_END > LOC_BASE {
         !error "the program and the locations' state overran the location (LOC_BASE)"
 }
-!if map_below != map_data + MAP_W * MAP_H or LOC_HDR != map_below + MAP_W * MAP_ROWS or LOC_END > TALK_BUF {
+!if LOC_END > map_data or map_below != map_data + MAP_W * MAP_H or map_below + MAP_W * MAP_ROWS > TALK_BUF {
         !error "hw.inc: the parts of a location don't follow each other"
 }
 !if TALK_EYES != TALK_BUF + 2736 or DLG_BUF != TALK_EYES + 1 + 4 * 68 or DLG_BLOCK != DLG_BUF + 3 {

@@ -5,10 +5,12 @@ places/<name>.txt (';' starts a comment):
 
   title CINDERHILL                    for the status line, at most 10 characters
   arrive the squad arrives.           message on arriving (all messages: at most 40 characters)
-  descend <text>                      ... on going down to the basement, if the map has one
-  climb <text>                        ... and on coming back up
   known REACTOR VOSS                  words the squad knows on arriving, besides the shared ones
   map testmap                         the map, if it isn't maps/<name>.txt
+  room CELLAR DAMP CELLAR             a room: its key, and its name for the status line (14 characters); the
+                                      map is maps/<map>-<key>.txt
+  way 34 4 to CELLAR 8 5              a step onto this cell leads to that one: cells of the town, or of a
+    say <text>                          room if its key comes first. One line for each direction.
   person|wander|place|exit ...        more lines for the end of the map file (tools/make_map.py)
   cast h HESPER colour 3 shape adult portrait hesper     a townsperson (shape adult or kid); letter,
   cast v VOSS tiles VOSS_BODY VOSS_HEAD portrait Abel-Voss   name, look: a sprite, or tiles on the map
@@ -57,6 +59,7 @@ SHARED_N = 16                   # word ids 0-15 are shared
 MAX_LOCAL, MAX_FLAGS, MAX_SPOTS, MAX_CAST, MAX_PLACES = 48, 64, 16, 8, 8
 MAX_KNOWN, MAX_PROOFS = 16, 8
 MAX_FINDS, MAX_LOOKS, MAX_KINDTILES, MAX_SETS = 16, 16, 64, 32
+MAX_ROOMS, MAX_WAYS, ROOM_NAME_W = 8, 24, 14
 PLAIN = ('GROUND', 'ROAD', 'FLOOR', 'DARK')      # tiles with nothing to see on them
 MAX_CELLS = 85                  # map cells one spot changes (spots.asm: 3 bytes each, one-byte index)
 TITLE_W, MSG_W = 10, 40
@@ -97,9 +100,9 @@ def _until(f, stops):
 
 def _parse(path, tiles):
     """The place file as a dict. Every error names the file and the line."""
-    p = {'title': None, 'arrive': None, 'descend': None, 'climb': None, 'map': None, 'known': [], 'cast': [],
+    p = {'title': None, 'arrive': None, 'map': None, 'rooms': [], 'ways': [], 'known': [], 'cast': [],
          'spots': [], 'finds': [], 'looks': [], 'kinds': [], 'ending': None, 'map_lines': []}
-    spot = find = remarks = None        # what the indented lines belong to
+    spot = find = remarks = way = None  # what the indented lines belong to
     n = 0
 
     def bad(msg):
@@ -140,8 +143,12 @@ def _parse(path, tiles):
                 if who not in MEMBERS and who != 'ALL' or who in remarks['lines']:
                     bad(f'{word}: a line each for {", ".join(MEMBERS)}, or ALL')
                 remarks['lines'][who] = message(rest, max(MEMBERS, key=len) if who == 'ALL' else who)
+            elif way is not None:
+                if word != 'say':
+                    bad(f'unknown line {raw.strip()!r}')
+                way['say'] = message(rest)
             elif spot is None:
-                bad(f'indented line outside a use, find, look or kind: {raw.strip()!r}')
+                bad(f'indented line outside a way, use, find, look or kind: {raw.strip()!r}')
             elif word in ('say', 'again'):
                 spot[word] = message(rest)
             elif word in ('learn', 'set') and len(f) == 1:
@@ -155,13 +162,28 @@ def _parse(path, tiles):
             else:
                 bad(f'unknown line {raw.strip()!r}')
             continue
-        spot = find = remarks = None
+        spot = find = remarks = way = None
         if word == 'title':
             if not 1 <= len(rest) <= TITLE_W:
                 bad(f'title {rest!r}: 1 to {TITLE_W} characters')
             p['title'] = message(rest)
-        elif word in ('arrive', 'descend', 'climb'):
+        elif word == 'arrive':
             p[word] = message(rest)
+        elif word == 'room':
+            m = re.fullmatch(r'([A-Z]+) (.+)', rest)
+            if not m or m[1] in [r['key'] for r in p['rooms']] or len(m[2]) > ROOM_NAME_W:
+                bad(f'room KEY NAME, a key of its own in capitals and a name of at most {ROOM_NAME_W} characters')
+            p['rooms'].append({'key': m[1], 'name': message(m[2]), 'line': n})
+            if len(p['rooms']) > MAX_ROOMS:
+                bad(f'more than {MAX_ROOMS} rooms')
+        elif word == 'way':
+            m = re.fullmatch(r'(?:([A-Z]+) )?(\d+) (\d+) to (?:([A-Z]+) )?(\d+) (\d+)', rest)
+            if not m:
+                bad('way [ROOM] X Y to [ROOM] X Y')
+            way = {'from': (m[1], int(m[2]), int(m[3])), 'to': (m[4], int(m[5]), int(m[6])), 'say': None, 'line': n}
+            p['ways'].append(way)
+            if len(p['ways']) > MAX_WAYS:
+                bad(f'more than {MAX_WAYS} ways')
         elif word == 'map':
             p['map'] = rest
         elif word == 'known':
@@ -249,6 +271,10 @@ def _parse(path, tiles):
     for s in p['spots']:
         if s['say'] is None:
             raise ValueError(f"{path}, line {s['line']}: this use has no say")
+    for w in p['ways']:
+        n = w['line']
+        if w['say'] is None:
+            bad('this way has no say')
     for x in p['finds']:
         n = x['line']
         if x['say'] is None:
@@ -265,9 +291,56 @@ def _parse(path, tiles):
     return p
 
 
+def rows_of(room):
+    """Where the rows of a room (0: the town) start in a location's grid: the town, then its rooms."""
+    return make_map.H + (room - 1) * make_map.ROOM_H if room else 0
+
+
+def _check_ways(p, grid, names, bad):
+    """Rooms by number instead of key, and no way that leads into something or straight on."""
+    m, numbers = p['map'], {None: 0, **{r['key']: i for i, r in enumerate(p['rooms'], 1)}}
+
+    def code(at):
+        return grid[(rows_of(at[0]) + at[2]) * make_map.W + at[1]]
+    for w in p['ways']:
+        for k in ('from', 'to'):
+            key, x, y = w[k]
+            if key not in numbers:
+                bad(w['line'], f'there is no room {key}')
+            w[k] = (numbers[key], x, y)
+            if not (x < (make_map.ROOM_W if key else make_map.W) and y < (make_map.ROOM_H if key else make_map.H)):
+                bad(w['line'], f'{x} {y} is off the map')
+    opened = {(x, y) for s in p['spots'] for x, y, c in s['cells'] if c < make_tiles.BLOCK_BASE}
+    starts = [w['from'] for w in p['ways']]
+    for w in p['ways']:
+        room, x, y = w['from']
+        if starts.count(w['from']) > 1:
+            bad(w['line'], f'two ways start at {x} {y}')
+        if code(w['from']) >= make_tiles.BLOCK_BASE and (x, rows_of(room) + y) not in opened:
+            bad(w['line'], f"{names[code(w['from'])]} at {x} {y} never opens")
+        if not room and [x, y] == m['start']:
+            bad(w['line'], 'the squad starts there')
+        room, x, y = w['to']
+        if w['to'] in starts:
+            bad(w['line'], f'{x} {y}, where it leads, is a way too')
+        if code(w['to']) >= make_tiles.BLOCK_BASE:
+            bad(w['line'], f'nobody can stand at {x} {y}')
+        if not room:
+            if [x, y] in m['hot']:
+                bad(w['line'], f'{x} {y} is a hot spot')
+            for who in m['people']:
+                box = who['box'] or (who['x'], who['y'], who['x'], who['y'])
+                if box[0] <= x <= box[2] and box[1] <= y <= box[3]:
+                    bad(w['line'], f"{x} {y} is where {who['name']} is")
+        for e in m['exits']:
+            if any(not r and e['rect'][0] <= x <= e['rect'][2] and e['rect'][1] <= y <= e['rect'][3] for r, x, y in (w['from'], w['to'])):
+                bad(w['line'], 'there is an exit at that cell')
+
+
 def load(name, root=NL, extra_meta=()):
     """Read and check one location. The result has the place file's parts plus: people (dialogue by cast
-    letter), keywords (index = word id, '' = unused shared id), known_ids, flags, map (make_map.convert),
+    letter), keywords (index = word id, '' = unused shared id), known_ids, flags, map (make_map.convert), the rooms'
+    data (make_map.room),
     and each spot's cells [(x, y, tile code)]."""
     root = Path(root)
     tiles = make_tiles.main()
@@ -275,6 +348,8 @@ def load(name, root=NL, extra_meta=()):
     path = root / 'places' / f'{name}.txt'
     p = _parse(path, codes)
     p['name'] = name
+    for r in p['rooms']:
+        r['data'] = make_map.room(p['map'] or name, r['key'], root)
     m = p['map'] = make_map.convert(p['map'] or name, p['cast'], [*p['map_lines'], *extra_meta], root)
     letters = [c['letter'] for c in p['cast']]
 
@@ -347,10 +422,10 @@ def load(name, root=NL, extra_meta=()):
             needs_ok(who['topics'][t]['needs'], bad_need)
 
     # where finds and looks are: something to be seen, with room for the squad beside or on it
-    grid = m['data'] + m['below']
+    grid = p['grid'] = m['data'] + b''.join(r['data'] for r in p['rooms'])
     names = {v: k for k, v in codes.items()}
     for x in [*p['finds'], *p['looks']]:
-        cx, cy, rows = x['x'], x['y'], len(grid) // make_map.W
+        cx, cy, rows = x['x'], x['y'], make_map.H
         if not (cx < make_map.W and cy < rows):
             bad(x['line'], f'{cx} {cy} is off the map')
         if names[grid[cy * make_map.W + cx]].startswith(PLAIN):
@@ -377,6 +452,7 @@ def load(name, root=NL, extra_meta=()):
             bad(s['line'], f"changes {len(s['cells'])} cells of the map, at most {MAX_CELLS}")
         if s['become'] and s['become'] not in s['what']:
             s['what'].append(s['become'])       # still the same spot once it is done
+    _check_ways(p, grid, names, bad)
 
     e = p['ending']
     if e:
@@ -388,8 +464,6 @@ def load(name, root=NL, extra_meta=()):
         e['texts'] = make_dialogue.parse_ending(talk / 'ending.txt')
         if set(e['texts']) != {'good', 'open'}:
             raise ValueError(f'{talk}/ending.txt: needs a good and an open ending')
-    if m['down'] and not (p['descend'] and p['climb']):
-        raise ValueError(f'{path}: the map has a basement, so descend and climb need a text')
     p['tiles'] = codes
     return p
 
@@ -415,11 +489,11 @@ def check_exits(places):
                 raise ValueError(f'{where}: that is an exit too')
 
 
-def _place_asm(p, map_files):
-    """The location file as assembly: 'PLACE_NO' is the place number (acme -D)."""
+def _place_asm(p, packed):
+    """The location file as assembly: 'PLACE_NO' is the place number (acme -D); packed are the files with the
+    town's map and the rooms'."""
     a = ['; generated by tools/make_place.py - do not edit', '!source "hw.inc"', '!source "gen/tiles.inc"',
-         '!source "locfmt.inc"', '* = map_data', f'!binary "{map_files[0]}"', '* = map_below',
-         f'!binary "{map_files[1]}"' if map_files[1] else f'!fill {make_map.W * make_map.BELOW}, 0']
+         '!source "locfmt.inc"']
     data = ['* = loc_data']
     m, codes = p['map'], p['tiles']
 
@@ -431,22 +505,33 @@ def _place_asm(p, map_files):
         data.append(f'{label} !byte ' + ', '.join(str(c) for c in [*codes, *end]))
         return label
     scr = make_dialogue.upper_scr
-    nowhere = text('t_none', [])
 
     put('loc_magic', "'N'", "'L'", 'LOC_VERSION', 'PLACE_NO')
     put('loc_words', 't_words', word=True)
     put('loc_word_n', len(p['keywords']) - SHARED_N)
     put('loc_title_len', len(p['title']), *scr(p['title']))
-    for k in ('arrive', 'descend', 'climb'):
-        put(f'loc_{k}', text(f't_{k}', scr(p[k])) if p[k] else nowhere, word=True)
+    put('loc_arrive', text('t_arrive', scr(p['arrive'])), word=True)
     put('loc_known_n', len(p['known_ids']), *p['known_ids'])
-    put('map_start_x', *m['start'], int(bool(m['down'])), *(m['down'] or (0, 0)), *(m['up'] or (0, 0)), *(m['bcam'] or (0, 0)))
+    put('map_start_x', *m['start'])
 
     def names(prefix, table, texts, end=(0,)):
         labels = [text(f'{prefix}{i}', scr(t), end) for i, t in enumerate(texts)]
         put(f'{table}_lo', *(f'<{lb}' for lb in labels))
         put(f'{table}_hi', *(f'>{lb}' for lb in labels))
-    rects = [r['rect'] or [0, 0, make_map.W - 1, m['rows'] - 1] for r in m['places']]
+    for i, f in enumerate(packed):
+        data.append(f't_map{i} !binary "{f}"')
+    put('loc_map', 't_map0', word=True)
+    rooms, ways = p['rooms'], p['ways']
+    put('room_n', len(rooms))
+    put('room_map_lo', *(f'<t_map{i}' for i in range(1, len(rooms) + 1)))
+    put('room_map_hi', *(f'>t_map{i}' for i in range(1, len(rooms) + 1)))
+    names('t_room', 'room_name', [r['name'].ljust(14) for r in rooms], ())
+    put('way_n', len(ways))
+    for table, k, i in (('way_from', 'from', 0), ('way_x', 'from', 1), ('way_y', 'from', 2),
+                        ('way_to', 'to', 0), ('way_tx', 'to', 1), ('way_ty', 'to', 2)):
+        put(table, *(w[k][i] + (make_map.H if i == 2 and w[k][0] else 0) for w in ways))
+    names('t_way', 'way_say', [w['say'] for w in ways])
+    rects = [r['rect'] or [0, 0, make_map.W - 1, make_map.H - 1] for r in m['places']]
     put('place_last', len(rects) - 1)
     for i, k in enumerate(('x0', 'y0', 'x1', 'y1')):
         put(f'place_{k}', *(r[i] for r in rects))
@@ -557,22 +642,20 @@ def write_shared(root=NL, gen=NL / 'gen'):
 
 
 def build(name, root=NL, gen=None, extra_meta=()):
-    """load() plus its generated files in gen/: the map (<name>.bin, <name>_below.bin, <name>.json for the
-    tests), place_<name>.asm, talk_<name>_<letter>.asm, <name>_ids.inc and shared.inc. Adds 'sizes', the
+    """load() plus its generated files in gen/: the maps (<name>.bin, <name>_<room>.bin and <name>.json for
+    the tests, .pak as they go into the file), place_<name>.asm, talk_<name>_<letter>.asm, <name>_ids.inc and shared.inc. Adds 'sizes', the
     bytes of each person's dialogue block, and 'gen'."""
     p = load(name, root, extra_meta)
     gen = Path(gen or NL / 'gen')
     gen.mkdir(parents=True, exist_ok=True)
     m = p['map']
     files = []
-    for part, suffix in ((m['data'], ''), (m['below'], '_below')):
-        if part:
-            f = gen / f'{name}{suffix}.bin'
-            genfile.write(f, part)
-            files.append(f.relative_to(NL) if f.is_relative_to(NL) else f)
-        else:
-            files.append(None)
-    genfile.write(gen / f'{name}.json', json.dumps({k: v for k, v in m.items() if k not in ('data', 'below')}, indent=1) + '\n')
+    for part, suffix in ((m['data'], ''), *((r['data'], f"_{r['key'].lower()}") for r in p['rooms'])):
+        genfile.write(gen / f'{name}{suffix}.bin', part)
+        f = gen / f'{name}{suffix}.pak'
+        genfile.write(f, make_map.pack(part))
+        files.append(f.relative_to(NL) if f.is_relative_to(NL) else f)
+    genfile.write(gen / f'{name}.json', json.dumps({k: v for k, v in m.items() if k != 'data'}, indent=1) + '\n')
     genfile.write(gen / f'place_{name}.asm', _place_asm(p, files))
     genfile.write(gen / f'{name}_ids.inc', _ids(p))
     write_shared(root)

@@ -28,6 +28,7 @@ walk_init
         sta steps_done+1
         sta bumps
         sta glide_spr
+        sta way_wait
         rts
 
 ; walk_update: once per frame, after input_read
@@ -36,8 +37,12 @@ walk_update
         bpl .glide
         lda cur_dir
         bpl +
-        rts                     ; idle, nothing held
-+       tax
+        lda #0                  ; idle, nothing held
+        sta way_wait
+-       rts
++       ldx way_wait            ; just come through a way: not before the key is released
+        bne -
+        tax
         ; target cell = leader + delta, looked up in the map
         lda leader_x
         clc
@@ -131,12 +136,12 @@ on_step_end
         sta ex_turn             ; U starts over with what is around (examine.asm)
         jsr rad_update
         jsr squad_step          ; radiation, Maren's recovery, heal cooldown
-        jsr level_check         ; onto the open hatch / the stairs: the other level
+        jsr way_check           ; into a room or out of it (room.asm)
         jsr exit_check          ; onto an exit: another location
         jmp status_draw
 
-; cam_for_leader: (bcam_x, bcam_y) = clamp(leader - (LEADER_COL, LEADER_ROW)) to this level's
-; camera limits
+; cam_for_leader: (bcam_x, bcam_y) = clamp(leader - (LEADER_COL, LEADER_ROW)) to the camera
+; limits here
 cam_for_leader
         lda leader_x
         sec
@@ -164,48 +169,11 @@ cam_for_leader
 +       sta bcam_y
         rts
 
-; level_check: a step onto the open hatch takes the squad down to the basement's arrival cell, a step
-; onto the stairs up back to the yard beside the hatch (the location's down_x ...)
-!zone level_check
-level_check
-        lda has_basement
-        beq .out
-        lda underground
-        bne .up
-        lda #T_HATCH_OPEN
-        jsr on_tile
-        bcc .out
-        lda down_x
-        sta leader_x
-        lda down_y
-        sta leader_y
-        lda #1
-        sta underground
-        jsr travel
-        lda loc_descend
-        ldx loc_descend+1
-        jmp msg_set
-.up     lda #T_STAIRS_UP
-        jsr on_tile
-        bcc .out
-        lda up_x
-        sta leader_x
-        lda up_y
-        sta leader_y
-        lda #0
-        sta underground
-        jsr travel
-        lda loc_climb
-        ldx loc_climb+1
-        jmp msg_set
-.out    rts
-
-; travel: the squad is now at (leader_x, leader_y) on the level 'underground' says: the camera there,
-; and the view redrawn on screen A (display off meanwhile, as talk_leave does). Only called with the
+; travel: the squad is now at (leader_x, leader_y) of cur_room: the camera there, and the view redrawn on screen A (display off meanwhile, as talk_leave does). Only called with the
 ; leader standing still.
 !zone travel
 travel
-        jsr level_camera
+        jsr cam_set
         sei
         lda #D011_OFF
         sta VIC_CTRL1
@@ -220,20 +188,20 @@ travel
         cli
         rts
 
-; level_camera: for the squad at (leader_x, leader_y) on the level 'underground' says: that level's
-; camera limits, the camera, the leader sprite on the leader's cell, and rad_now
-!zone level_camera
-level_camera
+; cam_set: for the squad at (leader_x, leader_y) of cur_room: the camera limits there, the camera, the leader
+; sprite on the leader's cell, and rad_now
+!zone cam_set
+cam_set
         jsr rad_update
-        lda underground
+        lda cur_room
         beq .town
-        lda base_cam_x          ; pinned
+        lda #ROOM_CAM_X         ; a room is one screen
         sta cam_lo_x
         sta cam_hi_x
-        lda base_cam_y
+        lda #ROOM_CAM_Y
         sta cam_lo_y
         sta cam_hi_y
-        bne .limits             ; (row 48)
+        bne .limits
 .town   sta cam_lo_x
         sta cam_lo_y
         lda #CAM_MAX_X
@@ -284,11 +252,10 @@ level_camera
         sta spr_y
         rts
 
-cam_lo_x !byte 0                ; this level's camera limits
+cam_lo_x !byte 0                ; the camera limits here
 cam_hi_x !byte CAM_MAX_X
 cam_lo_y !byte 0
 cam_hi_y !byte CAM_MAX_Y
-underground !byte 0
 tv_hi    !byte 0
 
 ; sprite_step: move the leader sprite 1 px in glide_dir

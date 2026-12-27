@@ -111,6 +111,15 @@ place_enter
         jsr state_save          ; state.asm
         pla
         jsr place_load
+        lda loc_map
+        sta zp_src
+        lda loc_map+1
+        sta zp_src+1
+        lda #<map_data
+        sta zp_dst
+        lda #>map_data
+        sta zp_dst+1
+        jsr map_unpack
         lda loc_place
         cmp talk_place
         beq +
@@ -130,8 +139,8 @@ place_enter
 +       stx leader_x
         sty leader_y
         lda #0
-        sta underground
-        jsr level_camera
+        sta cur_room
+        jsr cam_set
         jsr people_init
         jsr town_back
         lda loc_arrive

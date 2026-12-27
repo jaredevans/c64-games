@@ -1,19 +1,19 @@
 """maps/<name>.txt -> the map's tile codes and everything placed on it (convert(), for make_place.py).
 
-Map file: 48 grid rows of 64 legend chars (the town), optionally 18 more (the basement, below the
-town in memory; walk.asm pins the camera there), then meta lines:
+Map file: 48 rows of 64 legend chars, then meta lines:
   start X Y                     leader's start cell (camera must not be clamped there)
   place X0 Y0 X1 Y1 NAME        inclusive rect; first match wins
   place * NAME                  default place (last)
   person LETTER X Y             a townsperson (LETTER from the place file's cast; sprites in cast order)
   wander LETTER X0 Y0 X1 Y1     that person wanders inside this inclusive box
-  down X Y / up X Y             basement only: where the squad lands going down the open hatch /
-                                coming up the stairs
-  bcam X                        basement only: the pinned camera's column (its row is 48)
   exit X0 Y0 X1 Y1 PLACE AX AY  a step into this inclusive rect leads to cell (AX, AY) of PLACE
 A place file can add person, wander, place and exit lines of its own.
 Legend: see LEGEND. '.' ground and '^' hot spot pick a variant by position; '@' cells form one 6x4
-rectangle that becomes the reactor dome."""
+rectangle that becomes the reactor dome.
+
+A room of that map is maps/<name>-<key>.txt (room()): 18 rows of 40 legend chars, one screen. The squad
+can only be in columns 1-37 of rows 2-15 (its sprite must stay clear of the border and the raster splits), and
+columns 0, 38 and 39 are dark ('X'), because the border covers them."""
 import sys
 from pathlib import Path
 
@@ -33,16 +33,16 @@ LEGEND = {
     ',': 'RUTS_H', "'": 'RUTS_V', '~': 'DITCH', 'Q': 'PIPE', 'Y': 'VALVE', 'H': 'HATCH',
     'f': 'FLOOR', 'U': 'STAIRS_UP', 'X': 'DARK', 'L': 'LAMP', 'a': 'VOSS_HEAD', 'b': 'VOSS_BODY',
 }
-BELOW = 18                              # basement rows
+ROOM_W, ROOM_H = 40, 18                 # a room: one screen
+MAX_RUN = 63                            # pack()
 
 
 def parse(name, extra=(), root=NL):
     lines = (Path(root) / 'maps' / f'{name}.txt').read_text().splitlines()
     n = next((i for i, ln in enumerate(lines) if len(ln) != W), len(lines))
     grid = lines[:n]
-    assert n in (H, H + BELOW), f'{name}: {n} grid rows, want {H} or {H + BELOW}'
-    meta = {'start': None, 'places': [], 'people': {}, 'wander': {}, 'down': None, 'up': None, 'bcam': None,
-            'exits': []}
+    assert n == H, f'{name}: {n} grid rows, want {H}'
+    meta = {'start': None, 'places': [], 'people': {}, 'wander': {}, 'exits': []}
     own = [f for f in (ln.split() for ln in extra) if f[0] == 'place']      # (first match wins: before the map's)
     for line in [*(' '.join(f) for f in own), *lines[n:], *(ln for ln in extra if ln.split()[0] != 'place')]:
         f = line.split()
@@ -58,10 +58,6 @@ def parse(name, extra=(), root=NL):
             meta['people'][f[1]] = (int(f[2]), int(f[3]))
         elif f[0] == 'wander':
             meta['wander'][f[1]] = [int(v) for v in f[2:6]]
-        elif f[0] in ('down', 'up'):
-            meta[f[0]] = [int(f[1]), int(f[2])]
-        elif f[0] == 'bcam':
-            meta['bcam'] = [int(f[1]), H]
         elif f[0] == 'exit':
             meta['exits'].append({'rect': [int(v) for v in f[1:5]], 'place': f[5], 'to': [int(f[6]), int(f[7])]})
         else:
@@ -70,8 +66,8 @@ def parse(name, extra=(), root=NL):
 
 
 def convert(name, cast=(), extra=(), root=NL):
-    """The map with its people: a dict of start, rows, data and below (tile codes), hot, places, people,
-    down, up, bcam and exits. 'cast' is make_place.py's list; 'extra' are more meta lines."""
+    """The map with its people: a dict of start, data (tile codes), hot, places, people and
+    exits. 'cast' is make_place.py's list; 'extra' are more meta lines."""
     codes = make_tiles.main()
     grid, m = parse(name, extra, root)
     out = bytearray()
@@ -84,8 +80,6 @@ def convert(name, cast=(), extra=(), root=NL):
             f'{name}: @ cells must form one 6x4 rectangle'
     for y, line in enumerate(grid):
         for x, ch in enumerate(line):
-            if ch == '^' and y >= H:
-                raise ValueError(f'{name} ({x},{y}): no hot spots in the basement')
             if ch == '.':
                 out.append(codes[f'GROUND{(x * 7 + y * 13) % 3}'])
             elif ch == '^':
@@ -115,15 +109,6 @@ def convert(name, cast=(), extra=(), root=NL):
                            'shape': c['shape'], 'box': m['wander'].get(letter)})
     assert set(m['people']) <= set(sprites), f'{name}: a person who is not in the cast'
 
-    below = out[W * H:]
-    out = out[:W * H]
-    has_below = bool(below)
-    assert has_below == all(m[k] is not None for k in ('down', 'up', 'bcam')), \
-        f'{name}: a basement needs down, up and bcam (and only a basement may have them)'
-    if has_below:
-        full = out + below
-        for k, (x, y) in (('down', m['down']), ('up', m['up'])):
-            assert full[y * W + x] < bb and (y >= H) == (k == 'down'), f'{name}: {k} cell {x},{y} is wrong'
     for e in m['exits']:
         x0, y0, x1, y1 = e['rect']
         assert 0 <= x0 <= x1 < W and 0 <= y0 <= y1 < H and all(
@@ -131,6 +116,57 @@ def convert(name, cast=(), extra=(), root=NL):
             f"{name}: exit {x0},{y0}-{x1},{y1} has a cell nobody can walk on"
         assert not (x0 <= sx <= x1 and y0 <= sy <= y1), f'{name}: the start is in an exit'
     assert len(m['exits']) <= 8 and len(m['places']) <= 16, f'{name}: at most 8 exits and 16 places'
-    return {'start': [sx, sy], 'rows': len(grid), 'data': bytes(out), 'below': bytes(below), 'people': people,
-            'places': m['places'], 'hot': hot, 'down': m['down'], 'up': m['up'], 'bcam': m['bcam'], 'exits': m['exits'],
+    return {'start': [sx, sy], 'data': bytes(out), 'people': people, 'places': m['places'], 'hot': hot, 'exits': m['exits'],
             'n_passable': codes['_n_passable'], 'n_blocked': codes['_n_blocked']}
+
+
+def room(name, key, root=NL):
+    """maps/<name>-<key>.txt -> its 18 rows as 64 tile codes each, dark to the right of the 40 drawn."""
+    path = Path(root) / 'maps' / f'{name}-{key.lower()}.txt'
+    if not path.exists():
+        raise ValueError(f'maps/{path.name}: there is no such file, and room {key} needs a map')
+    codes = make_tiles.main()
+    grid = path.read_text().splitlines()
+    if len(grid) != ROOM_H or any(len(ln) != ROOM_W for ln in grid):
+        raise ValueError(f'maps/{path.name}: a room is {ROOM_H} rows of {ROOM_W} characters')
+    out = bytearray()
+    for y, line in enumerate(grid):
+        for x, ch in enumerate(line):
+            if ch not in LEGEND:
+                raise ValueError(f'maps/{path.name} ({x},{y}): {ch!r} is nothing to be found indoors')
+            if x in (0, ROOM_W - 2, ROOM_W - 1) and ch != 'X':
+                raise ValueError(f'maps/{path.name} ({x},{y}): column {x} has to be dark (X)')
+            code = codes[LEGEND[ch]]
+            if code < make_tiles.BLOCK_BASE and not 2 <= y <= 15:
+                raise ValueError(f'maps/{path.name} ({x},{y}): open floor only in rows 2 to 15')
+            out.append(code)
+        out += bytes([codes['DARK']] * (W - ROOM_W))
+    return bytes(out)
+
+
+def pack(data):
+    """Map rows of 64 tiles, packed for the location file: a byte from 1 to 63 says how many times the next
+    one comes, 64 and up is one tile, 0 ends it. The three kinds of ground, which change from cell to cell
+    (convert()), all count as the first (room.asm map_unpack does the opposite of this)."""
+    ground = [make_tiles.main()[f'GROUND{i}'] for i in range(3)]
+    flat = bytes(ground[0] if c == ground[i % 3] else c for i, c in enumerate(data))    # (64 % 3 = 1: a row on is a cell on)
+    out, i = bytearray(), 0
+    while i < len(flat):
+        n = 1
+        while n < MAX_RUN and flat[i + n:i + n + 1] == flat[i:i + 1]:
+            n += 1
+        out += flat[i:i + 1] if n == 1 else bytes([n, flat[i]])
+        i += n
+    return bytes(out) + b'\0'
+
+
+def unpack(packed):
+    ground = make_tiles.main()['GROUND0']
+    out, i = bytearray(), 0
+    while packed[i]:
+        n = packed[i] if packed[i] <= MAX_RUN else 1
+        i += packed[i] <= MAX_RUN
+        for _ in range(n):
+            out.append(ground + len(out) % 3 if packed[i] == ground else packed[i])
+        i += 1
+    return bytes(out)

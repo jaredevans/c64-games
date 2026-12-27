@@ -2,10 +2,6 @@
 !source "hw.inc"
 !source "gen/tiles.inc"
 !source "locfmt.inc"
-* = map_data
-!binary "gen/testmap.bin"
-* = map_below
-!fill 1152, 0
 * = loc_magic
         !byte 'N', 'L', LOC_VERSION, PLACE_NO
 * = loc_words
@@ -16,14 +12,16 @@
         !byte 7, 20, 5, 19, 20, 13, 1, 16
 * = loc_arrive
         !word t_arrive
-* = loc_descend
-        !word t_none
-* = loc_climb
-        !word t_none
 * = loc_known_n
         !byte 2, 0, 1
 * = map_start_x
-        !byte 29, 19, 0, 0, 0, 0, 0, 0, 0
+        !byte 29, 19
+* = loc_map
+        !word t_map0
+* = room_n
+        !byte 0
+* = way_n
+        !byte 0
 * = place_last
         !byte 1
 * = place_x0
@@ -55,8 +53,8 @@
 * = end_cast
         !byte 255
 * = loc_data
-t_none !byte 0
 t_arrive !byte 20, 8, 5, 32, 19, 17, 21, 1, 4, 32, 1, 18, 18, 9, 22, 5, 19, 32, 15, 14, 32, 20, 8, 5, 32, 20, 5, 19, 20, 32, 13, 1, 16, 46, 0
+t_map0 !binary "gen/testmap.pak"
 t_area0 !byte 23, 5, 19, 20, 32, 19, 9, 4, 5, 32, 32, 32, 32, 32
 t_area1 !byte 20, 5, 19, 20, 32, 13, 1, 16, 32, 32, 32, 32, 32, 32
 t_words

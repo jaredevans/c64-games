@@ -2,10 +2,6 @@
 !source "hw.inc"
 !source "gen/tiles.inc"
 !source "locfmt.inc"
-* = map_data
-!binary "gen/testroad.bin"
-* = map_below
-!fill 1152, 0
 * = loc_magic
         !byte 'N', 'L', LOC_VERSION, PLACE_NO
 * = loc_words
@@ -16,14 +12,40 @@
         !byte 8, 20, 5, 19, 20, 18, 15, 1, 4
 * = loc_arrive
         !word t_arrive
-* = loc_descend
-        !word t_none
-* = loc_climb
-        !word t_none
 * = loc_known_n
         !byte 3, 0, 1, 16
 * = map_start_x
-        !byte 29, 19, 0, 0, 0, 0, 0, 0, 0
+        !byte 29, 19
+* = loc_map
+        !word t_map0
+* = room_n
+        !byte 1
+* = room_map_lo
+        !byte <t_map1
+* = room_map_hi
+        !byte >t_map1
+* = room_name_lo
+        !byte <t_room0
+* = room_name_hi
+        !byte >t_room0
+* = way_n
+        !byte 2
+* = way_from
+        !byte 0, 1
+* = way_x
+        !byte 29, 19
+* = way_y
+        !byte 41, 54
+* = way_to
+        !byte 1, 0
+* = way_tx
+        !byte 19, 29
+* = way_ty
+        !byte 55, 40
+* = way_say_lo
+        !byte <t_way0, <t_way1
+* = way_say_hi
+        !byte >t_way0, >t_way1
 * = place_last
         !byte 1
 * = place_x0
@@ -165,8 +187,12 @@
 * = end_cast
         !byte 255
 * = loc_data
-t_none !byte 0
 t_arrive !byte 20, 8, 5, 32, 19, 17, 21, 1, 4, 32, 9, 19, 32, 15, 14, 32, 20, 8, 5, 32, 20, 5, 19, 20, 32, 18, 15, 1, 4, 46, 0
+t_map0 !binary "gen/testroad.pak"
+t_map1 !binary "gen/testroad_shed.pak"
+t_room0 !byte 15, 12, 4, 32, 19, 8, 5, 4, 32, 32, 32, 32, 32, 32
+t_way0 !byte 20, 8, 5, 32, 19, 17, 21, 1, 4, 32, 19, 20, 5, 16, 19, 32, 9, 14, 20, 15, 32, 20, 8, 5, 32, 19, 8, 5, 4, 46, 0
+t_way1 !byte 20, 8, 5, 32, 19, 17, 21, 1, 4, 32, 19, 20, 5, 16, 19, 32, 15, 21, 20, 32, 15, 6, 32, 20, 8, 5, 32, 19, 8, 5, 4, 46, 0
 t_area0 !byte 23, 5, 19, 20, 32, 19, 9, 4, 5, 32, 32, 32, 32, 32
 t_area1 !byte 20, 5, 19, 20, 32, 13, 1, 16, 32, 32, 32, 32, 32, 32
 t_cast0 !byte 14, 15, 2, 15, 4, 25, 0

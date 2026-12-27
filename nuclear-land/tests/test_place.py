@@ -76,7 +76,7 @@ def main():
     check([c['letter'] for c in p['cast']] == list('hbtjopcv') and p['cast'][7]['tiles'] == ['VOSS_BODY', 'VOSS_HEAD'], 'the cast')
     check(make_place.place_list() == ['cinderhill'], 'Cinderhill is place 0, and the only one on the disk')
     size = len(make_disk.place_file(p, 0, {'cinderhill': 0})) - 2
-    check(0x6880 - 0x5800 < size <= 0xa200 - 0x5800, f'the location file fits ({size} bytes)')
+    check(3000 < size <= 0x9180 - 0x5800, f'the location file fits ({size} bytes)')
 
     broken('an unknown tile', 'beside VALVE', 'beside VALVES', 'VALVES')
     broken('someone who is not in the cast', 'person j once', 'person z once', 'person z')
@@ -85,7 +85,7 @@ def main():
     broken('a flag nobody sets', 'needs HATCH', 'needs flag OPENED', 'OPENED')
     broken('a 41-letter message', 'say rook: cart tracks lead to the storehouse', 'say ' + 'x' * 41, '41')
     broken('an 11-letter title', 'title CINDERHILL', 'title CINDERHILLS', 'CINDERHILLS')
-    broken('9 in the cast', 'cast v VOSS', 'cast w WALT colour 1\ncast v VOSS', '8 cast', line=17)
+    broken('9 in the cast', 'cast v VOSS', 'cast w WALT colour 1\ncast v VOSS', '8 cast', line=15)
     broken('17 spots', '; outside the back fence\n', 'use ROOK on ROAD\n  say x\n' * 13, '16 spots', line=False)
     broken('49 local words', 'known REACTOR VOSS', 'known REACTOR VOSS ' + ' '.join(f'W{chr(65 + i // 26)}{chr(65 + i % 26)}'
                                                                                  for i in range(18)), '49', line=False)
@@ -95,6 +95,32 @@ def main():
     broken('a spot that changes 86 cells or more', 'learn TRACKS', 'learn TRACKS\n  become ROAD_CRACK', '85', line=False,
            also=('use ROOK beside RUTS_H RUTS_V', 'use ROOK on ROAD'))
     broken('an unknown line', 'learn TRACKS', 'teach TRACKS', 'teach')
+
+    # rooms and ways
+    down = 'way 34 4 to BASEMENT 8 5\n'
+    broken('a 15-letter room name', 'room BASEMENT BASEMENT', 'room BASEMENT BASEMENT UNDERNEATH', '14')
+    broken('a room without a map', 'room BASEMENT BASEMENT', 'room BASEMENT BASEMENT\nroom ATTIC ATTIC', 'cinderhill-attic.txt', line=False)
+    broken('nine rooms', 'room BASEMENT BASEMENT', 'room BASEMENT BASEMENT' + ''.join(f'\nroom R{c} ROOM' for c in 'ABCDEFGH'), '8 rooms', line=False)
+    broken('a way from nowhere', down, 'way ATTIC 8 4 to BASEMENT 8 5\n', 'ATTIC')
+    broken('a way to nowhere', down, 'way 34 4 to ATTIC 8 5\n', 'ATTIC')
+    broken('a way out of a wall', down, 'way 40 40 to BASEMENT 8 5\n', 'never opens')
+    for why, to, word in (('a wall', '40 40', 'stand'), ('a hot spot', '7 5', 'hot'), ("Corwin's place", '30 40', 'CORWIN'),
+                          ("Pip's round", '10 24', 'PIP'), ('another way', '34 4', 'a way too'), ('off the map', '64 5', 'off the map')):
+        broken(f'a way into {why}', down, f'way 21 24 to {to}\n  say x\n' + down, word, line=False)
+    broken('a way without a message', '  say the squad climbs down into the dark.\n', '', 'no say', line=False)
+    broken('25 ways', down, ''.join(f'way {x} 24 to 32 26\n  say x\n' for x in range(21, 45) if x != 32) * 2 + down, '24 ways', line=False)
+    for why, old, new, word in (('17 rows', '\n', None, '18 rows'), ('an open edge', 'XXXXXX#', 'fXXXXX#', 'column 0'),
+                                ('a 41st column', 'XXXXXX#', 'XXXXXXX#', '40')):
+        with tempfile.TemporaryDirectory() as td:
+            f = copy_root(td) / 'maps' / 'cinderhill-basement.txt'
+            text = f.read_text()
+            f.write_text(text[text.index('\n') + 1:] if new is None else text.replace(old, new, 1))
+            try:
+                make_place.load('cinderhill', Path(td))
+            except ValueError as e:
+                check(word in str(e) and 'cinderhill-basement' in str(e), f'refused: a room with {why} ({e})')
+            else:
+                check(False, f'refused: a room with {why}')
 
     # exits are checked with every location at hand
     def exits(line, word):

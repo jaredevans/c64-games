@@ -44,7 +44,7 @@ spot_old
         ldx sp_i
         lda spot_say_lo,x
         ldy spot_say_hi,x
-        jsr .say
+        jsr msg_set_y
         ldx sp_i
         lda spot_learn,x
         cmp #$ff
@@ -57,7 +57,7 @@ spot_old
         ldx sp_i
         lda spot_again_lo,x
         ldy spot_again_hi,x
-        jsr .say
+        jsr msg_set_y
         sec
         rts
 .next   ldx sp_i
@@ -65,7 +65,10 @@ spot_old
         bne .spot
 .none   clc
         rts
-.say    pha
+
+; msg_set_y: msg_set for a text at Y:A (A = lo)
+msg_set_y
+        pha
         tya
         tax
         pla

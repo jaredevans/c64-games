@@ -40,10 +40,10 @@ D018_B      = ((SCREEN_B - VIC_BANK) / $400) << 4 | ((CHARSET - VIC_BANK) / $800
 
 ; ---- the location (place.asm; the header and tables are in locfmt.inc) ----
 LOC_BASE      = $5800           ; the program ends below it
-map_data      = LOC_BASE        ; 48 rows of 64 tile codes: the town
-map_below     = $6400           ; 18 more: the basement
-LOC_HDR       = $6880
-LOC_END       = $a200
+LOC_HDR       = LOC_BASE        ; the file: header, tables, texts and the packed maps
+LOC_END       = $9180
+map_data      = $9180           ; unpacked (room.asm): 48 rows of 64 tile codes, the town
+map_below     = $9d80           ; 18 more: the room the squad is in
 
 ; ---- the talk person's file (disk.asm talk_load), up to the VIC bank; tools/make_disk.py builds it ----
 TALK_BUF      = $a200           ; portrait: 2432 bitmap + 304 colour bytes

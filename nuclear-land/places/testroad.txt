@@ -34,3 +34,9 @@ kind SIGN
   ROOK a post in the ground.
 person k 30 18
 exit 25 19 25 19 cinderhill 6 41
+; a shed with a door each way (tests/test_rooms.py)
+room SHED OLD SHED
+way 29 41 to SHED 19 7
+  say the squad steps into the shed.
+way SHED 19 6 to 29 40
+  say the squad steps out of the shed.

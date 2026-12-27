@@ -2,9 +2,9 @@
 
 The squad starts where the first location's map says, knowing the words its place file says, and walks the
 real maps: walls, people and hot spots are in the way, and so are gates and hatches until their skill spot
-is used. Exits lead to the other locations, and shared words go along. The squad uses every spot, makes every find and asks
+is used. Ways lead into rooms and out again, exits to the other locations, and shared words go along. The squad uses every spot, makes every find and asks
 every topic it can, again and again until nothing new turns up. (Nothing it does ever closes a way, and
-every exit has to have a way back, so the order doesn't matter.) What is still shut then can never be opened.
+every way and exit has to have a way back, so the order doesn't matter.) What is still shut then can never be opened.
 
 Usage: python3 tools/solve_place.py [name ...]     prints the finds in order; without names it plays all of
 places/list.txt, with names only those, starting in the first"""
@@ -16,7 +16,7 @@ NL = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(NL / 'tools'))
 import make_place  # noqa: E402
 import make_tiles  # noqa: E402
-from make_map import W  # noqa: E402
+from make_map import H, ROOM_H, W  # noqa: E402
 
 
 class Unsolvable(ValueError):
@@ -27,13 +27,19 @@ def _sides(c):
     return [(c[0] + dx, c[1] + dy) for dx, dy in ((0, -1), (0, 1), (-1, 0), (1, 0))]
 
 
+def _cell(at):
+    """(room, x, y) -> the cell in the location's grid"""
+    return at[1], make_place.rows_of(at[0]) + at[2]
+
+
 class _Place:
     """One location as it is by now: the map with its changes, the words of its own and the flags."""
 
     def __init__(self, p, shared):
         m = p['map']
         self.p, self.name = p, p['name']
-        self.grid = bytearray(m['data'] + m['below'])
+        self.grid = bytearray(p['grid'])        # the town, then its rooms: 18 rows each
+        self.ways = {_cell(w['from']): _cell(w['to']) for w in p['ways']}
         self.words = set(p['keywords'][make_place.SHARED_N:])
         self.known = {p['keywords'][i] for i in p['known_ids']} & self.words
         self.shared, self.flags = shared, set()
@@ -47,12 +53,12 @@ class _Place:
 
     def ahead(self, c):
         """The cells one step from cell c, before asking whether anything is in the way."""
-        m, t, code = self.p['map'], self.p['tiles'], self.grid[c[1] * W + c[0]]
-        if m['down'] and code == t['HATCH_OPEN']:
-            return [tuple(m['down'])]
-        if m['down'] and code == t['STAIRS_UP']:
-            return [tuple(m['up'])]
-        return _sides(c)
+        return [self.ways[c]] if c in self.ways else _sides(c)
+
+    def where(self, c):
+        """A cell as the place file has it: with its room."""
+        room = (c[1] - H) // ROOM_H + 1 if c[1] >= H else 0
+        return f"{self.p['rooms'][room - 1]['key']} {c[0]} {c[1] - make_place.rows_of(room)}" if room else f'{c[0]} {c[1]}'
 
     def free(self, c):
         i = c[1] * W + c[0]
@@ -76,7 +82,7 @@ class _Place:
 
 def _reach(world, place, cell):
     """Where the squad can get from this cell without crossing radiation: {place: cells}, and the cells it
-    arrives on through exits. Exits to locations that aren't being played lead nowhere."""
+    arrives on through ways and exits. Exits to locations that aren't being played lead nowhere."""
     seen, arrivals, todo = {n: set() for n in world}, set(), deque([(place, cell)])
     seen[place].add(cell)
     while todo:
@@ -88,6 +94,7 @@ def _reach(world, place, cell):
             arrivals.update(ahead)
         else:
             ahead = [(name, n) for n in w.ahead(c) if w.free(n)]
+            arrivals.update(ahead if c in w.ways else ())
         for name, n in ahead:
             if n not in seen[name]:
                 seen[name].add(n)
@@ -130,9 +137,9 @@ def solve(names=None, root=NL):
     while progress:
         progress = False
         reach, arrivals = _reach(world, *start)
-        for name, cell in sorted(arrivals):
+        for name, cell in sorted(arrivals, key=lambda a: (a[1] in world[a[0]].ways.values(), a)):
             if start[1] not in _reach(world, name, cell)[0][start[0]]:
-                raise Unsolvable(f"{' '.join(names)}: {name} {cell[0]} {cell[1]}, where an exit leads: there is no way back")
+                raise Unsolvable(f"{' '.join(names)}: {name} {world[name].where(cell)}, where {'a way' if cell in world[name].ways.values() else 'an exit'} leads: there is no way back")
         for name, w in world.items():
             p, seen = w.p, reach[name]
             for s in list(w.spots):

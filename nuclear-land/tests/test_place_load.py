@@ -19,10 +19,8 @@ def rows(text):
 def town(prg):
     lab = vice.labels(prg)
     vice.check(lab['PROG_END'] <= 0x5800, f"the program ends at ${lab['PROG_END']:04x}, below the location")
-    mp, below, place, at = vice.memread(prg, 0x5800, 3072, wait_s=4.0, extra_reads=[
-        (4.0, 0x6400, 1152), (4.0, lab['loc_place'], 1), (4.0, lab['leader_x'], 2)])
-    vice.check(mp == MAP and below == (vice.NL / 'gen/cinderhill_below.bin').read_bytes()
-               and place[0] == 0 and list(at) == [32, 24], 'Cinderhill is loaded and the squad stands at its start')
+    mp, place, at = vice.reads_once_started(prg, [(0, lab['map_data'], 3072), (0, lab['loc_place'], 1), (0, lab['leader_x'], 2)])
+    vice.check(mp == MAP and place[0] == 0 and list(at) == [32, 24], 'Cinderhill is loaded and the squad stands at its start')
 
 
 def no_disk(prg):
@@ -39,7 +37,7 @@ def no_disk(prg):
 def load_fails(prg):
     lab = vice.labels(prg)
     frames, tries, mp = vice.memread(prg, lab['frame_count'], 2, wait_s=8.0, extra_reads=[
-        (8.0, lab['place_loads'], 1), (8.0, 0x5800, 3072)])
+        (8.0, lab['place_loads'], 1), (8.0, lab['map_data'], 3072)])
     vice.check(any(frames) and tries[0] == 3 and mp == MAP,
                f'two failed loads, a key each time, then the game starts ({tries[0]} tries)')
 

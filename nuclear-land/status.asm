@@ -34,7 +34,13 @@ status_init
 ; status_draw: place name + meter for (leader_x, leader_y). Clobbers A, X, Y, zp_src, zp_tmp.
 !zone status_draw
 status_draw
-        ldx #0                  ; first place rect containing the leader (the last one is the map)
+        ldx cur_room            ; a room has a name of its own
+        beq .town
+        lda room_name_lo-1,x
+        sta zp_src
+        lda room_name_hi-1,x
+        bne .name
+.town   ldx #0                  ; first place rect containing the leader (the last one is the map)
 -       lda leader_x
         cmp place_x0,x
         bcc .next
@@ -53,7 +59,7 @@ status_draw
 .found  lda place_name_lo,x
         sta zp_src
         lda place_name_hi,x
-        sta zp_src+1
+.name   sta zp_src+1
         ldx loc_title_len
         ldy #0
 -       lda (zp_src),y
@@ -89,7 +95,7 @@ rad_update
         rts
 
 ; rad_at: A = radiation level at cell (zp_tmp, zp_row): 8 on a hot spot, 2 less per cell of distance to
-; the nearest one (a diagonal is one step), so only the 7x7 cells around it matter. 0 in the basement
+; the nearest one (a diagonal is one step), so only the 7x7 cells around it matter. 0 in a room
 ; (rows MAP_H and up). About 2300 cycles. Keeps X, zp_tmp and zp_row. Clobbers Y, zp_src.
 RAD_REACH = 3
 !zone rad_at
@@ -164,7 +170,7 @@ rd_best  !byte 0
 rad_now  !byte 0
 
 !ifdef RADTEST {
-; radtest_run: rad_at for every map row (town and basement) into $9000 (tests/test_radiation_field.py)
+; radtest_run: rad_at for every map row (town and room) into $9000 (tests/test_radiation_field.py)
 !zone radtest
 radtest_run
         lda #<$9000

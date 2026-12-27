@@ -3,7 +3,6 @@
   32,
   24
  ],
- "rows": 66,
  "people": [
   {
    "letter": "h",
@@ -157,15 +156,6 @@
    ]
   },
   {
-   "name": "BASEMENT",
-   "rect": [
-    0,
-    48,
-    63,
-    65
-   ]
-  },
-  {
    "name": "TOWN SQUARE",
    "rect": null
   }
@@ -267,18 +257,6 @@
    47,
    32
   ]
- ],
- "down": [
-  20,
-  53
- ],
- "up": [
-  35,
-  4
- ],
- "bcam": [
-  12,
-  48
  ],
  "exits": [],
  "n_passable": 22,

@@ -1,9 +1,12 @@
 ; Nuclear Land - a location in memory: the file "PLACE <n>" (tools/make_place.py builds it, place.asm
-; loads it to LOC_BASE). The map comes first (hw.inc: map_data, map_below), then this header with its
-; fixed-size tables, then the texts, lists and local words the header points to, at most to LOC_END.
+; loads it to LOC_BASE): this header with its fixed-size tables, then the texts, lists, local words and
+; packed maps the header points to, at most to LOC_END. The maps are unpacked to map_data and map_below
+; (hw.inc, room.asm).
 ; The engine and the place files share this list of addresses.
 
-LOC_VERSION   = 2
+LOC_VERSION   = 3
+LOC_ROOMS     = 8               ; rooms, of 18 x 40 cells each
+LOC_WAYS      = 24              ; steps from one to another
 LOC_AREAS     = 16              ; named areas for the status line
 LOC_PEOPLE    = 7               ; townspeople with a sprite
 LOC_CAST      = 8               ; everyone who can be talked to
@@ -24,22 +27,14 @@ loc_word_n    = loc_words + 2
 loc_title_len = loc_word_n + 1
 loc_title     = loc_title_len + 1               ; 10 screen codes
 loc_arrive    = loc_title + 10                  ; -> message on arriving
-loc_descend   = loc_arrive + 2                  ; -> ... on going down to the basement
-loc_climb     = loc_descend + 2                 ; -> ... and back up
-loc_known_n   = loc_climb + 2                   ; the words the squad knows on arriving for the first time
+loc_map       = loc_arrive + 2                  ; -> the packed map of the town
+loc_known_n   = loc_map + 2                   ; the words the squad knows on arriving for the first time
 loc_known     = loc_known_n + 1
 
 ; the map
 map_start_x   = loc_known + LOC_KNOWN
 map_start_y   = map_start_x + 1
-has_basement  = map_start_y + 1
-down_x        = has_basement + 1                ; stepping onto the open hatch leads here
-down_y        = down_x + 1
-up_x          = down_y + 1                      ; ... and onto the stairs here
-up_y          = up_x + 1
-base_cam_x    = up_y + 1                        ; the camera underground (pinned)
-base_cam_y    = base_cam_x + 1
-place_last    = base_cam_y + 1                  ; index of the last area (it covers everything)
+place_last    = map_start_y + 1                  ; index of the last area (it covers everything)
 place_x0      = place_last + 1
 place_y0      = place_x0 + LOC_AREAS
 place_x1      = place_y0 + LOC_AREAS
@@ -47,8 +42,25 @@ place_y1      = place_x1 + LOC_AREAS
 place_name_lo = place_y1 + LOC_AREAS            ; -> 14 screen codes
 place_name_hi = place_name_lo + LOC_AREAS
 
+; rooms, numbered from 1 (index 0 is room 1), and ways: a step onto cell (way_x, way_y) of way_from leads to
+; (way_tx, way_ty) of way_to. 0 is the town. Rows in a room count from MAP_H.
+room_n        = place_name_hi + LOC_AREAS
+room_map_lo   = room_n + 1                      ; -> packed map
+room_map_hi   = room_map_lo + LOC_ROOMS
+room_name_lo  = room_map_hi + LOC_ROOMS         ; -> 14 screen codes
+room_name_hi  = room_name_lo + LOC_ROOMS
+way_n         = room_name_hi + LOC_ROOMS
+way_from      = way_n + 1
+way_x         = way_from + LOC_WAYS
+way_y         = way_x + LOC_WAYS
+way_to        = way_y + LOC_WAYS
+way_tx        = way_to + LOC_WAYS
+way_ty        = way_tx + LOC_WAYS
+way_say_lo    = way_ty + LOC_WAYS               ; -> message
+way_say_hi    = way_say_lo + LOC_WAYS
+
 ; townspeople
-people_n      = place_name_hi + LOC_AREAS
+people_n      = way_say_hi + LOC_WAYS
 people_x0     = people_n + 1
 people_y0     = people_x0 + LOC_PEOPLE
 people_col    = people_y0 + LOC_PEOPLE

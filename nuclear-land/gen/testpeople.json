@@ -3,7 +3,6 @@
   29,
   19
  ],
- "rows": 48,
  "people": [
   {
    "letter": "a",
@@ -58,9 +57,6 @@
    21
   ]
  ],
- "down": null,
- "up": null,
- "bcam": null,
  "exits": [],
  "n_passable": 22,
  "n_blocked": 52

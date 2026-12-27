@@ -2,10 +2,6 @@
 !source "hw.inc"
 !source "gen/tiles.inc"
 !source "locfmt.inc"
-* = map_data
-!binary "gen/cinderhill.bin"
-* = map_below
-!binary "gen/cinderhill_below.bin"
 * = loc_magic
         !byte 'N', 'L', LOC_VERSION, PLACE_NO
 * = loc_words
@@ -16,28 +12,54 @@
         !byte 10, 3, 9, 14, 4, 5, 18, 8, 9, 12, 12
 * = loc_arrive
         !word t_arrive
-* = loc_descend
-        !word t_descend
-* = loc_climb
-        !word t_climb
 * = loc_known_n
         !byte 4, 0, 1, 16, 17
 * = map_start_x
-        !byte 32, 24, 1, 20, 53, 35, 4, 12, 48
+        !byte 32, 24
+* = loc_map
+        !word t_map0
+* = room_n
+        !byte 1
+* = room_map_lo
+        !byte <t_map1
+* = room_map_hi
+        !byte >t_map1
+* = room_name_lo
+        !byte <t_room0
+* = room_name_hi
+        !byte >t_room0
+* = way_n
+        !byte 2
+* = way_from
+        !byte 0, 1
+* = way_x
+        !byte 34, 8
+* = way_y
+        !byte 4, 52
+* = way_to
+        !byte 1, 0
+* = way_tx
+        !byte 8, 35
+* = way_ty
+        !byte 53, 4
+* = way_say_lo
+        !byte <t_way0, <t_way1
+* = way_say_hi
+        !byte >t_way0, >t_way1
 * = place_last
-        !byte 10
+        !byte 9
 * = place_x0
-        !byte 22, 22, 1, 1, 1, 44, 13, 36, 44, 0, 0
+        !byte 22, 22, 1, 1, 1, 44, 13, 36, 44, 0
 * = place_y0
-        !byte 2, 14, 2, 8, 31, 2, 31, 31, 29, 48, 0
+        !byte 2, 14, 2, 8, 31, 2, 31, 31, 29, 0
 * = place_x1
-        !byte 43, 43, 20, 20, 12, 62, 35, 43, 62, 63, 63
+        !byte 43, 43, 20, 20, 12, 62, 35, 43, 62, 63
 * = place_y1
-        !byte 13, 16, 7, 30, 45, 28, 45, 45, 45, 65, 65
+        !byte 13, 16, 7, 30, 45, 28, 45, 45, 45, 47
 * = place_name_lo
-        !byte <t_area0, <t_area1, <t_area2, <t_area3, <t_area4, <t_area5, <t_area6, <t_area7, <t_area8, <t_area9, <t_area10
+        !byte <t_area0, <t_area1, <t_area2, <t_area3, <t_area4, <t_area5, <t_area6, <t_area7, <t_area8, <t_area9
 * = place_name_hi
-        !byte >t_area0, >t_area1, >t_area2, >t_area3, >t_area4, >t_area5, >t_area6, >t_area7, >t_area8, >t_area9, >t_area10
+        !byte >t_area0, >t_area1, >t_area2, >t_area3, >t_area4, >t_area5, >t_area6, >t_area7, >t_area8, >t_area9
 * = people_n
         !byte 7
 * = people_x0
@@ -155,10 +177,12 @@
 * = end_open
         !word t_end_open
 * = loc_data
-t_none !byte 0
 t_arrive !byte 20, 8, 5, 32, 19, 17, 21, 1, 4, 32, 1, 18, 18, 9, 22, 5, 19, 32, 9, 14, 32, 3, 9, 14, 4, 5, 18, 8, 9, 12, 12, 46, 0
-t_descend !byte 20, 8, 5, 32, 19, 17, 21, 1, 4, 32, 3, 12, 9, 13, 2, 19, 32, 4, 15, 23, 14, 32, 9, 14, 20, 15, 32, 20, 8, 5, 32, 4, 1, 18, 11, 46, 0
-t_climb !byte 20, 8, 5, 32, 19, 17, 21, 1, 4, 32, 3, 12, 9, 13, 2, 19, 32, 2, 1, 3, 11, 32, 21, 16, 32, 9, 14, 20, 15, 32, 20, 8, 5, 32, 25, 1, 18, 4, 46, 0
+t_map0 !binary "gen/cinderhill.pak"
+t_map1 !binary "gen/cinderhill_basement.pak"
+t_room0 !byte 2, 1, 19, 5, 13, 5, 14, 20, 32, 32, 32, 32, 32, 32
+t_way0 !byte 20, 8, 5, 32, 19, 17, 21, 1, 4, 32, 3, 12, 9, 13, 2, 19, 32, 4, 15, 23, 14, 32, 9, 14, 20, 15, 32, 20, 8, 5, 32, 4, 1, 18, 11, 46, 0
+t_way1 !byte 20, 8, 5, 32, 19, 17, 21, 1, 4, 32, 3, 12, 9, 13, 2, 19, 32, 2, 1, 3, 11, 32, 21, 16, 32, 9, 14, 20, 15, 32, 20, 8, 5, 32, 25, 1, 18, 4, 46, 0
 t_area0 !byte 18, 5, 1, 3, 20, 15, 18, 32, 25, 1, 18, 4, 32, 32
 t_area1 !byte 18, 5, 1, 3, 20, 15, 18, 32, 7, 1, 20, 5, 32, 32
 t_area2 !byte 15, 12, 4, 32, 12, 15, 20, 19, 32, 32, 32, 32, 32, 32
@@ -168,8 +192,7 @@ t_area5 !byte 3, 1, 18, 1, 22, 1, 14, 32, 3, 1, 13, 16, 32, 32
 t_area6 !byte 20, 15, 23, 14, 32, 8, 1, 12, 12, 32, 32, 32, 32, 32
 t_area7 !byte 19, 20, 15, 18, 5, 8, 15, 21, 19, 5, 32, 32, 32, 32
 t_area8 !byte 7, 18, 5, 5, 14, 8, 15, 21, 19, 5, 32, 32, 32, 32
-t_area9 !byte 2, 1, 19, 5, 13, 5, 14, 20, 32, 32, 32, 32, 32, 32
-t_area10 !byte 20, 15, 23, 14, 32, 19, 17, 21, 1, 18, 5, 32, 32, 32
+t_area9 !byte 20, 15, 23, 14, 32, 19, 17, 21, 1, 18, 5, 32, 32, 32
 t_cast0 !byte 8, 5, 19, 16, 5, 18, 0
 t_cast1 !byte 23, 1, 18, 4, 5, 14, 32, 2, 18, 1, 14, 4, 20, 0
 t_cast2 !byte 20, 1, 13, 19, 9, 14, 0
