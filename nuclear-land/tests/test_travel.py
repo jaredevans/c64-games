@@ -74,7 +74,7 @@ def back_home(st, loads=3):
         m[y * 64 + x] = code
     check(st['map_data'] == list(m) and m[13 * 64 + 32] == t['ROAD_LANE_V'], 'the gate still stands open')
     check(view(st, m), 'the screen shows the map')
-    done = sum(1 << (1 + i) for i in (0, 3, 4)) | 1
+    done = sum(1 << (len(TOWN['flags']) + i) for i in (0, 3, 4)) | 1 << TOWN['flags'].index('TREATED')
     check(st['loc_flags'] == list(done.to_bytes(8, 'little')), f"gate, TREATED and tracks are done {st['loc_flags']}")
     check(st['asked'] == bits(TOWN, 'b', ['GATE']) and st['met'] == met(TOWN, 'b') and not any(st['held']), 'Brandt was asked about GATE')
     gate = TOWN['people']['b']['topics']['GATE']['reveals']

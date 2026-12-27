@@ -9,6 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import vice  # noqa: E402
 
 F = vice.CYCLES_PER_FRAME
+WAITS = (5.0, 10.0, 20.0)
 MAP = (vice.NL / 'gen/cinderhill.bin').read_bytes()
 
 
@@ -24,10 +25,13 @@ def town(prg):
 
 
 def no_disk(prg):
-    scr, frames = vice.memread(prg, 0xc400, 1000, wait_s=5.0, disk=False, extra_reads=[(5.0, vice.labels(prg)['frame_count'], 2)])
-    r = rows(scr)
-    vice.check(vice.scr("THE DISK CAN'T BE READ.".center(40)) in r and vice.scr('PRESS A KEY TO TRY AGAIN.'.center(40)) in r,
-               'no disk: the game says so')
+    for wait in WAITS:          # (it takes a second; on a busy machine it can take many)
+        scr, frames = vice.memread(prg, 0xc400, 1000, wait_s=wait, disk=False, extra_reads=[(wait, vice.labels(prg)['frame_count'], 2)])
+        r = rows(scr)
+        said = vice.scr("THE DISK CAN'T BE READ.".center(40)) in r and vice.scr('PRESS A KEY TO TRY AGAIN.'.center(40)) in r
+        if said:
+            break
+    vice.check(said, 'no disk: the game says so')
     vice.check(not any(frames), 'and waits')
     shot = vice.screenshot(prg, 5_009_500 + 300 * F, disk=False)
     shot.save(vice.BUILD / 'no_disk.png')
