@@ -52,7 +52,7 @@ def main():
     if fast and slow:
         print(f'   (a stock 1541 takes about {(slow - fast) / 50:.1f} s to load a talk file)')
         # while it loads: "you approach hesper..." on row 11 of an otherwise empty text screen
-        charset = vice.memread(prg, 0xc800, 512, wait_s=3.0)            # the walking charset
+        charset, = vice.reads_once_started(prg, [(0, 0xc800, 512)])      # the walking charset
         line = vice.scr('        YOU APPROACH HESPER...'.ljust(40))
         want_screen = [[0] * 320 for _ in range(200)]
         for y in range(8):

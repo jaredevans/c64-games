@@ -13,20 +13,19 @@ def expect(lab, place, rad, title='CINDERHILL'):
 
 
 def both_rows(prg, row, wait_s):
-    a, b = vice.memread(prg, 0xc000 + row * 40, 40, wait_s=wait_s, extra_reads=[(wait_s, 0xc400 + row * 40, 40)])
-    return a, b
+    return vice.reads_once_started(prg, [(wait_s, 0xc000 + row * 40, 40), (wait_s, 0xc400 + row * 40, 40)])
 
 
 def main():
     prg = vice.build()
     lab = vice.labels(prg)
-    a, b = both_rows(prg, 0, 4.0)
+    a, b = both_rows(prg, 0, 1.0)
     want = expect(lab, 'TOWN SQUARE', 0)
     vice.check(a == want and b == want, f'Cinderhill start: row 0 = {a!r}')
 
     prg = vice.build({'TESTMAP': 1})     # start (29,19) is outside WEST SIDE (x <= 19): the place
     lab = vice.labels(prg)                # lookup must use the real start, not the cell (0,0)
-    a, b = both_rows(prg, 0, 4.0)
+    a, b = both_rows(prg, 0, 1.0)
     want = expect(lab, 'TEST MAP', 0, 'TESTMAP')
     vice.check(a == want and b == want, f'test map start (29,19): row 0 = {a!r}')
 
