@@ -71,6 +71,30 @@ def slot():
         time.sleep(0.05)
 
 
+def _cpu_seconds(proc):
+    """The processor time that `proc` (the leader of its process group) and its children have had."""
+    total = 0.0
+    for line in subprocess.run(['ps', '-axo', 'pgid=,time='], capture_output=True, text=True).stdout.splitlines():
+        group, used = line.split()
+        if int(group) == proc.pid:
+            secs = 0.0
+            for part in used.replace('-', ':').split(':'):
+                secs = secs * 60 + float(part)
+            total += secs
+    return total
+
+
+def _let_run(proc, seconds, t0, cpu0=0.0):
+    """Wait until `seconds` have passed since t0 and the emulator has had as much processor time since cpu0: on a
+    busy machine seconds alone say little about how far the game is. Gives up after 20 times as long."""
+    time.sleep(max(0, seconds - (time.time() - t0)))
+    while proc.poll() is None and time.time() - t0 < 20 * seconds:
+        missing = seconds - (_cpu_seconds(proc) - cpu0)
+        if missing <= 0:
+            break
+        time.sleep(max(0.05, missing / 2))
+
+
 def _tag(defines):
     return '_'.join(f'{k}{v}' for k, v in sorted(defines.items())) or 'normal'
 
@@ -244,7 +268,7 @@ def _recv_exact(s, n):
 
 @slot()
 def memread(prg, addr, length, wait_s=4.0, warp=True, port=None, extra_reads=(), extra=(), disk=True):
-    """Launch VICE with the binary monitor, let `prg` run `wait_s` seconds, then read memory.
+    """Launch VICE with the binary monitor, let `prg` run `wait_s` seconds (_let_run), then read memory.
 
     Returns bytes for (addr, length); if `extra_reads` is a list of (wait_s, addr, length) the
     function returns a list of byte strings, one per read, taken at those later times."""
@@ -294,7 +318,7 @@ def memread(prg, addr, length, wait_s=4.0, warp=True, port=None, extra_reads=(),
         plan = [(wait_s, addr, length)] + list(extra_reads)
         results = []
         for (w, a, n) in plan:
-            time.sleep(max(0, w - (time.time() - t0)))
+            _let_run(proc, w, t0)
             for attempt in range(2):
                 s = connect()
                 try:
@@ -372,9 +396,9 @@ def break_reads(prg, addr, hits, regions, after=(), port=None, timeout=120):
             wait_for(0x62)                                                   # stopped at the checkpoint
             got.append([get(a, n) for a, n in regions])
             send(0xaa)
-        later, t0 = [], time.time()
+        later, t0, cpu0 = [], time.time(), _cpu_seconds(proc) if after else 0.0
         for w, a, n in after:
-            time.sleep(max(0, w - (time.time() - t0)))
+            _let_run(proc, w, t0, cpu0)
             later.append(get(a, n))
             send(0xaa)
         s.close()
