@@ -62,7 +62,7 @@ another run.
 - **Sprite multiplexer** — a sorted, raster-driven multiplexer drives 16 virtual sprites from the
   C64's 8 hardware sprites (player bullets, enemies, enemy bullets, the pickup), next to the player's own.
 - **Stages that get harder** — every boss kill starts a new stage: faster enemies, shorter gaps, more
-  and better-aimed fire, tougher waves and a stronger boss, up to stage 8 (later stages stay at that
+  and faster fire, tougher waves and a stronger boss, up to stage 8 (later stages stay at that
   level). All of it is set by the `lv*` tables in `scroll.asm`, one column per stage.
 - **Formations** — 16 waves in six shapes (lines, arrowheads, walls, staircases, pincers), picked at
   random from the eight that suit the stage. Shape and color tell you how an enemy moves:
@@ -73,6 +73,9 @@ another run.
   Touching it costs a ship (or your shield) and it stops every shot, so it is cover too. Enemies fly
   around it, and it ends before the boss arrives. Each stage's landscape is a short script of
   heights (`tsData` in `scroll.asm`), easy to change.
+- **Turrets** — guns on the floor and the ceiling, on the machinery and from stage 2 also next to the
+  pods. The barrel follows you, and it keeps firing after you have passed. One hit destroys a turret:
+  50 points times the multiplier, and it counts for the combo. Like the rock, it is deadly to touch.
 - **Your ship** tilts when it climbs or dives, and its engine flame flickers.
 - **Combo multiplier** — every 4 kills raise the multiplier in the status bar by one, up to x5. It
   applies to everything you score, including the 1,000-point boss bonus. It ends when you lose a ship
@@ -85,8 +88,9 @@ another run.
 - **Animated multicolor sprites** — two frames for every enemy, separate shots and beam, four pickups,
   and a three-stage explosion for enemies, the boss and your own ship. In `scroll.asm` each one is drawn as
   text next to its bytes.
-- **Aimed fire** — enemies shoot at where you are; early stages mix in straight shots. Enemies that
-  are very close or already behind you hold their fire.
+- **Aimed fire** — every enemy shot flies straight at the place where you are when it is fired, in any
+  direction. Enemies that have already passed you shoot back at you; those bullets are slower. Only
+  enemies that are very close hold their fire. The boss aims its volleys and fans the same way.
 - **Collisions, lives & respawn** — bullet-vs-enemy and enemy-vs-player hit detection, a life system
   with an invulnerable respawn, and a game-over reset.
 - **HUD / score panel** — a static two-row status bar (score, multiplier, powers, ships left, stage, and
@@ -133,6 +137,8 @@ of `scroll.asm` — identical code (it assembles to the same binary), with every
   is drawn over the stars before it scrolls in. Its limits go into a 64-entry ring that all collision
   tests read. Rock uses the two shared background colors, and color RAM (fixed per row, so it never
   has to scroll) adds the glow of pods and lamps.
+- **Turrets** are part of the scrolling picture (2x2 characters), so they use none of the sprites. The
+  ring marks their columns, which is how a shot finds out that it hit one.
 - **Audio:** a frame-rate music player owns SID voices V1 (lead) and V2 (bass); V3 is shared —
   drums normally, stolen by the SFX sweep engine while an effect plays (the drum stream keeps
   advancing silently so the beat never drifts). Music code + note data live at `$4000`, outside

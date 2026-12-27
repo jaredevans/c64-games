@@ -206,6 +206,7 @@ main_loop
         jsr player_update
         jsr spawn_enemies
         jsr enemy_fire
+        jsr turrets
         jsr boss_update
         jsr update_enemies
         jsr update_enemy_bullets
@@ -2174,6 +2175,7 @@ inject_color_column
 ; =====================================================================
 advance_map
         jsr terr_visible
+        jsr tu_draw
         ; advance zp_map by 25 (one column), wrap at map_end
         clc
         lda zp_map
@@ -3412,6 +3414,7 @@ sfxRelease  !fill 3,0          ; control-reg value with gate cleared (note-off)
 sidbase_lo  !byte $00,$07,$0e  ; SID voice base low bytes (high byte $d4)
 trTop       !fill 64,0         ; terrain ring: first free line per column (0 = no ceiling)
 trBot       !fill 64,255       ; first solid line below it (255 = no floor)
+trTur       !fill 64,0         ; turret in this column: 1, 2 ceiling (left, right half), 3, 4 floor
 !if * > BUF_B { !error "variables run into BUF_B" }
 
 ; =====================================================================
@@ -3956,8 +3959,8 @@ lvSpeed     !byte   4,  4,  4,  5,  5,  6,  7,  8   ; enemy speed in HALF pixels
 lvGap       !byte 115,102, 90, 78, 68, 58, 50, 44   ; frames between formations
 lvWaves     !byte   5,  6,  6,  7,  7,  8,  8,  9   ; formations before the boss
 lvWaveLo    !byte   0,  1,  2,  4,  6,  8,  8,  8   ; first of the 8 waves this stage picks from
-lvFire      !byte  88, 74, 62, 52, 44, 37, 30, 24   ; frames between enemy shots
-lvAimMask   !byte   3,  1,  1,  0,  0,  0,  0,  0   ; shotCount AND this = 0 -> aimed (3 = every 4th shot, 0 = all)
+lvFire      !byte 205,190,160,132,106, 84, 68, 54   ; frames between enemy shots
+lvTurret    !byte 255,250,235,212,186,160,136,116   ; frames between the shots of a turret
 lvBulSpd    !byte   3,  3,  3,  3,  4,  4,  5,  5   ; enemy bullet speed (keep above enemy speed)
 lvBossHP    !byte  10, 13, 17, 20, 23, 25, 27, 28   ; boss hit points (max 28 = full HUD bar)
 lvBossRate  !byte  78, 69, 59, 51, 44, 38, 32, 28   ; frames between boss attacks
@@ -4007,7 +4010,9 @@ wvPattern   !byte PAT_SINE    ,PAT_STRAIGHT,PAT_STRAIGHT,PAT_STRAIGHT
 
 CHG_PAUSE   = 40                ; frames a charger blinks before rushing
 CHG_SPEED   = 6                 ; charger rush speed (pixels/frame)
-FIRE_MIN_DX = 48                ; enemies closer than this (or behind you) hold fire
+FIRE_MIN    = 96                ; an enemy closer than this (both ways) holds its fire
+FIRE_BACK   = 64                ; the same for one that has passed the player
+BACK_SPD    = 2                 ; bullet speed toward the right (they come from behind)
 STAGE_FLASH = 100               ; frames the STAGE label blinks at a stage start
 STAGE_COL   = 31                ; HUD column of "STAGE nn" (row 0)
 
@@ -4056,16 +4061,25 @@ rngSeed     !byte 1             ; random number state, never 0
 frameCnt    !byte 0             ; frame counter for half-pixel speeds
 enemyStep   !byte 0             ; pixels enemies move this frame
 ueStep      !byte 0             ; scratch for ue_left
-shotCount   !byte 0             ; enemy shots fired, picks aimed vs straight
+aimBusy     !byte 0             ; an enemy has aimed in this frame (turrets then wait)
+ef_who      !byte 0             ; scratch: enemy that is aiming
 bossHalf    !byte 0             ; at or below this HP the boss is enraged
 bossMove    !byte BM_HOVER      ; movement state while fighting
 bossMoveT   !byte 0             ; warning countdown
 bossAtk     !byte 0             ; position in the attack sequence
 baType      !byte 0             ; scratch: attack being fired
 baN         !byte 0             ; scratch: shots left in this attack
+baFrom      !byte 0             ; scratch: slot of the aimed shot, 0 = none yet
+baVX        !byte 0             ; its speed
+baVXf       !byte 0
+baVY        !byte 0
+baVYf       !byte 0
 bhDmg       !byte 0             ; scratch: damage of this hit
 bdNext      !byte 0             ; dying: next piece to blow up
 bdTick      !byte 0             ; dying: frames until it does
+vsXf        !fill 15,0          ; X fraction (enemy bullets)
+vsVX        !fill 15,0          ; X speed, whole part (signed)
+vsVXf       !fill 15,0          ; and fraction
 vsYf        !fill 15,0          ; Y fraction (enemy bullets)
 vsVYf       !fill 15,0          ; Y velocity fraction (vsVY is the whole part)
 aDxLo       !byte 0             ; aim scratch: distance
@@ -4076,6 +4090,13 @@ aNumLo      !byte 0
 aNumHi      !byte 0
 aFrac       !byte 0
 aTmp        !byte 0
+aNear       !byte 0             ; closest distance for a shot
+aRight      !byte 0             ; 1 = player is to the right
+aSwap       !byte 0             ; 1 = the Y distance is the longer one
+aSlant      !byte 0             ; 1 = slanted shot, 3/4 speed
+aMajLo      !byte 0             ; speed the long way
+aMajHi      !byte 0
+aMinHi      !byte 0             ; speed the short way (fraction in aFrac)
 
 label_stage !byte 26,48,39,42,40,0      ; "STAGE "
 label_boss  !byte 51,45,26,26           ; "BOSS"
@@ -4088,7 +4109,6 @@ stage_reset
         lda #0
         sta level
         sta frameCnt
-        sta shotCount
         lda #1
         sta stageNum
         lda titleFrame          ; seed from how long the title was up
@@ -4455,10 +4475,12 @@ ue_negVY
         rts
 
 ; ---------------------------------------------------------------------
-; enemy_fire: every lvFire frames the next enemy with a clear shot fires.
-; Enemies behind the player or closer than FIRE_MIN_DX hold their fire.
+; enemy_fire: every lvFire frames the next enemy fires at the player, also
+; one that has already passed. Too close (FIRE_MIN, FIRE_BACK): no shot.
 ; ---------------------------------------------------------------------
 enemy_fire
+        lda #0
+        sta aimBusy
         lda bossState
         bne ef_ret
         dec enemyFireTimer
@@ -4466,7 +4488,7 @@ enemy_fire
         ldy level
         lda lvFire,y
         sta enemyFireTimer
-        jsr eb_alloc            ; X = free bullet slot
+        jsr eb_alloc
         bcs ef_ret
         ldy enemyFireIndex
         lda #5
@@ -4478,30 +4500,25 @@ ef_yok  lda vsActive,y
         beq ef_skip
         lda vsState,y
         bne ef_skip
-        lda vsXlo,y             ; 16-bit distance to the player
-        sec
-        sbc player_x
-        sta aTmp
         lda vsXhi,y
-        sbc player_x_hi
-        bmi ef_skip             ; behind the player
-        bne ef_fire
-        lda aTmp
-        cmp #FIRE_MIN_DX
-        bcs ef_fire
+        bne ef_aim
+        lda vsXlo,y
+        cmp #24
+        bcc ef_skip
+ef_aim  sty ef_who
+        jsr eb_spawn
+        jsr aim_dist
+        bcc ef_fire
+        jsr ue_despawn
+        ldy ef_who
 ef_skip iny
         dec ef_scan
         bne ef_find
 ef_ret  rts
-ef_fire jsr eb_spawn
+ef_fire ldy ef_who
         iny
         sty enemyFireIndex
-        inc shotCount
-        lda shotCount
-        ldy level
-        and lvAimMask,y
-        bne ef_ret
-        jmp aim_shot
+        jmp aim_go
 
 ; eb_alloc: X = first free enemy-bullet slot (11..14), C set = none free.
 eb_alloc
@@ -4511,11 +4528,11 @@ ea_lp   lda vsActive,x
         inx
         cpx #15
         bcc ea_lp
-        rts                     ; C set from cpx
+        rts
 ea_ok   clc
         rts
 
-; eb_spawn: start bullet X at sprite Y's position, flying straight left.
+; eb_spawn: start bullet X at sprite Y's position. aim_shot gives it its speed.
 eb_spawn
         lda vsXlo,y
         sta vsXlo,x
@@ -4530,17 +4547,22 @@ eb_spawn
         lda #1
         sta vsActive,x
         lda #0
-        sta vsVY,x
-        sta vsVYf,x
+        sta vsXf,x
         sta vsYf,x
         rts
 
 ; ---------------------------------------------------------------------
-; aim_shot: give bullet X the vertical speed that meets the player where
-; it is now: vy = dy * bulletSpeed / dx, as whole.fraction (8.8), capped
-; at 2 px/frame. Keeps X. About 800 cycles, once per shot.
+; aim_shot: send bullet X straight at the place where the player is now, in
+; any direction. The longer distance (X or Y) gets the full speed of the stage,
+; the shorter one its share; a slanted shot is slowed to 3/4, or it would be
+; faster than a straight one. Speeds are whole.fraction (8.8). Keeps X.
+; aim_dist: only the distances; C set = too close, both ways.
 ; ---------------------------------------------------------------------
 aim_shot
+        jsr aim_dist
+        jmp aim_go
+aim_dist
+        ldy #0
         lda vsXlo,x
         sec
         sbc player_x
@@ -4548,29 +4570,88 @@ aim_shot
         lda vsXhi,x
         sbc player_x_hi
         sta aDxHi
-        bmi as_near
-        bne as_dy
-        lda aDxLo
-        cmp #32                 ; never divide by less than 32
-        bcs as_dy
-as_near lda #32
+        bpl ad_x
+        iny
+        lda #0
+        sec
+        sbc aDxLo
         sta aDxLo
         lda #0
+        sbc aDxHi
         sta aDxHi
-as_dy   ldy #0
+ad_x    sty aRight
+        ldy #0
         lda player_y
         sec
         sbc vsY,x
-        bcs as_abs
+        bcs ad_y
         eor #$ff
-        adc #1                  ; (carry is clear here)
+        adc #1
         iny
-as_abs  sta aDy
+ad_y    sta aDy
         sty aSign
+        ldy #FIRE_MIN
+        lda aRight
+        beq ad_min
+        ldy #FIRE_BACK
+ad_min  sty aNear
+        lda aDxHi
+        bne ad_far
+        lda aDxLo
+        cmp aNear
+        bcs ad_far
+        lda aDy
+        cmp aNear
+        bcs ad_far
+        sec
+        rts
+ad_far  clc
+        rts
+
+aim_go  inc aimBusy
+        ; --- longer distance into aDx, shorter one into aDy ---
+        ldy #0
+        lda aDxHi
+        bne ag_maj
+        lda aDxLo
+        cmp aDy
+        bcs ag_min
+        ldy aDy
+        sta aDy
+        sty aDxLo
+        ldy #1
+ag_min  lda aDxLo
+        cmp #32
+        bcs ag_maj
+        lda #32
+        sta aDxLo
+ag_maj  sty aSwap
+        ; --- slanted? (shorter one at least half of the longer) ---
+        ldy #0
+        lda aDy
+        asl
+        sta aTmp
+        lda #0
+        rol
+        cmp aDxHi
+        bcc ag_flat
+        bne ag_dia
+        lda aTmp
+        cmp aDxLo
+        bcc ag_flat
+ag_dia  iny
+ag_flat sty aSlant
+        ; --- short distance * speed ---
         ldy level
         lda lvBulSpd,y
+        ldy aRight
+        beq ag_spd
+        lda #BACK_SPD
+ag_spd
+        sta aMajHi
         tay
         lda #0
+        sta aMajLo
         sta aNumLo
         sta aNumHi
 as_mul  lda aNumLo
@@ -4581,28 +4662,74 @@ as_mul  lda aNumLo
         inc aNumHi
 as_mnc  dey
         bne as_mul
-        ; --- whole part: 0, 1 or the cap of 2 ---
-as_int  jsr as_sub              ; Y = 0 from the loop above
+        ; --- divided by the long distance: whole part (at most the speed) ---
+as_int  jsr as_sub
         bcc as_frac
         iny
-        cpy #2
-        bcc as_int
-        lda #0
-        beq as_put
+        bne as_int
         ; --- fraction: 8 rounds of shift-and-subtract ---
-as_frac lda #1                  ; marker bit: falls out after 8 shifts
+as_frac lda #1
         sta aFrac
 as_bit  asl aNumLo
         rol aNumHi
         jsr as_sub
         rol aFrac
         bcc as_bit
+        sty aMinHi
+        ldy aSlant
+        beq as_put
+        ; --- three quarters of both ---
+        lda aMajHi
+        lsr
+        ror aMajLo
+        lsr
+        ror aMajLo
+        sta aTmp
+        lda #0
+        sec
+        sbc aMajLo
+        sta aMajLo
+        lda aMajHi
+        sbc aTmp
+        sta aMajHi
         lda aFrac
-as_put  sta vsVYf,x
-        tya
+        sta aNumLo
+        lda aMinHi
+        lsr
+        ror aNumLo
+        lsr
+        ror aNumLo
+        sta aTmp
+        lda aFrac
+        sec
+        sbc aNumLo
+        sta aFrac
+        lda aMinHi
+        sbc aTmp
+        sta aMinHi
+        ; --- hand them out ---
+as_put  lda aSwap
+        bne as_ylong
+        lda aMajLo
+        sta vsVXf,x
+        lda aMajHi
+        sta vsVX,x
+        lda aFrac
+        sta vsVYf,x
+        lda aMinHi
         sta vsVY,x
-        lda aSign
-        beq as_ret
+        jmp as_sign
+as_ylong
+        lda aMajLo
+        sta vsVYf,x
+        lda aMajHi
+        sta vsVY,x
+        lda aFrac
+        sta vsVXf,x
+        lda aMinHi
+        sta vsVX,x
+as_sign lda aSign
+        beq as_x
         lda #0
         sec
         sbc vsVYf,x
@@ -4610,6 +4737,15 @@ as_put  sta vsVYf,x
         lda #0
         sbc vsVY,x
         sta vsVY,x
+as_x    lda aRight
+        bne as_ret
+        lda #0
+        sec
+        sbc vsVXf,x
+        sta vsVXf,x
+        lda #0
+        sbc vsVX,x
+        sta vsVX,x
 as_ret  rts
 
 ; as_sub: if aNum >= aDx, subtract it. C set = it fitted.
@@ -4626,27 +4762,35 @@ as_sub  lda aNumLo
 ab_no   rts
 
 ; ---------------------------------------------------------------------
-; update_enemy_bullets: slots 11..14 fly left at the stage's speed plus
-; their own vertical speed; despawn off the left, top or bottom edge.
+; update_enemy_bullets: slots 11..14 fly on at their own speed (vsVX, vsVY);
+; they end at any edge of the playfield.
 ; ---------------------------------------------------------------------
 update_enemy_bullets
-        ldy level
-        lda lvBulSpd,y
-        sta ueStep
         ldx #11
 ueb_loop
         lda vsActive,x
         beq ueb_next
+        lda vsXf,x
+        clc
+        adc vsVXf,x
+        sta vsXf,x
         lda vsXlo,x
-        sec
-        sbc ueStep
+        adc vsVX,x
         sta vsXlo,x
-        lda vsXhi,x
-        sbc #0
+        ldy #0
+        lda vsVX,x
+        bpl ueb_x
+        dey
+ueb_x   tya
+        adc vsXhi,x
         sta vsXhi,x
         bmi ueb_kill
-        bne ueb_vert
+        beq ueb_l
         lda vsXlo,x
+        cmp #$58
+        bcs ueb_kill
+        bcc ueb_vert
+ueb_l   lda vsXlo,x
         cmp #8
         bcc ueb_kill
 ueb_vert
@@ -4801,6 +4945,8 @@ bb_sine inc bossPhase
 ; boss_attack: every lvBossRate frames start the next attack in baSeq.
 ; If too few bullet slots are free, wait and retry.
 boss_attack
+        lda #0
+        sta baFrom
         dec bossFireTimer
         bne ba_ret
         jsr boss_raging
@@ -4811,7 +4957,9 @@ boss_attack
 ba_calm tay
         lda baSeq,y
         cmp #BA_CHARGE
-        beq ba_charge
+        bne ba_fire
+        jmp ba_charge
+ba_fire
         sta baType
         tay
         lda baShots,y
@@ -4831,19 +4979,35 @@ ba_cn   dex
         sta bossFireTimer
 ba_ret  rts
 ba_shoot
-        dec baN
         jsr eb_alloc
         ldy #8
-        lda baType
-        bne ba_src
-        ldy baN
-        lda baPiece,y
-        tay
-ba_src  jsr eb_spawn
-        lda baType
-        beq ba_more
+        jsr eb_spawn
+        ldy baFrom
+        bne ba_copy
         jsr aim_shot
+        stx baFrom
+        lda vsVX,x
+        sta baVX
+        lda vsVXf,x
+        sta baVXf
+        lda vsVY,x
+        sta baVY
+        lda vsVYf,x
+        sta baVYf
+ba_copy lda baVX
+        sta vsVX,x
+        lda baVXf
+        sta vsVXf,x
+        lda baVY
+        sta vsVY,x
+        lda baVYf
+        sta vsVYf,x
+        dec baN
         ldy baN
+        lda baType
+        beq ba_vol
+        lda aSwap
+        bne ba_fanx
         lda vsVYf,x
         clc
         adc fanLo,y
@@ -4851,8 +5015,26 @@ ba_src  jsr eb_spawn
         lda vsVY,x
         adc fanHi,y
         sta vsVY,x
+        jmp ba_more
+ba_fanx lda vsVXf,x
+        clc
+        adc fanLo,y
+        sta vsVXf,x
+        lda vsVX,x
+        adc fanHi,y
+        sta vsVX,x
+        jmp ba_more
+ba_vol  lda baPiece,y
+        tay
+        lda vsXlo,y
+        sta vsXlo,x
+        lda vsXhi,y
+        sta vsXhi,x
+        lda vsY,y
+        sta vsY,x
 ba_more lda baN
-        bne ba_shoot
+        beq ba_done
+        jmp ba_shoot
 ba_done inc bossAtk
         ldy level
         lda lvBossRate,y
@@ -5225,17 +5407,8 @@ combo_reset
 combo_kill
         stx ckX
         sty ckY
-        lda #COMBO_TIME
-        sta comboTimer
-        lda comboMult
-        cmp #COMBO_MAX
-        bcs ck_pts
-        dec comboNeed
-        bne ck_pts
-        lda #COMBO_STEP
-        sta comboNeed
-        inc comboMult
-ck_pts  lda #SCORE_PER_KILL
+        jsr ck_count
+        lda #SCORE_PER_KILL
         ldy #0
         jsr add_score
         ldy ckY
@@ -5256,6 +5429,20 @@ ck_wait lda vsY,y
 ck_ret  ldx ckX
         ldy ckY
         rts
+
+; ck_count: one more kill for the combo. Keeps X, Y.
+ck_count
+        lda #COMBO_TIME
+        sta comboTimer
+        lda comboMult
+        cmp #COMBO_MAX
+        bcs cc_ret
+        dec comboNeed
+        bne cc_ret
+        lda #COMBO_STEP
+        sta comboNeed
+        inc comboMult
+cc_ret  rts
 
 ; add_score: add A (BCD tens) and Y (BCD hundreds) x the multiplier. Stops at
 ; 999999. Interrupts are off for one addition at a time: they must not run in
@@ -5628,38 +5815,39 @@ lvRockLo    !byte   9, 11,  6, 11,  2,  9,  6,  4   ; brown, dark grey, blue, da
 ; columns or more, and the heights of the step before it (already reached).
 MACH    = 128
 PODS    = 64
+TURR    = 32                    ; add it to one of these: turrets on the ceiling and the floor
 tsData
 tsS1        !byte  6,$00        ; stage 1: like the picture: low boulders
 tsL1        !byte 4,$12, 4,$24, 3,$13, 3,$23, PODS+10,$23, 3,$15
-            !byte 4,$12, 3,$22, MACH+10,$22, 4,$21, 4,$14
+            !byte 4,$12, 3,$22, MACH+TURR+10,$22, 4,$21, 4,$14
             !byte 0,tsL1-tsData
 tsS2        !byte  6,$00        ; stage 2
-tsL2        !byte 4,$22, 4,$31, 4,$14, 3,$23, PODS+10,$23, 4,$14
-            !byte 5,$32, 3,$22, MACH+10,$22, 4,$14, 5,$41
+tsL2        !byte 4,$22, 4,$31, 4,$14, 3,$23, PODS+TURR+10,$23, 4,$14
+            !byte 5,$32, 3,$22, MACH+TURR+10,$22, 4,$14, 5,$41
             !byte 0,tsL2-tsData
 tsS3        !byte  4,$00        ; stage 3
-tsL3        !byte 4,$32, 4,$15, 5,$51, 4,$33, MACH+10,$33, 5,$25
-            !byte 4,$34, PODS+10,$34, 4,$52, 6,$16, 3,$34
+tsL3        !byte 4,$32, 4,$15, 5,$51, 4,$33, MACH+TURR+10,$33, 5,$25
+            !byte 4,$34, PODS+TURR+10,$34, 4,$52, 6,$16, 3,$34
             !byte 0,tsL3-tsData
 tsS4        !byte  4,$00        ; stage 4
-tsL4        !byte 4,$44, 5,$71, 5,$45, PODS+10,$45, 5,$17, 5,$44
-            !byte MACH+10,$44, 4,$62, 5,$26, 3,$54, 4,$36
+tsL4        !byte 4,$44, 5,$71, 5,$45, PODS+TURR+10,$45, 5,$17, 5,$44
+            !byte MACH+TURR+10,$44, 4,$62, 5,$26, 3,$54, 4,$36
             !byte 0,tsL4-tsData
 tsS5        !byte  4,$00        ; stage 5
-tsL5        !byte 4,$55, 5,$72, 5,$46, MACH+10,$46, 5,$28, 5,$55
-            !byte PODS+10,$55, 4,$73, 5,$37, 3,$55, 4,$64
+tsL5        !byte 4,$55, 5,$72, 5,$46, MACH+TURR+10,$46, 5,$28, 5,$55
+            !byte PODS+TURR+10,$55, 4,$73, 5,$37, 3,$55, 4,$64
             !byte 0,tsL5-tsData
 tsS6        !byte  4,$00        ; stage 6
-tsL6        !byte 4,$55, 4,$73, 5,$46, PODS+10,$46, 5,$28, 5,$55
-            !byte MACH+10,$55, 5,$72, 4,$64, 5,$37, 3,$46
+tsL6        !byte 4,$55, 4,$73, 5,$46, PODS+TURR+10,$46, 5,$28, 5,$55
+            !byte MACH+TURR+10,$55, 5,$72, 4,$64, 5,$37, 3,$46
             !byte 0,tsL6-tsData
 tsS7        !byte  4,$00        ; stage 7
-tsL7        !byte 4,$56, 5,$82, 5,$55, MACH+10,$55, 5,$28, 5,$46
-            !byte PODS+10,$46, 4,$73, 5,$38, 4,$65, 4,$47
+tsL7        !byte 4,$56, 5,$82, 5,$55, MACH+TURR+10,$55, 5,$28, 5,$46
+            !byte PODS+TURR+10,$46, 4,$73, 5,$38, 4,$65, 4,$47
             !byte 0,tsL7-tsData
 tsS8        !byte  4,$00        ; stage 8
-tsL8        !byte 4,$66, 5,$92, 6,$56, PODS+10,$56, 5,$29, 5,$56
-            !byte MACH+10,$56, 4,$74, 5,$39, 4,$66, 4,$84
+tsL8        !byte 4,$66, 5,$92, 6,$56, PODS+TURR+10,$56, 5,$29, 5,$56
+            !byte MACH+TURR+10,$56, 4,$74, 5,$39, 4,$66, 4,$84
             !byte 0,tsL8-tsData
 tsTitle     !byte  1,$01        ; title screen: only a floor, at most 3 rows (the ship
 tsLT        !byte 4,$03, 3,$01, 4,$03,PODS+10,$03, 3,$01 ; and the score table are above it)
@@ -5909,7 +6097,7 @@ tt_lp   !for k, 0, 7 {
         inx
         cpx #ROCK_TILES
         bne tt_lp
-        rts
+        jmp tu_tiles
 
 ; terr_reset: open sky everywhere (from fill_front_from_map, interrupts off).
 terr_reset
@@ -5921,6 +6109,17 @@ tz_lp   lda #0
         dex
         bpl tz_lp
         sta trNewB
+        ldx #63
+        lda #0
+tz_tu   sta trTur,x
+        dex
+        bpl tz_tu
+        sta tuOn
+        sta tuOn+1
+        sta tuOn+2
+        sta tuOn+3
+        sta trTNext
+        sta trNewTu
         ldx #1
         stx trLen
         stx trOff
@@ -5995,6 +6194,8 @@ terr_visible
         sta trTop,x
         lda trNewB
         sta trBot,x
+        jsr tu_visible
+        lda trNewB
         eor #255
         ora trNewT
         beq tv_flat
@@ -6012,6 +6213,9 @@ tv_ret  rts
 ; put the rock over them and work out the limits (interrupt).
 ; ---------------------------------------------------------------------
 terr_column
+        jsr tk_main
+        jmp tu_column
+tk_main
         lda trCCur
         sta trCPrev
         lda trCNext
@@ -6022,6 +6226,10 @@ terr_column
         sta trFCur
         lda trKNext
         sta trKCur
+        lda trTNext
+        sta trTCur
+        lda #0
+        sta trTNext
         ldx trPhase
         inx
         cpx #6
@@ -6048,7 +6256,7 @@ tk_step dec trLen
         lda tsData,x
 tk_seg  sta trFlag
         ldy #10
-        cmp #64
+        cmp #TURR
         bcc tk_sl
         ldy #0
 tk_sl   sty trCol
@@ -6072,10 +6280,17 @@ tk_move ldy trCol
         cpy #10
         bcs tk_k
         inc trCol
-        lda trKind,y
+        lda trFlag
+        and #TURR
+        beq tk_nt
+        lda trTurr,y
+        sta trTNext
+tk_nt   lda trKind,y
         bit trFlag
         bmi tk_k
         lda trKind+10,y
+        bvs tk_k
+        lda #0
 tk_k    sta trKNext
         ldx trCCur
         cpx trCTgt
@@ -6344,9 +6559,15 @@ th_x    jsr tr_at
         clc
         adc #11
         cmp trTop,y
-        bcc th_gone
+        bcc th_top
         cmp trBot,y
         bcc th_next
+        lda #2
+        bne th_side
+th_top  lda #1
+th_side cpx #6
+        bcs th_gone
+        jsr tu_hit
 th_gone jsr ue_despawn
 th_next dex
         bmi th_ret
@@ -6662,4 +6883,475 @@ tsXhi       !byte 0
 tsY         !byte TS_Y
 tsPhase     !byte 0             ; position on the wave
 tsPtr       !byte PLAYER_PTR    ; shape
-!if * > $9000 { !error "terrain code too long" }
+
+; =====================================================================
+;  TURRETS on the floor and the ceiling
+;  They are part of the scrolling picture (2x2 characters on top of the rock),
+;  so they cost no sprites. trTur marks their columns in the terrain ring, and
+;  their 16 lines count as rock: shots end there, and that is how one gets hit.
+;  Up to 4 are known at a time: tuOn 0 = free, 1 = alive, 2 = shot, still drawn.
+; =====================================================================
+TU_FIRST    = 30                ; frames before a new turret fires
+TU_TIP      = 10                ; its barrel sticks out this far to the side
+
+; tu_column: from terr_column (interrupt), after the rock: does a turret stand
+; in this column? trTCur: 1, 2 = left and right half on the ceiling, 3, 4 = floor.
+tu_column
+        lda #0
+        sta trNewTu
+        ldy trTCur
+        beq tc_ret
+        cpy #3
+        bcs tc_floor
+        ldx trCCur
+        beq tc_ret
+        lda trKCur
+        bne tc_c
+        lda rowTile+1,x
+        clc
+        adc trPhase
+        sta map_rightcol_cache+1,x
+tc_c    lda tuTiles+8-1,y
+        sta map_rightcol_cache+2,x
+        lda tuTiles+10-1,y
+        sta map_rightcol_cache+3,x
+        inx
+        inx
+        stx trNewRow
+        lda trNewT
+        clc
+        adc #16
+        sta trNewT
+        sty trNewTu
+tc_ret  rts
+tc_floor
+        lda trFCur
+        beq tc_ret
+        lda #23
+        sec
+        sbc trFCur
+        tax
+        lda trKCur
+        bne tc_f
+        lda rowTile,x
+        clc
+        adc trPhase
+        sta map_rightcol_cache,x
+tc_f    lda tuTiles+6-3,y
+        sta map_rightcol_cache-1,x
+        lda tuTiles-3,y
+        sta map_rightcol_cache-2,x
+        dex
+        dex
+        stx trNewRow
+        lda trNewB
+        sec
+        sbc #16
+        sta trNewB
+        sty trNewTu
+        rts
+
+; tu_visible: from terr_visible (interrupt): the cached column came on screen as
+; ring entry X. The left half of a turret starts a new entry. Keeps X.
+tu_visible
+        lda trNewTu
+        sta trTur,x
+        lsr
+        bcc tv2_ret
+        ldy tuNext
+        sta tuSide,y
+        txa
+        sta tuCol,y
+        lda trNewRow
+        sta tuRow,y
+        lda #TU_FIRST
+        sta tuTimer,y
+        lda #0
+        sta tuPose,y
+        sta tuShown,y
+        lda #1
+        sta tuOn,y
+        iny
+        tya
+        and #3
+        sta tuNext
+tv2_ret rts
+
+; tu_draw: from advance_map (interrupt), right after the flip: the new front
+; buffer is complete and the back buffer will be copied from it, so changing the
+; front is enough. Wipes a turret that was shot, or turns one barrel.
+tu_draw ldx #3
+td_find lda tuOn,x
+        cmp #2
+        beq td_wipe
+        dex
+        bpl td_find
+        ldx tuTurn
+        dex
+        bpl td_turn
+        ldx #3
+td_turn stx tuTurn
+        lda tuOn,x
+        beq td_ret
+        ldy tuPose,x
+        tya
+        cmp tuShown,x
+        beq td_ret
+        sta tuShown,x
+        asl
+        sta tdTile
+        lda tuSide,x
+        bne td_fl
+        lda tdTile
+        clc
+        adc #10
+        sta tdTile
+        lda tuRow,x
+        clc
+        adc #1
+        bne td_put
+td_fl   lda tuRow,x
+td_put  jsr td_addr
+        bcs td_ret
+        ldx tdTile
+        lda tuTiles,x
+        sta (zp_fsrc),y
+        iny
+        lda tuTiles+1,x
+        sta (zp_fsrc),y
+td_ret  rts
+td_wipe lda #0
+        sta tuOn,x
+        lda tuRow,x
+        clc
+        adc #1
+        jsr td_none
+        lda tuRow,x
+td_none jsr td_addr
+        bcs td_ret
+        lda #0
+        sta (zp_fsrc),y
+        iny
+        sta (zp_fsrc),y
+        rts
+
+; td_addr: A = row, X = entry -> zp_fsrc, Y = screen column. C set = not
+; completely on screen. Keeps X.
+td_addr stx tdKeep
+        tax
+        jsr front_row_addr
+        ldx tdKeep
+        lda tuCol,x
+        sec
+        sbc trHead
+        and #63
+        tay
+        cpy #39
+        rts
+
+; ---------------------------------------------------------------------
+; turrets: every frame. Each one turns its barrel toward the player and fires
+; every lvTurret frames, but never in a frame in which an enemy has aimed.
+; ---------------------------------------------------------------------
+turrets lda trClear
+        cmp #TERR_OPEN
+        bcc tu_some
+        rts
+tu_some
+        ldx #3
+tu_lp   lda tuOn,x
+        cmp #1
+        beq tu_live
+tu_skip jmp tu_next
+tu_live jsr tu_place
+        cpy #48
+        bcc tu_on
+        lda #0
+        sta tuOn,x
+        beq tu_skip
+tu_on   cpy #38
+        bcs tu_skip
+        ; --- barrel: left, up or right? ---
+        ldy #0
+        lda player_x
+        sec
+        sbc tuXlo
+        sta tuTmp
+        lda player_x_hi
+        sbc tuXhi
+        bmi tu_near
+        ldy #2
+        bne tu_pose
+tu_near cmp #$ff
+        bne tu_pose
+        lda tuTmp
+        cmp #256-28
+        bcc tu_pose
+        iny
+tu_pose cpy #2
+        bne tu_set
+        lda player_x_hi
+        cmp tuXhi
+        bne tu_set
+        lda tuTmp
+        cmp #20
+        bcs tu_set
+        dey
+tu_set  tya
+        sta tuPose,x
+        ; --- fire? ---
+        dec tuTimer,x
+        bne tu_next
+        inc tuTimer,x
+        lda aimBusy
+        bne tu_next
+        stx tuWho
+        jsr eb_alloc
+        bcs tu_back
+        jsr tu_shoot
+        bcs tu_back
+        ldx tuWho
+        ldy level
+        lda lvTurret,y
+        sta tuTimer,x
+tu_back ldx tuWho
+tu_next dex
+        bmi tu_ret
+        jmp tu_lp
+tu_ret  rts
+
+; tu_place: X = entry -> tuXlo/hi = sprite X of its left edge, Y = screen column.
+tu_place  lda tuCol,x
+        sec
+        sbc trHd
+        and #63
+        tay
+        asl
+        asl
+        sta tuXlo
+        lda #0
+        asl tuXlo
+        rol
+        sta tuXhi
+        lda tuXlo
+        clc
+        adc trOfs
+        sta tuXlo
+        bcc tp_ret
+        inc tuXhi
+tp_ret  rts
+
+; tu_shoot: bullet X leaves the barrel of turret tuWho. C set = player too close.
+tu_shoot
+        ldy #6
+        jsr eb_spawn
+        ldy tuWho
+        lda tuPose,y
+        tay
+        lda tuXlo
+        clc
+        adc tuTipX,y
+        sta vsXlo,x
+        lda tuXhi
+        adc tuTipXh,y
+        sta vsXhi,x
+        ldy tuWho
+        lda tuSide,y
+        beq ts2_c
+        lda tuCol,y
+        tay
+        lda trBot,y
+        sec
+        sbc #15
+        bne ts2_y
+ts2_c   lda tuCol,y
+        tay
+        lda trTop,y
+        sec
+        sbc #7
+ts2_y   sta vsY,x
+        jsr aim_dist
+        bcs ts2_no
+        jsr aim_go
+        clc
+        rts
+ts2_no  jsr ue_despawn
+        sec
+        rts
+
+; tu_hit: from terr_hits: player shot X ended at ring entry Y, A = 1 at the
+; ceiling, 2 at the floor. Is a turret there? Keeps X.
+tu_hit  sta tuTmp
+        lda trTur,y
+        beq tu_miss
+        clc
+        adc #1
+        lsr
+        cmp tuTmp
+        bne tu_miss
+        lda trTur,y
+        lsr
+        tya
+        bcs th2_l
+        sbc #0
+        and #63
+th2_l   ldy #3
+th2_lp  cmp tuCol,y
+        bne th2_n
+        pha
+        lda tuOn,y
+        cmp #1
+        beq th2_hit
+        pla
+th2_n   dey
+        bpl th2_lp
+tu_miss rts
+th2_hit pla
+        pha
+        sec
+        sbc trHd
+        and #63
+        cmp #38
+        bcc th2_ok
+        pla
+        rts
+th2_ok  lda #2
+        sta tuOn,y
+        pla
+        stx tuShot
+        sty tuWho
+        ; --- the rock is back to its own height ---
+        tay
+        jsr tu_level
+        iny
+        tya
+        and #63
+        tay
+        jsr tu_level
+        ; --- explosion, in an enemy slot if one is free ---
+        ldx tuWho
+        jsr tu_place
+        ldy tuCol,x
+        lda trTop,y
+        sec
+        sbc #2
+        sta tuTmp
+        lda tuSide,x
+        beq th2_y
+        lda trBot,y
+        sec
+        sbc #20
+        sta tuTmp
+th2_y   ldx #10
+th2_f   lda vsActive,x
+        beq th2_x
+        dex
+        cpx #6
+        bcs th2_f
+        bcc th2_pts
+th2_x   lda tuXlo
+        sec
+        sbc #4
+        sta vsXlo,x
+        lda tuXhi
+        sbc #0
+        sta vsXhi,x
+        lda tuTmp
+        sta vsY,x
+        lda #1
+        sta vsState,x
+        sta vsActive,x
+        lda #EXPLODE_FRAMES
+        sta vsExplodeTimer,x
+        lda #EXPLODE_COLOR
+        sta vsColor,x
+        lda #SPR_EXP
+        sta vsPtr,x
+th2_pts jsr sfx_explosion
+        jsr ck_count
+        lda #TU_POINTS
+        ldy #0
+        jsr add_score
+        ldx tuShot
+        rts
+
+; tu_level: take the turret out of ring entry Y.
+tu_level
+        lda trTur,y
+        cmp #3
+        lda #0
+        sta trTur,y
+        bcs tl_f
+        lda trTop,y
+        sec
+        sbc #16
+        sta trTop,y
+        rts
+tl_f    lda trBot,y
+        clc
+        adc #16
+        sta trBot,y
+        rts
+
+; tu_tiles: copy the turret into free characters (at boot, from terr_tiles).
+tu_tiles
+        ldx #95
+tt2_a   lda tu_glyphs,x
+        sta CHARSET+TILE_TUR*8,x
+        dex
+        bpl tt2_a
+        ldx #31
+tt2_b   lda tu_glyphs+96,x
+        sta CHARSET+TILE_TUR2*8,x
+        dex
+        bpl tt2_b
+        rts
+
+TU_POINTS   = $50               ; 50 points, times the multiplier
+TILE_TUR    = 4                 ; turret characters: 4-15
+TILE_TUR2   = TILE_ROCK+ROCK_TILES ; and 250-253
+tuTiles     !byte 4,5, 6,7, 8,9         ; floor: barrel left, up, right
+            !byte 10,11                 ; floor: foot
+            !byte 12,13                 ; ceiling: foot
+            !byte 14,15, TILE_TUR2,TILE_TUR2+1, TILE_TUR2+2,TILE_TUR2+3 ; ceiling: barrel left, up, right
+trTurr      !byte 0,0,1,2,0,0,3,4,0,0   ; where in a step with TURR they stand
+tuTipX      !byte 256-4-TU_TIP,256-4,TU_TIP-4 ; tip of the barrel (sprite X from the left edge)
+tuTipXh     !byte 255,255,0
+tuOn        !byte 0,0,0,0       ; state
+tuSide      !byte 0,0,0,0       ; 0 = ceiling, 1 = floor
+tuCol       !byte 0,0,0,0       ; ring entry of the left half
+tuRow       !byte 0,0,0,0       ; upper screen row
+tuTimer     !byte 0,0,0,0       ; frames until it fires
+tuPose      !byte 0,0,0,0       ; barrel: 0 left, 1 up, 2 right
+tuShown     !byte 0,0,0,0       ; as it is on screen
+tuNext      !byte 0             ; next entry to use
+tuTurn      !byte 0             ; tu_draw: whose barrel is next
+tuWho       !byte 0             ; scratch
+tuShot      !byte 0
+tuTmp       !byte 0
+tuXlo       !byte 0
+tuXhi       !byte 0
+tdTile      !byte 0             ; scratch of tu_draw (interrupt)
+tdKeep      !byte 0
+trTNext     !byte 0             ; turret half in the next column
+trTCur      !byte 0             ; and in this one
+trNewTu     !byte 0             ; and in the cache
+trNewRow    !byte 0
+tu_glyphs
+        !byte $00,$50,$54,$15,$05,$07,$17,$1f  ; floor, barrel left
+        !byte $00,$00,$00,$40,$54,$fd,$fd,$fd  ; floor, barrel left (right half)
+        !byte $01,$01,$01,$01,$05,$1f,$1f,$5f  ; floor, barrel up
+        !byte $40,$40,$40,$40,$50,$f4,$f4,$f5  ; floor, barrel up (right half)
+        !byte $00,$00,$00,$01,$15,$7f,$7f,$7f  ; floor, barrel right
+        !byte $00,$05,$15,$54,$50,$d0,$d4,$f4  ; floor, barrel right (right half)
+        !byte $5f,$55,$aa,$15,$1a,$5a,$55,$aa  ; floor, foot
+        !byte $f5,$55,$aa,$54,$a4,$a5,$55,$aa  ; floor, foot (right half)
+        !byte $aa,$55,$5a,$1a,$15,$aa,$55,$5f  ; ceiling, foot
+        !byte $aa,$55,$a5,$a4,$54,$aa,$55,$f5  ; ceiling, foot (right half)
+        !byte $1f,$17,$07,$05,$15,$54,$50,$00  ; ceiling, barrel left
+        !byte $fd,$fd,$fd,$54,$40,$00,$00,$00  ; ceiling, barrel left (right half)
+        !byte $5f,$1f,$1f,$05,$01,$01,$01,$01  ; ceiling, barrel up
+        !byte $f5,$f4,$f4,$50,$40,$40,$40,$40  ; ceiling, barrel up (right half)
+        !byte $7f,$7f,$7f,$15,$01,$00,$00,$00  ; ceiling, barrel right
+        !byte $f4,$d4,$d0,$50,$54,$15,$05,$00  ; ceiling, barrel right (right half)
+!if * > $9800 { !error "terrain code too long" }
