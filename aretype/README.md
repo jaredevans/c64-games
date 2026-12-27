@@ -11,8 +11,8 @@ scratch in 6502 assembly. The whole game is a single source file (`scroll.asm`),
 
 Pilot a ship through scrolling caves and open space, dodging and destroying waves of enemies.
 Tap to fire, or hold to charge a piercing **beam** for the tougher moments. Each **stage** sends in
-formations of enemies and ends with a multi-part **boss** — hit its green core, watch for the charge,
-and beat it for a score bonus and a harder stage. Quick kills build a **score multiplier** up to x5, and
+formations of enemies and ends with one of three big **bosses** — hit its green core, watch how it
+attacks, and beat it for a score bonus and a harder stage. Quick kills build a **score multiplier** up to x5, and
 shooting down a whole formation drops a **pickup**. Lose your last ship and it's **GAME OVER** — the starfield freezes under a **top-5
 score table** with your new entry flashing, then it's back to the animated title screen, ready for
 another run.
@@ -20,6 +20,14 @@ another run.
 <img src="aretype-terrain.png" alt="The player's ship flying between rocks and machinery in stage 4" width="640" height="400" />
 
 <img src="aretype-boss.png" alt="The player's ship firing at the stage 1 boss" width="640" height="400" />
+
+<img src="aretype-vault.png" alt="The Vault, the stage 2 boss, with its jaws open and its core showing" width="640" height="400" />
+
+<img src="aretype-carrier.png" alt="The Carrier, the stage 3 boss, sending two small ships at the player" width="640" height="400" />
+
+From stage 4 on there are new enemies: the minelayer, the splitter and the shield guard.
+
+<img src="aretype-minelayer.png" alt="A minelayer and its mines in stage 4" width="280" height="175" /> <img src="aretype-splitter.png" alt="Splitters in stage 5, one of them shot into two halves" width="280" height="175" /> <img src="aretype-shieldguard.png" alt="Shield guards in stage 6, one of them without its shield" width="280" height="175" />
 
 ### Controls
 
@@ -68,6 +76,16 @@ another run.
   random from the eight that suit the stage. Shape and color tell you how an enemy moves:
   red fighters fly straight, green swimmers weave, orange spinners zig-zag, light red eyes home in on
   your height, and purple rams stop, blink and rush.
+- **New enemies in later stages** — stages 4, 5 and 6 each open with a new kind, and from then on every
+  third formation is one of the new kinds:
+  - **Minelayer** (stage 4) — a slow grey barge, two sprites long. It takes three shots, fires, and drops
+    mines that hang in the scenery and creep toward your height.
+  - **Splitter** (stage 5) — a cyan crystal that drifts toward you. A shot breaks it in two, and the halves
+    fly off up and down.
+  - **Shield guard** (stage 6) — flies straight behind a yellow shield: the first shot breaks the shield,
+    the second one destroys it.
+
+  A charged beam destroys any of them at once.
 - **Terrain** — boulders, peaks and stalactites above and below, with machinery and glowing pods set
   into the rock. It starts low in stage 1 and closes in later on, in different colors per stage.
   Touching it costs a ship (or your shield) and it stops every shot, so it is cover too. Enemies fly
@@ -95,15 +113,22 @@ another run.
   with an invulnerable respawn, and a game-over reset.
 - **HUD / score panel** — a static two-row status bar (score, multiplier, powers, ships left, stage, and
   the boss's health bar) held above the scrolling playfield by a **raster split**, with a BCD score and custom glyphs.
-- **Boss** — a warship built from five sprites with one weak point, the pulsing light green core; the
-  armor stops normal shots. It fires volleys, aimed shots and spreads, and blinks yellow before it charges across the
-  screen. Below half health it turns red, follows you and attacks harder.
+- **Three bosses** take turns, each built from four or five sprites with one weak point, the light
+  green core; the armor stops normal shots. Below half health they turn red and attack harder.
+  - **Claw** (stages 1, 4, 7...) — fires volleys, aimed shots and spreads, and blinks yellow before it
+    charges across the screen.
+  - **Vault** (stages 2, 5, 8...) — two heavy jaws cover the core. It follows you while shut, then blinks,
+    stops, opens its jaws and fires a burst: that is your chance.
+  - **Carrier** (stages 3, 6, 9...) — sweeps up and down and launches pairs of small ships that steer
+    toward you and shoot. Shoot them down for points; the core hangs under the hull.
 - **Background music** — a driving, three-voice *Dies irae* battle remix plays continuously across
   the title, gameplay, and game-over screens: pulse-wave lead and bass plus a noise/triangle drum
   kit (kick, snare, hi-hats), looping every ~25 seconds.
-- **SID sound effects that share the chip with the music** — fire, explosion, player-hit, and
-  boss-alert effects (frequency sweeps + auto gate-off) all play on voice 3, briefly *stealing* the
-  drum voice and handing it back on the beat, so the melody and bassline never stutter.
+- **23 SID sound effects that share the chip with the music** — laser, charged beam, explosions, a glassy
+  crack for the splitter, a metal clang for the shield, a different alarm for each boss and more. They all
+  play on voice 3, briefly *stealing* the drum voice and handing it back on the beat, so the melody and
+  bassline never stutter. Each sound has a priority: your own shots never drown an alarm. Every sound is a
+  few steps in the `st*` tables of `scroll.asm` (waveform, length, pitch, slide), easy to change.
 
 ## Building & running
 
@@ -133,6 +158,8 @@ of `scroll.asm` — identical code (it assembles to the same binary), with every
   per-frame scroll work, the HUD raster split, and the sprite multiplexing.
 - **Memory:** everything lives in VIC bank 0 (`$0000–$3FFF`); buffers, charset, sprites, and the
   runtime data block are hand-placed to avoid the char-ROM shadow and code/buffer overlap.
+  The sprite tables sit in that shadow (`$1C80`), where the processor can use them but the graphics chip
+  can't; that leaves room for the later enemies' shapes at `$3480`.
 - **Terrain:** every new map column moves the ceiling and floor one row toward the script's heights and
   is drawn over the stars before it scrolls in. Its limits go into a 64-entry ring that all collision
   tests read. Rock uses the two shared background colors, and color RAM (fixed per row, so it never
@@ -203,7 +230,8 @@ Five changes work together:
 The first point does the heavy lifting; the others make the edge cases (top of screen, true overflow)
 behave instead of breaking. Net result: enemies, bosses and their bullets stay
 solid during heavy combat, and the flicker lands on your own shots — barely noticeable against a wave,
-more so against a boss, whose five sprites leave only two for everything else on those lines.
+more so against a boss, whose four or five sprites leave only two or three for everything else on those lines. If only a
+boss and its bullets are left to choose from, two bullets take turns and the boss stays solid.
 
 **Sequel: the clamp that stalled the chain.** The original version of point 2 clamped the first
 multiplexer interrupt to a *constant* line just below the split — but by the time the split handler
