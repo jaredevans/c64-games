@@ -55,24 +55,27 @@ another run.
   screen), with no autofire.
 - **Charge beam** — an R-Type-style wave cannon: hold Space to charge (the ship's hull pulses, then
   glows steady when ready) and release to fire a double-width, **piercing** beam that punches through
-  a whole row of enemies. The beam is drawn wide via VIC sprite X-expand (`$D01D`) carried through the
-  multiplexer. Against a boss it lands once: 3 HP on the core, 1 HP on the armor.
+  a whole row of enemies. Against a boss it lands once: 3 HP on the core, 1 HP on the armor.
 - **Sprite multiplexer** — a sorted, raster-driven multiplexer drives 15 virtual sprites from the
   C64's 8 hardware sprites (player, player bullets, enemies, enemy bullets).
 - **Stages that get harder** — every boss kill starts a new stage: faster enemies, shorter gaps, more
   and better-aimed fire, tougher waves and a stronger boss, up to stage 8 (later stages stay at that
   level). All of it is set by the `lv*` tables in `scroll.asm`, one column per stage.
 - **Formations** — 16 waves in six shapes (lines, arrowheads, walls, staircases, pincers), picked at
-  random from the eight that suit the stage. Color tells you how an enemy moves: red flies straight,
-  green weaves, orange zig-zags, light red homes in on your height, and purple stops, blinks and rushes.
+  random from the eight that suit the stage. Shape and color tell you how an enemy moves:
+  red fighters fly straight, green swimmers weave, orange spinners zig-zag, light red eyes home in on
+  your height, and purple rams stop, blink and rush.
+- **Animated multicolor sprites** — 22 shapes: two frames for every enemy, separate shots and beam, and
+  a three-stage explosion for enemies, the boss and your own ship. In `scroll.asm` each one is drawn as
+  text next to its bytes.
 - **Aimed fire** — enemies shoot at where you are; early stages mix in straight shots. Enemies that
   are very close or already behind you hold their fire.
 - **Collisions, lives & respawn** — bullet-vs-enemy and enemy-vs-player hit detection, a life system
   with an invulnerable respawn, and a game-over reset.
 - **HUD / score panel** — a static two-row status bar (score, ships left, stage, and the boss's health
   bar) held above the scrolling playfield by a **raster split**, with a BCD score and custom glyphs.
-- **Boss** — a five-piece cluster with one weak point, the light green core; the armor stops normal
-  shots. It fires volleys, aimed shots and spreads, and blinks yellow before it charges across the
+- **Boss** — a warship built from five sprites with one weak point, the pulsing light green core; the
+  armor stops normal shots. It fires volleys, aimed shots and spreads, and blinks yellow before it charges across the
   screen. Below half health it turns red, follows you and attacks harder.
 - **Background music** — a driving, three-voice *Dies irae* battle remix plays continuously across
   the title, gameplay, and game-over screens: pulse-wave lead and bass plus a noise/triangle drum
@@ -137,7 +140,7 @@ across everything else — which is why the limits below are about 7, not 8.) Th
 while no more than 8 overlap any *single* scanline, and you have time to reprogram them.
 
 A raster-driven multiplexer reuses the 8 hardware sprites down the screen: an interrupt fires a few
-lines *above* each sprite's Y position and reprograms a hardware sprite (its X/Y/colour) just in time
+lines *above* each sprite's Y position and reprograms a hardware sprite (its X/Y/colour/shape) just in time
 to be drawn. The number of lines of warning is `MUX_LEAD`. The bug we fixed lived right at that
 8-per-scanline ceiling: a bullet stream piled too many sprites onto one line, and the multiplexer
 didn't have enough lead time to reprogram them all before the raster swept past.
@@ -151,7 +154,7 @@ setting up a full band of ~7 same-line sprites needs a dozen-plus scanlines of l
 test of 7 sprites on one line confirmed it: **3 visible at `MUX_LEAD=3`, 5 at 9, all 7 at 16.** The fix
 is simply enough lead time to program the whole band before the raster arrives.
 
-Four changes work together:
+Five changes work together:
 
 1. **`MUX_LEAD = 16`** *(the main fix)* — fire the interrupt far enough ahead to program a dense band
    of same-line sprites before the raster catches up.
@@ -162,14 +165,17 @@ Four changes work together:
 3. **Capacity guard** — a hardware sprite is reused 7 slots later in the schedule; if that reuse would
    land on a sprite still being drawn, the surplus sprite is **cleanly dropped** rather than half-drawn,
    so a band that genuinely exceeds 7 degrades gracefully instead of corrupting.
-4. **Per-frame fairness rotation** — when more than 7 sprites do share a band, the schedule order is
+4. **Your shots give way first** — when something has to be dropped, `build_schedule` hides one of the
+   player's plain shots rather than an enemy, a boss piece or an enemy bullet. Which shot goes
+   alternates every frame. Shots also fly fast (`SHOT_SPEED`), so fewer share the line at once.
+5. **Per-frame fairness rotation** — when more than 7 sprites do share a band, the schedule order is
    rotated by one each frame so a *different* sprite is the one dropped. The overflow then blinks
    faintly across all of them instead of one sprite staying permanently invisible.
 
 The first point does the heavy lifting; the others make the edge cases (top of screen, true overflow)
-behave instead of breaking. Net result: bullet streams and crossfire stay on screen during heavy
-combat, with at worst a gentle flicker only when you exceed what the hardware can physically show on
-one line.
+behave instead of breaking. Net result: enemies, bosses and their bullets stay
+solid during heavy combat, and the flicker lands on your own shots — barely noticeable against a wave,
+more so against a boss, whose five sprites leave only two for everything else on those lines.
 
 **Sequel: the clamp that stalled the chain.** The original version of point 2 clamped the first
 multiplexer interrupt to a *constant* line just below the split — but by the time the split handler

@@ -31,11 +31,12 @@ MUX_LEAD = 16               ; raster lead before sprite Y: must be big enough to
                             ; missing their turn-on line, not short of hw slots.
 SPRSPAN  = 37               ; min Y gap to safely reuse a hw sprite (21 tall + MUX_LEAD)
 
-EXPLODE_FRAMES = 8
+EXPLODE_FRAMES = 12             ; enemy explosion: 3 shapes, 4 frames each
 EXPLODE_COLOR = 1          ; white
 HITW          = 12         ; hit box half-width (pixels)
 HITH          = 12         ; hit box half-height (pixels)
 EBULLET_COLOR = 3          ; cyan
+SHOT_SPEED    = 8          ; player shots (px/frame). Slower = more in flight = more flicker
 
 D016_HUD      = $18        ; MCM=1, 40-col, fine=0  (HUD rows)
 D016_PLAY_BASE = $10       ; MCM=1, 38-col          (| fine_x for playfield)
@@ -57,8 +58,10 @@ BS_DYING    = 3
 PLAYER_LIVES    = 3
 PEXPLODE_FRAMES = 24
 INVULN_FRAMES   = 100
-PHITW           = 14
-PHITH           = 16
+PHITW           = 16            ; player vs enemy bodies: half-width (pixels)
+PHITH           = 12            ; player vs enemy bodies: half-height
+BHITW           = 13            ; player vs enemy bullets: half-width
+BHITH           = 8             ; player vs enemy bullets: half-height
 PS_ALIVE        = 0
 PS_EXPLODE      = 1
 PS_INVULN       = 2
@@ -849,19 +852,10 @@ mx_col
         ldy muxHW
         lda schColor,x
         sta $d027,y
-        ; per-sprite X-expand: set bit for this hw sprite if beam, else clear
-        ; (Y still = muxHW from color write above)
-        lda schExpand,x
-        beq mx_noexp
-        lda $d01d
-        ora msbset,y
-        sta $d01d
-        jmp mx_expdone
-mx_noexp
-        lda $d01d
-        and msbclr,y
-        sta $d01d
-mx_expdone
+        ; shape: same pointer into both screens, so buffer flips do not matter
+        lda schPtr,x
+        sta BUF_A+$3f8,y
+        sta BUF_B+$3f8,y
         ; advance schedule index + round-robin hw 1..7
         inc muxIdx
         ldy muxHW
@@ -904,7 +898,7 @@ mux_exit
         tax
         pla
         rti
-mux_ltramp                      ; trampoline: mux_loop out of short-branch range after expand insert
+mux_ltramp                      ; trampoline: mux_loop is out of short-branch range
         jmp mux_loop
 mux_lstale                      ; the beam reached the line we just armed, so its IRQ is already
         lda #1                  ; latched. Drop it: we program that sprite now, and left
@@ -1029,7 +1023,7 @@ dhLo !byte 0
 
 ; ---------------------------------------------------------------------
 ; player_update: state dispatcher. ALIVE -> normal play; EXPLODE ->
-; frozen+blink+countdown then respawn/game-over; INVULN -> play+blink.
+; frozen+explosion+countdown then respawn/game-over; INVULN -> play+blink.
 ; ---------------------------------------------------------------------
 player_update
         ; border flash countdown (game over feedback)
@@ -1046,10 +1040,10 @@ pu_disp
 pu_not_alive
         cmp #PS_INVULN
         beq pu_invuln
-        ; PS_EXPLODE: frozen, blink, count down
+        ; PS_EXPLODE: frozen, explode, count down
         lda #$ff
         sta keyrow7             ; freeze firing during explosion (update_bullets reads keyrow7)
-        jsr pu_blink
+        jsr player_blast
         dec playerTimer
         beq pu_explode_end
         rts
@@ -1163,8 +1157,22 @@ pb_show
         sta SPENA
         rts
 
+; player_blast: explosion shape for the ship, from playerTimer (24..1).
+player_blast
+        lda playerTimer
+        lsr
+        bne pbl_ok
+        lda #1
+pbl_ok  jsr blast_shape
+        sta BUF_A+$3f8
+        sta BUF_B+$3f8
+        rts
+
 ; respawn player at start, become invulnerable
 player_respawn
+        lda #PLAYER_PTR
+        sta BUF_A+$3f8
+        sta BUF_B+$3f8
         lda #60
         sta player_x
         lda #0
@@ -1216,7 +1224,7 @@ co_xpos
         lda chDhi
         bne co_no
         lda chDlo
-        cmp #PHITW
+        cmp cphW
         bcs co_no
         lda vsY,x               ; 8-bit |dY|
         sec
@@ -1226,7 +1234,7 @@ co_xpos
         clc
         adc #1
 co_ypos
-        cmp #PHITH
+        cmp cphH
         bcs co_no
         sec                     ; overlap
         rts
@@ -1242,6 +1250,10 @@ co_no
 check_player_hit
         lda playerState
         bne cph_ret             ; only when ALIVE (0)
+        lda #BHITW
+        sta cphW
+        lda #BHITH
+        sta cphH
         ldx #11                 ; (a) enemy bullets
 cph_eb
         cpx #15
@@ -1257,6 +1269,10 @@ cph_eb_next
         inx
         jmp cph_eb
 cph_enemies
+        lda #PHITW
+        sta cphW
+        lda #PHITH
+        sta cphH
         ldx #6                  ; (b) enemy bodies
 cph_en
         cpx #11
@@ -1423,9 +1439,9 @@ wps_done
         cli
         rts
 
-; park hardware sprites 1-7 below the screen (Y=$f8) so unused ones don't show stale data
+; park hardware sprites 1-7 below the screen (Y=$ff) so unused ones don't show stale data
 park_mux_sprites
-        lda #$f8
+        lda #$ff                ; $f8 would show the top 2 rows of a tall shape
         sta $d003
         sta $d005
         sta $d007
@@ -1529,6 +1545,7 @@ bs_loop
         ;     visible sprite. Cleanly DROP the overflow instead. Once >7
         ;     active fall in one SPRSPAN-line band, the surplus is skipped; the
         ;     per-frame sortIdx rotation cycles which one, so it blinks. ---
+bs_room
         lda schBackBase
         sec
         sbc bsBase              ; emitted so far this frame
@@ -1542,7 +1559,7 @@ bs_loop
         sec
         sbc schY,y
         cmp #SPRSPAN
-        bcc bs_skip             ; gap too small -> hw still busy -> DROP
+        bcc bs_full             ; gap too small -> hw still busy -> make room or DROP
 bs_emit
         ; src slot = X (tmpSlot); dst = schBackBase
         ldy schBackBase
@@ -1554,8 +1571,8 @@ bs_emit
         sta schXhi,y
         lda vsColor,x
         sta schColor,y
-        lda vsExpand,x
-        sta schExpand,y
+        lda vsPtr,x
+        sta schPtr,y
         inc schBackBase
 bs_skip
         ldy sortJ
@@ -1575,6 +1592,54 @@ bs_cnt0
         lda schBack
         sta schFront
         rts
+
+; no hw sprite left for slot X. Hide a plain player shot rather than an enemy,
+; a boss piece or an enemy bullet: drop one of the last 7 entries and retry.
+; Which shot goes alternates every frame, so shots flicker instead of vanishing.
+bs_full
+        lda #7
+        sta bsTry
+        lda schBack
+        beq bs_newer
+        lda schBackBase
+        sec                     ; even to make room for another shot
+        sbc #7
+        tay
+bs_old  lda schPtr,y
+        cmp #SPR_SHOT
+        beq bs_shift
+        iny
+        dec bsTry
+        bne bs_old
+        beq bs_drop
+bs_newer
+        cpx #6
+        bcc bs_drop
+        ldy schBackBase
+bs_find dey
+        lda schPtr,y
+        cmp #SPR_SHOT
+        beq bs_shift
+        dec bsTry
+        bne bs_find
+bs_drop jmp bs_skip
+bs_shift
+        iny
+        cpy schBackBase
+        bcs bs_shut
+        lda schY,y
+        sta schY-1,y
+        lda schXlo,y
+        sta schXlo-1,y
+        lda schXhi,y
+        sta schXhi-1,y
+        lda schColor,y
+        sta schColor-1,y
+        lda schPtr,y
+        sta schPtr-1,y
+        jmp bs_shift
+bs_shut dec schBackBase
+        jmp bs_room
 
 ; update_bullets: edge-based firing with charge state; move live bullets
 ; right; despawn past the right edge (X > 344 = $158).
@@ -1624,7 +1689,7 @@ ub_upclear
         jsr restore_ship_color
         jmp ub_move
 ub_move
-        ; move all live bullets (slots 0..5) right by 4; despawn past $158
+        ; move all live bullets (slots 0..5) right by SHOT_SPEED; despawn past $158
         ldx #0
 ub_mloop
         cpx #6
@@ -1633,7 +1698,7 @@ ub_mloop
         beq ub_mnext
         lda vsXlo,x
         clc
-        adc #4
+        adc #SHOT_SPEED
         sta vsXlo,x
         lda vsXhi,x
         adc #0
@@ -1687,6 +1752,9 @@ spb_do
         sta vsColor,x
         lda bulExpand
         sta vsExpand,x
+        clc
+        adc #SPR_SHOT           ; SPR_BEAM is the next block
+        sta vsPtr,x
         lda #1
         sta vsActive,x
         jsr sfx_fire
@@ -2133,7 +2201,7 @@ cab_loop
 
 ; =====================================================================
 ;  SPRITE INIT  (one-time)
-;   sprite 0 = player ship (multicolor), sprites 1-7 share mux_shape (hi-res)
+;   sprite 0 = player ship (multicolor), sprites 1-7 = the multiplexer (multicolor)
 ;   pointers MUST be set in BOTH screen buffers.
 ; =====================================================================
 SPENA   = $d015              ; sprite enable
@@ -2147,14 +2215,37 @@ SP0COL  = $d027              ; sprite 0 color
 SP1COL  = $d028              ; sprite 1 color
 
 PLAYER_PTR = 208             ; $3400 / 64
+; shapes of the multiplexed sprites: blocks from spr_shot on, in this order
+SPR_SHOT   = spr_shot/64
+SPR_BEAM   = SPR_SHOT+1
+SPR_EBUL   = SPR_SHOT+2
+SPR_DART   = SPR_SHOT+3
+SPR_DART2  = SPR_SHOT+4
+SPR_WEAV   = SPR_SHOT+5
+SPR_WEAV2  = SPR_SHOT+6
+SPR_SPIN   = SPR_SHOT+7
+SPR_SPIN2  = SPR_SHOT+8
+SPR_SEEK   = SPR_SHOT+9
+SPR_SEEK2  = SPR_SHOT+10
+SPR_RAM    = SPR_SHOT+11
+SPR_RAM2   = SPR_SHOT+12
+SPR_EXP    = SPR_SHOT+13
+SPR_EXP2   = SPR_SHOT+14
+SPR_EXP3   = SPR_SHOT+15
+SPR_BTOP   = SPR_SHOT+16
+SPR_BRUP   = SPR_SHOT+17
+SPR_BCORE  = SPR_SHOT+18
+SPR_BCORE2 = SPR_SHOT+19
+SPR_BRLO   = SPR_SHOT+20
+SPR_BBOT   = SPR_SHOT+21
 
 init_sprites
         ; --- sprite 0 (player) pointer in both buffers ---
         lda #PLAYER_PTR             ; 208 = $3400/64
         sta BUF_A+$3f8
         sta BUF_B+$3f8
-        ; --- sprites 1..7 all point at the shared mux shape, both buffers ---
-        lda #209                    ; $3440/64
+        ; --- sprites 1..7 start on a valid shape, both buffers ---
+        lda #SPR_SHOT
         ldx #1
 ip_loop
         sta BUF_A+$3f8,x
@@ -2165,7 +2256,7 @@ ip_loop
 
         lda #%11111111              ; enable all 8 sprites
         sta SPENA
-        lda #%00000001              ; sprite 0 multicolor; sprites 1-7 hi-res
+        lda #%11111111              ; all sprites multicolor
         sta SPMC
         ; --- no expansion, sprites in front of background ---
         lda #0
@@ -2509,7 +2600,7 @@ HS_HEAD_OFF = 8*40 + 15    ; heading "TOP SCORES" at row 8, col 15
 ; =====================================================================
 * = $2800
 map_data
-        !for col, 0, 119 {
+        !for col, 0, 63 {
             !for r, 0, 21 {
                 !if (((col*7 + r*13) & 31) = 0) { !byte 1 } else { !byte 0 }
             }
@@ -2518,6 +2609,523 @@ map_data
             !byte 3
         }
 map_end
+
+; =====================================================================
+;  SPRITE SHAPES of the multiplexed sprites (22 blocks, $2e40-$33bf)
+;  24x21 multicolor, drawn on the right:  . clear   y yellow (shared)
+;  r red (shared)   # the sprite's own color
+;  They fit here because the star map repeats every 32 columns anyway, so
+;  64 columns are enough. Animated shapes keep their frames side by side.
+; =====================================================================
+* = $2e40
+spr_shot    ; player shot
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$aa,$00   ; ....####....
+        !byte $0f,$aa,$80   ; ..rr#####...
+        !byte $00,$aa,$00   ; ....####....
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte 0
+spr_beam    ; charge beam
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$0a,$a0   ; ......####..
+        !byte $01,$6a,$a0   ; ...yy#####..
+        !byte $35,$aa,$a8   ; .ryy#######.
+        !byte $f5,$aa,$aa   ; rryy########
+        !byte $35,$aa,$a8   ; .ryy#######.
+        !byte $01,$6a,$a0   ; ...yy#####..
+        !byte $00,$0a,$a0   ; ......####..
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte 0
+spr_ebul    ; enemy bullet
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$28,$00   ; .....##.....
+        !byte $00,$aa,$00   ; ....####....
+        !byte $00,$96,$00   ; ....#yy#....
+        !byte $00,$aa,$00   ; ....####....
+        !byte $00,$28,$00   ; .....##.....
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte 0
+spr_dart    ; straight: delta fighter, engine on
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$28   ; .........##.
+        !byte $00,$02,$a8   ; .......####.
+        !byte $00,$2a,$80   ; .....####...
+        !byte $00,$aa,$00   ; ....####....
+        !byte $0a,$a9,$40   ; ..#####yy...
+        !byte $2a,$96,$a5   ; .####yy###yy
+        !byte $a9,$56,$a5   ; ###yyyy###yy
+        !byte $2a,$96,$a5   ; .####yy###yy
+        !byte $0a,$a9,$40   ; ..#####yy...
+        !byte $00,$aa,$00   ; ....####....
+        !byte $00,$2a,$80   ; .....####...
+        !byte $00,$02,$a8   ; .......####.
+        !byte $00,$00,$28   ; .........##.
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte 0
+spr_dart2   ; engine flicker
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$28   ; .........##.
+        !byte $00,$02,$a8   ; .......####.
+        !byte $00,$2a,$80   ; .....####...
+        !byte $00,$aa,$00   ; ....####....
+        !byte $0a,$a9,$40   ; ..#####yy...
+        !byte $2a,$96,$ac   ; .####yy###r.
+        !byte $a9,$56,$ac   ; ###yyyy###r.
+        !byte $2a,$96,$ac   ; .####yy###r.
+        !byte $0a,$a9,$40   ; ..#####yy...
+        !byte $00,$aa,$00   ; ....####....
+        !byte $00,$2a,$80   ; .....####...
+        !byte $00,$02,$a8   ; .......####.
+        !byte $00,$00,$28   ; .........##.
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte 0
+spr_weav    ; sine: finned swimmer, fin up
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$a0,$00   ; ....##......
+        !byte $02,$a0,$00   ; ...###......
+        !byte $02,$a8,$00   ; ...####.....
+        !byte $00,$aa,$00   ; ....####....
+        !byte $0a,$aa,$a0   ; ..########..
+        !byte $29,$6a,$a8   ; .##yy######.
+        !byte $a5,$da,$ab   ; ##yyry#####r
+        !byte $29,$6a,$a8   ; .##yy######.
+        !byte $0a,$aa,$a0   ; ..########..
+        !byte $03,$33,$00   ; ...r.r.r....
+        !byte $0c,$30,$c0   ; ..r..r..r...
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte 0
+spr_weav2   ; fin down
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $0c,$30,$c0   ; ..r..r..r...
+        !byte $03,$33,$00   ; ...r.r.r....
+        !byte $0a,$aa,$a0   ; ..########..
+        !byte $29,$6a,$a8   ; .##yy######.
+        !byte $a5,$da,$ab   ; ##yyry#####r
+        !byte $29,$6a,$a8   ; .##yy######.
+        !byte $0a,$aa,$a0   ; ..########..
+        !byte $00,$aa,$00   ; ....####....
+        !byte $02,$a8,$00   ; ...####.....
+        !byte $02,$a0,$00   ; ...###......
+        !byte $00,$a0,$00   ; ....##......
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte 0
+spr_spin    ; zigzag: spinner, upright
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$28,$00   ; .....##.....
+        !byte $00,$28,$00   ; .....##.....
+        !byte $00,$28,$00   ; .....##.....
+        !byte $00,$aa,$00   ; ....####....
+        !byte $02,$96,$80   ; ...##yy##...
+        !byte $2a,$7d,$a8   ; .###yrry###.
+        !byte $aa,$7d,$aa   ; ####yrry####
+        !byte $2a,$7d,$a8   ; .###yrry###.
+        !byte $02,$96,$80   ; ...##yy##...
+        !byte $00,$aa,$00   ; ....####....
+        !byte $00,$28,$00   ; .....##.....
+        !byte $00,$28,$00   ; .....##.....
+        !byte $00,$28,$00   ; .....##.....
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte 0
+spr_spin2   ; turned 45 degrees
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $20,$00,$08   ; .#........#.
+        !byte $28,$00,$28   ; .##......##.
+        !byte $0a,$00,$a0   ; ..##....##..
+        !byte $02,$aa,$80   ; ...######...
+        !byte $02,$96,$80   ; ...##yy##...
+        !byte $02,$7d,$80   ; ...#yrry#...
+        !byte $02,$7d,$80   ; ...#yrry#...
+        !byte $02,$7d,$80   ; ...#yrry#...
+        !byte $02,$96,$80   ; ...##yy##...
+        !byte $02,$aa,$80   ; ...######...
+        !byte $0a,$00,$a0   ; ..##....##..
+        !byte $28,$00,$28   ; .##......##.
+        !byte $20,$00,$08   ; .#........#.
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte 0
+spr_seek    ; homing: hunting eye
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$aa,$00   ; ....####....
+        !byte $0a,$aa,$a0   ; ..########..
+        !byte $2a,$aa,$a8   ; .##########.
+        !byte $29,$56,$a8   ; .##yyyy####.
+        !byte $a5,$55,$aa   ; ##yyyyyy####
+        !byte $a7,$d5,$aa   ; ##yrryyy####
+        !byte $a7,$d5,$ab   ; ##yrryyy###r
+        !byte $a7,$d5,$aa   ; ##yrryyy####
+        !byte $a5,$55,$aa   ; ##yyyyyy####
+        !byte $29,$56,$a8   ; .##yyyy####.
+        !byte $2a,$aa,$a8   ; .##########.
+        !byte $0a,$aa,$a0   ; ..########..
+        !byte $00,$aa,$00   ; ....####....
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte 0
+spr_seek2   ; pupil wide
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$aa,$00   ; ....####....
+        !byte $0a,$aa,$a0   ; ..########..
+        !byte $2a,$aa,$a8   ; .##########.
+        !byte $29,$56,$a8   ; .##yyyy####.
+        !byte $a5,$55,$aa   ; ##yyyyyy####
+        !byte $af,$f5,$aa   ; ##rrrryy####
+        !byte $af,$f5,$ab   ; ##rrrryy###r
+        !byte $af,$f5,$aa   ; ##rrrryy####
+        !byte $a5,$55,$aa   ; ##yyyyyy####
+        !byte $29,$56,$a8   ; .##yyyy####.
+        !byte $2a,$aa,$a8   ; .##########.
+        !byte $0a,$aa,$a0   ; ..########..
+        !byte $00,$aa,$00   ; ....####....
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte 0
+spr_ram     ; charger: horned ram
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$a0   ; ........##..
+        !byte $00,$02,$a0   ; .......###..
+        !byte $00,$aa,$a0   ; ....######..
+        !byte $0a,$aa,$a8   ; ..#########.
+        !byte $0a,$a5,$a8   ; ..####yy###.
+        !byte $1a,$9f,$6b   ; .y###yrry##r
+        !byte $56,$9f,$6b   ; yyy##yrry##r
+        !byte $55,$aa,$aa   ; yyyy########
+        !byte $56,$9f,$6b   ; yyy##yrry##r
+        !byte $1a,$9f,$6b   ; .y###yrry##r
+        !byte $0a,$a5,$a8   ; ..####yy###.
+        !byte $0a,$aa,$a8   ; ..#########.
+        !byte $00,$aa,$a0   ; ....######..
+        !byte $00,$02,$a0   ; .......###..
+        !byte $00,$00,$a0   ; ........##..
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte 0
+spr_ram2    ; engine flicker
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$a0   ; ........##..
+        !byte $00,$02,$a0   ; .......###..
+        !byte $00,$aa,$a0   ; ....######..
+        !byte $0a,$aa,$a8   ; ..#########.
+        !byte $0a,$a5,$a8   ; ..####yy###.
+        !byte $1a,$9f,$69   ; .y###yrry##y
+        !byte $56,$9f,$69   ; yyy##yrry##y
+        !byte $55,$aa,$aa   ; yyyy########
+        !byte $56,$9f,$69   ; yyy##yrry##y
+        !byte $1a,$9f,$69   ; .y###yrry##y
+        !byte $0a,$a5,$a8   ; ..####yy###.
+        !byte $0a,$aa,$a8   ; ..#########.
+        !byte $00,$aa,$a0   ; ....######..
+        !byte $00,$02,$a0   ; .......###..
+        !byte $00,$00,$a0   ; ........##..
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte 0
+spr_exp     ; explosion: flash
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$10,$00   ; .....y......
+        !byte $01,$28,$40   ; ...y.##.y...
+        !byte $00,$aa,$00   ; ....####....
+        !byte $02,$aa,$80   ; ...######...
+        !byte $06,$aa,$90   ; ..y######y..
+        !byte $02,$aa,$80   ; ...######...
+        !byte $00,$aa,$00   ; ....####....
+        !byte $01,$28,$40   ; ...y.##.y...
+        !byte $00,$10,$00   ; .....y......
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte 0
+spr_exp2    ; fireball
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$43,$00   ; ....y..r....
+        !byte $0c,$14,$30   ; ..r..yy..r..
+        !byte $01,$69,$40   ; ...yy##yy...
+        !byte $11,$aa,$44   ; .y.y####y.y.
+        !byte $06,$96,$90   ; ..y##yy##y..
+        !byte $1a,$55,$a4   ; .y##yyyy##y.
+        !byte $c9,$7d,$63   ; r.#yyrryy#.r
+        !byte $69,$ff,$69   ; y##yrrrry##y
+        !byte $c9,$7d,$63   ; r.#yyrryy#.r
+        !byte $1a,$55,$a4   ; .y##yyyy##y.
+        !byte $06,$96,$90   ; ..y##yy##y..
+        !byte $11,$aa,$44   ; .y.y####y.y.
+        !byte $01,$69,$40   ; ...yy##yy...
+        !byte $0c,$14,$30   ; ..r..yy..r..
+        !byte $00,$c1,$00   ; ....r..y....
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte 0
+spr_exp3    ; sparks
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $0c,$00,$30   ; ..r......r..
+        !byte $00,$10,$00   ; .....y......
+        !byte $10,$c3,$04   ; .y..r..r..y.
+        !byte $03,$00,$c0   ; ...r....r...
+        !byte $c0,$14,$03   ; r....yy....r
+        !byte $04,$00,$10   ; ..y......y..
+        !byte $03,$00,$c0   ; ...r....r...
+        !byte $10,$00,$04   ; .y........y.
+        !byte $c3,$00,$c3   ; r..r....r..r
+        !byte $10,$00,$04   ; .y........y.
+        !byte $03,$00,$c0   ; ...r....r...
+        !byte $04,$00,$10   ; ..y......y..
+        !byte $c0,$14,$03   ; r....yy....r
+        !byte $03,$00,$c0   ; ...r....r...
+        !byte $10,$c3,$04   ; .y..r..r..y.
+        !byte $00,$04,$00   ; ......y.....
+        !byte $0c,$00,$30   ; ..r......r..
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte 0
+spr_btop    ; boss: upper claw
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$2a   ; .........###
+        !byte $00,$02,$aa   ; .......#####
+        !byte $00,$2a,$aa   ; .....#######
+        !byte $02,$a9,$6a   ; ...####yy###
+        !byte $0a,$a7,$da   ; ..####yrry##
+        !byte $2a,$a7,$da   ; .#####yrry##
+        !byte $aa,$29,$6a   ; ####.##yy###
+        !byte $a8,$0a,$aa   ; ###...######
+        !byte $a0,$02,$aa   ; ##.....#####
+        !byte $80,$00,$aa   ; #.......####
+        !byte $00,$00,$aa   ; ........####
+        !byte $00,$02,$aa   ; .......#####
+        !byte $00,$0a,$aa   ; ......######
+        !byte $00,$2a,$aa   ; .....#######
+        !byte $00,$2a,$ea   ; .....###r###
+        !byte $00,$aa,$ea   ; ....####r###
+        !byte $00,$ab,$ea   ; ....###rr###
+        !byte $02,$ab,$ea   ; ...####rr###
+        !byte $02,$af,$ea   ; ...###rrr###
+        !byte $02,$af,$ea   ; ...###rrr###
+        !byte 0
+spr_brup    ; boss: upper engine
+        !byte $a0,$00,$00   ; ##..........
+        !byte $aa,$00,$00   ; ####........
+        !byte $aa,$a0,$00   ; ######......
+        !byte $aa,$a8,$00   ; #######.....
+        !byte $aa,$aa,$00   ; ########....
+        !byte $aa,$aa,$94   ; #########yy.
+        !byte $aa,$aa,$97   ; #########yyr
+        !byte $aa,$aa,$94   ; #########yy.
+        !byte $aa,$aa,$00   ; ########....
+        !byte $aa,$aa,$a0   ; ##########..
+        !byte $ab,$fa,$a8   ; ###rrr#####.
+        !byte $ad,$5e,$a8   ; ##ryyyr####.
+        !byte $ad,$5e,$aa   ; ##ryyyr#####
+        !byte $ab,$fa,$aa   ; ###rrr######
+        !byte $aa,$aa,$aa   ; ############
+        !byte $aa,$aa,$95   ; #########yyy
+        !byte $aa,$aa,$97   ; #########yyr
+        !byte $aa,$aa,$95   ; #########yyy
+        !byte $aa,$aa,$aa   ; ############
+        !byte $aa,$aa,$a8   ; ###########.
+        !byte $aa,$aa,$a8   ; ###########.
+        !byte 0
+spr_bcore   ; boss: core
+        !byte $00,$ff,$ff   ; ....rrrrrrrr
+        !byte $03,$ff,$ff   ; ...rrrrrrrrr
+        !byte $0f,$d5,$7f   ; ..rrryyyyrrr
+        !byte $0f,$5a,$5f   ; ..rryy##yyrr
+        !byte $3d,$6a,$97   ; .rryy####yyr
+        !byte $3d,$aa,$a7   ; .rry######yr
+        !byte $f6,$aa,$a9   ; rry########y
+        !byte $f6,$96,$a9   ; rry##yy####y
+        !byte $da,$56,$a9   ; ry##yyy####y
+        !byte $da,$5a,$a9   ; ry##yy#####y
+        !byte $da,$aa,$a9   ; ry#########y
+        !byte $da,$aa,$a9   ; ry#########y
+        !byte $da,$aa,$a9   ; ry#########y
+        !byte $f6,$aa,$a9   ; rry########y
+        !byte $f6,$aa,$a9   ; rry########y
+        !byte $3d,$aa,$a7   ; .rry######yr
+        !byte $3d,$6a,$97   ; .rryy####yyr
+        !byte $0f,$5a,$5f   ; ..rryy##yyrr
+        !byte $0f,$d5,$7f   ; ..rrryyyyrrr
+        !byte $03,$ff,$ff   ; ...rrrrrrrrr
+        !byte $00,$ff,$ff   ; ....rrrrrrrr
+        !byte 0
+spr_bcore2  ; boss: core, pulsing
+        !byte $00,$ff,$ff   ; ....rrrrrrrr
+        !byte $03,$ff,$ff   ; ...rrrrrrrrr
+        !byte $0f,$d5,$7f   ; ..rrryyyyrrr
+        !byte $0f,$55,$5f   ; ..rryyyyyyrr
+        !byte $3d,$5a,$57   ; .rryyy##yyyr
+        !byte $3d,$6a,$97   ; .rryy####yyr
+        !byte $f5,$aa,$a5   ; rryy######yy
+        !byte $f6,$96,$a9   ; rry##yy####y
+        !byte $d6,$55,$a5   ; ryy#yyyy##yy
+        !byte $da,$55,$a9   ; ry##yyyy###y
+        !byte $da,$56,$a9   ; ry##yyy####y
+        !byte $da,$9a,$a9   ; ry###y#####y
+        !byte $d6,$aa,$a5   ; ryy#######yy
+        !byte $f6,$aa,$a9   ; rry########y
+        !byte $f5,$aa,$a5   ; rryy######yy
+        !byte $3d,$6a,$97   ; .rryy####yyr
+        !byte $3d,$5a,$57   ; .rryyy##yyyr
+        !byte $0f,$55,$5f   ; ..rryyyyyyrr
+        !byte $0f,$d5,$7f   ; ..rrryyyyrrr
+        !byte $03,$ff,$ff   ; ...rrrrrrrrr
+        !byte $00,$ff,$ff   ; ....rrrrrrrr
+        !byte 0
+spr_brlo    ; boss: lower engine
+        !byte $aa,$aa,$a8   ; ###########.
+        !byte $aa,$aa,$a8   ; ###########.
+        !byte $aa,$aa,$aa   ; ############
+        !byte $aa,$aa,$95   ; #########yyy
+        !byte $aa,$aa,$97   ; #########yyr
+        !byte $aa,$aa,$95   ; #########yyy
+        !byte $aa,$aa,$aa   ; ############
+        !byte $ab,$fa,$aa   ; ###rrr######
+        !byte $ad,$5e,$aa   ; ##ryyyr#####
+        !byte $ad,$5e,$a8   ; ##ryyyr####.
+        !byte $ab,$fa,$a8   ; ###rrr#####.
+        !byte $aa,$aa,$a0   ; ##########..
+        !byte $aa,$aa,$00   ; ########....
+        !byte $aa,$aa,$94   ; #########yy.
+        !byte $aa,$aa,$97   ; #########yyr
+        !byte $aa,$aa,$94   ; #########yy.
+        !byte $aa,$aa,$00   ; ########....
+        !byte $aa,$a8,$00   ; #######.....
+        !byte $aa,$a0,$00   ; ######......
+        !byte $aa,$00,$00   ; ####........
+        !byte $a0,$00,$00   ; ##..........
+        !byte 0
+spr_bbot    ; boss: lower claw
+        !byte $02,$af,$ea   ; ...###rrr###
+        !byte $02,$af,$ea   ; ...###rrr###
+        !byte $02,$ab,$ea   ; ...####rr###
+        !byte $00,$ab,$ea   ; ....###rr###
+        !byte $00,$aa,$ea   ; ....####r###
+        !byte $00,$2a,$ea   ; .....###r###
+        !byte $00,$2a,$aa   ; .....#######
+        !byte $00,$0a,$aa   ; ......######
+        !byte $00,$02,$aa   ; .......#####
+        !byte $00,$00,$aa   ; ........####
+        !byte $80,$00,$aa   ; #.......####
+        !byte $a0,$02,$aa   ; ##.....#####
+        !byte $a8,$0a,$aa   ; ###...######
+        !byte $aa,$29,$6a   ; ####.##yy###
+        !byte $2a,$a7,$da   ; .#####yrry##
+        !byte $0a,$a7,$da   ; ..####yrry##
+        !byte $02,$a9,$6a   ; ...####yy###
+        !byte $00,$2a,$aa   ; .....#######
+        !byte $00,$02,$aa   ; .......#####
+        !byte $00,$00,$2a   ; .........###
+        !byte $00,$00,$00   ; ............
+        !byte 0
+!if * > $33c0 { !error "sprite shapes too long" }
+* = $33c0
 
 ; ---- player movement state ----
 keyrow4     !byte $ff        ; cached $DC01 for row $EF (I,J,K)
@@ -2557,17 +3165,6 @@ player_sprite
         !byte $00,$00,$00   ; row 20
         !byte $00           ; pad to 64 bytes
 
-* = $3440
-mux_shape                    ; shared shape for all multiplexed sprites (ptr 209)
-        !fill 8*3, 0         ; rows 0-7 blank
-        !byte $00,$7e,$00    ; row 8   (0111 1110)
-        !byte $00,$ff,$00    ; row 9
-        !byte $00,$ff,$00    ; row 10
-        !byte $00,$ff,$00    ; row 11
-        !byte $00,$7e,$00    ; row 12
-        !fill 8*3, 0         ; rows 13-20 blank
-        !byte $00            ; pad to 64
-
 ; =====================================================================
 ;  VIRTUAL SPRITE TABLE + MUX STATE  (free space $3480-$37FF, below BUF_B $3800)
 ; =====================================================================
@@ -2575,7 +3172,7 @@ mux_shape                    ; shared shape for all multiplexed sprites (ptr 209
 vsXlo    !fill 15,0       ; virtual sprite X low (9-bit X = vsXhi:vsXlo)
 vsXhi    !fill 15,0       ; virtual sprite X bit8 (0/1)
 vsY      !fill 15,255     ; virtual sprite Y (255 = parked/inactive sorts last)
-vsColor  !fill 15,0       ; per-slot hi-res color
+vsColor  !fill 15,0       ; per-slot color (the one that is not shared)
 vsActive !fill 15,0       ; 0=free, 1=live
 vsVY     !fill 15,0       ; signed vertical velocity
 vsPattern !fill 15,0       ; 0=straight 1=sine 2=zigzag
@@ -2583,7 +3180,8 @@ vsPhase   !fill 15,0       ; sine table index
 vsState   !fill 15,0       ; 0=alive 1=exploding
 vsExplodeTimer !fill 15,0  ; frames left in explosion
 vsBaseY   !fill 15,0       ; sine vertical center
-vsExpand !fill 15,0        ; 1 = X-expanded piercing beam; 0 = normal
+vsExpand !fill 15,0        ; 1 = piercing charge beam; 0 = normal
+vsPtr    !fill 15,SPR_SHOT ; shape (sprite block number)
 spawnTimer !byte 30
 enemyFireTimer !byte 30
 enemyFireIndex !byte 6
@@ -2601,7 +3199,7 @@ schY     !fill 30,0
 schXlo   !fill 30,0
 schXhi   !fill 30,0
 schColor !fill 30,0
-schExpand !fill 30,0       ; per-schedule-entry X-expand flag (parallels schColor)
+schPtr   !fill 30,SPR_SHOT       ; per-schedule-entry shape (parallels schColor)
 schCount !byte 0,0        ; [buffer] live count
 schFront !byte 0          ; buffer the IRQ reads (0/1)
 ; multiplex IRQ state
@@ -2620,7 +3218,7 @@ titleFrame  !byte 0        ; per-frame counter for title animations
 logoShift   !byte 0        ; titleFrame>>2, precomputed each frame before tu_pos
 logoCurX    !fill 8,0      ; current X per logo letter (for slide-in easing)
 bulColor    !byte 0        ; scratch: color for spawn_player_bullet
-bulExpand   !byte 0        ; scratch: expand flag for spawn_player_bullet
+bulExpand   !byte 0        ; scratch: 1 = beam, for spawn_player_bullet
 ; sort/build scratch
 sortKey  !byte 0
 sortJ    !byte 0
@@ -2628,6 +3226,7 @@ tmpSlot  !byte 0
 schBack  !byte 0
 schBackBase !byte 0
 bsBase   !byte 0
+bsTry    !byte 0          ; build_schedule scratch: entries left to look at
 ss_x     !byte 1
 ; bit masks indexed by hardware sprite number 0..7
 msbset   !byte $01,$02,$04,$08,$10,$20,$40,$80
@@ -2636,6 +3235,8 @@ msbclr   !byte $fe,$fd,$fb,$f7,$ef,$df,$bf,$7f
 logoHomeX   !byte 104,124,144,164,184,204,224,244  ; home X per letter (A R E - T Y P E)
 logoPtrs    !byte 240,241,242,243,244,245,246,242  ; sprite block numbers (A R E - T Y P E)
 logoPalette !byte 1,7,8,2,4,3,5,14                ; rainbow cycle colors (Task 4)
+cphW        !byte 0        ; cph_overlap: hit box half-width
+cphH        !byte 0        ; cph_overlap: hit box half-height
 playerState !byte 0        ; 0 alive, 1 exploding, 2 invulnerable
 gameState   !byte GS_TITLE     ; GS_TITLE / GS_PLAY / GS_OVER
 playerTimer !byte 0
@@ -2659,7 +3260,6 @@ bossPhase   !byte 0
 bossFireTimer !byte 0
 bossFlash   !byte 0
 bossDeathTimer !byte 0
-bossOffY    !byte $e8,$f4,$00,$0c,$18   ; -24,-12,0,12,24 (signed)
 sfxTimer    !fill 3,0          ; frames remaining per voice (0 = idle)
 sfxFreqLo   !fill 3,0
 sfxFreqHi   !fill 3,0
@@ -3017,7 +3617,7 @@ shDY        !byte   0,  0,  0,  0,  0               ; line
             !byte -44,-22,  0, 22, 44               ; stairs down
             !byte  44, 22,  0,-22,-44               ; stairs up
             !byte -50, 50,-50, 50,  0               ; pincer
-shDelay     !byte  12, 12, 12, 12, 12
+shDelay     !byte  15, 15, 15, 15, 15
             !byte   9,  1,  9,  1,  1
             !byte   1,  1,  1,  1,  1
             !byte  10, 10, 10, 10, 10
@@ -3031,6 +3631,7 @@ PAT_ZIGZAG   = 2
 PAT_HOMING   = 3                ; drifts toward the player's height
 PAT_CHARGER  = 4                ; stops, blinks while lining up, then rushes
 patColor    !byte 2,5,8,10,4    ; red, green, orange, light red, purple
+patShape    !byte SPR_DART,SPR_WEAV,SPR_SPIN,SPR_SEEK,SPR_RAM ; each has 2 frames
 
 ; --- the 16 waves (easy -> hard); a stage draws from 8 in a row ---
 ;                       0       1       2       3       4       5       6       7
@@ -3052,7 +3653,7 @@ STAGE_FLASH = 100               ; frames the STAGE label blinks at a stage start
 STAGE_COL   = 31                ; HUD column of "STAGE nn" (row 0)
 
 ; --- boss tuning ---
-BOSS_HOME_LO = $2c              ; fighting X = 300 ($12c)
+BOSS_HOME_LO = $1c              ; fighting X = 284 ($11c): the rear sprites fit on screen
 CORE_HALF    = 9                ; a shot this close to the core's Y hits the weak point
 BOSS_TELL    = 36               ; frames of warning blink before a charge
 BOSS_DASH    = 5                ; charge speed (pixels/frame)
@@ -3069,6 +3670,14 @@ BA_CHARGE = 3                   ; ram the player
 baShots     !byte 3,1,3         ; bullets each attack needs (volley, aimed, fan)
 baSeq       !byte BA_VOLLEY,BA_AIMED,BA_FAN,BA_AIMED,BA_VOLLEY,BA_AIMED,BA_CHARGE,BA_AIMED
             !byte BA_FAN,BA_CHARGE,BA_AIMED,BA_FAN,BA_CHARGE,BA_VOLLEY,BA_AIMED,BA_CHARGE ; enraged
+; the boss is 5 sprites that touch but never overlap (overlapping ones would
+; shimmer, because the multiplexer keeps changing which is in front):
+;     slot 6  claw | slot 7 engine
+;     slot 8  core |
+;     slot 10 claw | slot 9 engine
+bossOffX    !byte 0,24,0,24,0
+bossOffY    !byte 256-21,256-11,0,10,21         ; signed
+bossShape   !byte SPR_BTOP,SPR_BRUP,SPR_BCORE,SPR_BRLO,SPR_BBOT
 baPiece     !byte 8,6,10        ; volley: slots the three shots leave from
 fanLo       !byte $00,$40,$c0   ; fan spread added to the aim: 0, -0.75, +0.75 px/frame
 fanHi       !byte $00,$ff,$00
@@ -3301,15 +3910,30 @@ ue_go
         ldx #6
 ue_loop
         lda vsActive,x
-        beq ue_next
+        bne ue_used
+        jmp ue_next
+ue_used
         lda vsState,x
         beq ue_alive
         dec vsExplodeTimer,x
-        bne ue_next
+        bne ue_burn
         jsr ue_despawn
         jmp ue_next
+ue_burn lda vsExplodeTimer,x
+        jsr blast_shape
+        sta vsPtr,x
+        jmp ue_next
 ue_alive
-        lda vsPattern,x
+        ldy vsPattern,x
+        lda frameCnt
+        lsr
+        lsr
+        lsr
+        and #1
+        clc
+        adc patShape,y
+        sta vsPtr,x
+        tya
         cmp #PAT_CHARGER
         beq ue_charger
         lda enemyStep
@@ -3357,8 +3981,9 @@ ue_homing
 ue_next
         inx
         cpx #11
-        bcc ue_loop
-        rts
+        bcs ue_end
+        jmp ue_loop
+ue_end  rts
 
 ; charger: vsPhase 0 = flying in, 1..CHG_PAUSE = lining up, $ff = rushing
 ue_charger
@@ -3407,12 +4032,23 @@ ue_left sta ueStep
 ul_edge lda vsXhi,x
         bne ul_ok
         lda vsXlo,x
-        cmp #20
+        cmp #8
         bcs ul_ok
 ul_gone jsr ue_despawn
         sec
         rts
 ul_ok   clc
+        rts
+
+; blast_shape: A = frames left (1..12) -> A = explosion shape. Keeps X, Y.
+blast_shape
+        sec
+        sbc #1
+        lsr
+        lsr
+        eor #$ff
+        sec
+        adc #SPR_EXP+2
         rts
 
 ; ue_seek: move sprite X one pixel toward the player's height.
@@ -3512,6 +4148,8 @@ eb_spawn
         sta vsY,x
         lda #EBULLET_COLOR
         sta vsColor,x
+        lda #SPR_EBUL
+        sta vsPtr,x
         lda #1
         sta vsActive,x
         lda #0
@@ -3762,7 +4400,7 @@ boss_bob
         cmp player_y
         beq bb_sine
         bcs bb_up
-        cmp #186                ; pieces must stay above the ground
+        cmp #180                ; pieces must stay above the ground
         bcs bb_sine
         inc bossYCenter
         bne bb_sine
@@ -3848,8 +4486,8 @@ ba_charge
         jsr sfx_boss
         jmp ba_done
 
-; boss_place_pieces: write slots 6..10 from the anchor. Same X, Y spread
-; by bossOffY. White = just hit, yellow blink = about to charge.
+; boss_place_pieces: write slots 6..10 from the anchor plus bossOffX
+; and bossOffY. White = just hit, yellow blink = about to charge.
 boss_place_pieces
         lda #BOSS_COLOR
         sta aTmp
@@ -3867,9 +4505,14 @@ bp_tell lda bossMove
         sta aTmp
 bp_go   ldx #4
 bp_loop lda bossXlo
+        clc
+        adc bossOffX,x
         sta vsXlo+6,x
         lda bossXhi
+        adc #0
         sta vsXhi+6,x
+        lda bossShape,x
+        sta vsPtr+6,x
         lda bossY
         clc
         adc bossOffY,x          ; signed Y offset
@@ -3889,7 +4532,11 @@ bp_col  sta vsColor+6,x
         sta vsState+6,x
         dex
         bpl bp_loop
-        rts
+        lda bossPhase
+        and #8
+        beq bp_ret
+        inc vsPtr+8
+bp_ret  rts
 
 ; boss_hit: player bullet X touched the boss. The bullet is always used
 ; up, beams too, so one beam can hit only once. Keeps X.
@@ -4028,7 +4675,16 @@ bd_clp  sta vsColor+6,x
         dex
         bpl bd_clp
         dec bdTick
-        bne bd_ret
+        beq bd_bang
+        ldy bdNext
+        cpy #5
+        bcs bd_ret
+        ldx bdOrder,y
+        lda bdTick
+        jsr blast_shape
+        sta vsPtr,x
+bd_ret  rts
+bd_bang
         lda #11
         sta bdTick
         ldy bdNext
@@ -4036,7 +4692,6 @@ bd_clp  sta vsColor+6,x
         jsr ue_despawn
         inc bdNext
         jmp sfx_explosion
-bd_ret  rts
 bd_done
         lda #0
         sta bossState
