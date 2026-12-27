@@ -7,9 +7,6 @@ scratch in 6502 assembly. The whole game is a single source file (`scroll.asm`),
 [ACME](https://sourceforge.net/projects/acme-crossass/) and tested in the
 [VICE](https://vice-emu.sourceforge.io/) `x64sc` emulator (PAL).
 
-All three bosses, beaten without losing a ship. The ship is flown by a computer program written by Claude,
-not by a person; the game itself is unchanged, running in the VICE emulator:
-
 https://github.com/user-attachments/assets/4f53f40c-f1fd-4eee-b770-f58aee638c58
 
 ## Gameplay
@@ -201,11 +198,12 @@ is exactly what `sort_sprites` / `build_schedule` / `mux_irq` do — sort the vi
 then hand each batch to a hardware sprite as the raster passes it. A hardware sprite drawn near the top
 of the screen is free again lower down, so it can be reprogrammed to a different object further down.
 (Sprite 0 stays dedicated to the player, so the multiplexer juggles the other **7** hardware sprites
-across everything else — which is why the limits below are about 7, not 8.) The catch: this only works
-while no more than 8 overlap any *single* scanline, and you have time to reprogram them.
+across everything else — which is why the limits below are about 7, not 8.) The catch: you need time to
+reprogram them, so a hardware sprite can only be reused **37 lines** further down (21 lines of sprite plus
+16 lines of warning). The real limit is therefore 7 multiplexed sprites in any 37-line band.
 
-A raster-driven multiplexer reuses the 8 hardware sprites down the screen: an interrupt fires a few
-lines *above* each sprite's Y position and reprograms a hardware sprite (its X/Y/colour/shape) just in time
+A raster-driven multiplexer reuses those 7 hardware sprites down the screen: an interrupt fires some
+lines *above* a sprite's Y position and reprograms a hardware sprite (its X/Y/colour/shape) just in time
 to be drawn. The number of lines of warning is `MUX_LEAD`. The bug we fixed lived right at that
 8-per-scanline ceiling: a bullet stream piled too many sprites onto one line, and the multiplexer
 didn't have enough lead time to reprogram them all before the raster swept past.
@@ -216,7 +214,8 @@ interrupt costs ~100+ cycles — roughly a couple of scanlines once interrupt ov
 setting up a full band of ~7 same-line sprites needs a dozen-plus scanlines of lead (hence
 `MUX_LEAD = 16`). With the original `MUX_LEAD = 3`, there were only 3 lines of warning, so the first
 2–3 sprites made the deadline and the rest missed their turn-on line and never appeared. A forced-scene
-test of 7 sprites on one line confirmed it: **3 visible at `MUX_LEAD=3`, 5 at 9, all 7 at 16.** The fix
+test of 7 sprites on one line confirmed it: **3 visible at `MUX_LEAD=3`, 5 at 9, all 7 at 16.** (Today's
+game does a little more work per sprite, and the same test gives 1–2, 4–5 and 7.) The fix
 is simply enough lead time to program the whole band before the raster arrives.
 
 Five changes work together:
@@ -226,7 +225,8 @@ Five changes work together:
 2. **Beam clamp** — with a large lead, the interrupt for a sprite near the top of the playfield
    would want to fire *above* the HUD raster split — a line the raster has already passed, which
    would hang the chain for a whole frame. The first multiplexer interrupt is clamped to fire just
-   ahead of wherever the beam actually is (`max(spriteY − MUX_LEAD, raster + 2)`).
+   ahead of wherever the beam actually is (`max(spriteY − MUX_LEAD, raster + 2)`). The price: above about
+   line 86 there is less warning than 16 lines, and only 5 to 7 of 7 same-line sprites make it.
 3. **Capacity guard** — a hardware sprite is reused 7 slots later in the schedule; if that reuse would
    land on a sprite still being drawn, the surplus sprite is **cleanly dropped** rather than half-drawn,
    so a band that genuinely exceeds 7 degrades gracefully instead of corrupting.
@@ -234,28 +234,27 @@ Five changes work together:
    player's shots rather than an enemy, a boss piece or an enemy bullet: first the side shots of a
    spread, then plain ones. Which plain shot goes
    alternates every frame. Shots also fly fast (`SHOT_SPEED`), so fewer share the line at once.
-5. **Per-frame fairness rotation** — when more than 7 sprites do share a band, the schedule order is
-   rotated by one each frame so a *different* sprite is the one dropped. The overflow then blinks
-   faintly across all of them instead of one sprite staying permanently invisible.
+5. **Per-frame rotation** — the sort order is rotated by one each frame, so that among sprites at
+   *exactly the same height* a different one can be dropped each time. This is only a partial remedy:
+   another sprite higher up can cancel the rotation, and then the same sprites stay hidden. It seldom
+   matters, because point 4 hides your own shots first.
 
 The first point does the heavy lifting; the others make the edge cases (top of screen, true overflow)
 behave instead of breaking. Net result: enemies, bosses and their bullets stay
 solid during heavy combat, and the flicker lands on your own shots — barely noticeable against a wave,
-more so against a boss, whose four or five sprites leave only two or three for everything else on those lines. If only a
+more so against a boss, which takes four of the seven sprites in a band and leaves three for everything else. If only a
 boss and its bullets are left to choose from, two bullets take turns and the boss stays solid.
 
 **Sequel: the clamp that stalled the chain.** The original version of point 2 clamped the first
 multiplexer interrupt to a *constant* line just below the split — but by the time the split handler
-wrote the raster register, the beam was already a couple of lines past that constant. The VIC-II only
-compares its raster latch at the start of each line, so an interrupt armed *at or behind* the beam
-never fires that frame: the whole sprite chain silently stalled, every multiplexed sprite stayed
+wrote the raster register, the beam was already a couple of lines past that constant. An interrupt armed
+for a line the beam has already *passed* does not fire until the next frame: the whole sprite chain silently stalled, every multiplexed sprite stayed
 parked off-screen, and the end-of-frame interrupt that ticks game logic was skipped too. Fighting
 near the top of the playfield triggered this on every other frame — measured in the emulator as
-**25 fps, exactly half of PAL's 50**, with all bullets and enemies blinking. The same off-by-one hid
-in the multiplexer's own chaining check, which treated "next interrupt line **equals** the current
-line" as safely armed when it too can never fire. The rule both fixes enforce: **never arm the raster
-register with a line the beam has already reached** — clamp against the live raster position and
-treat an equal line as "program it now."
+**25 fps, exactly half of PAL's 50**, with all bullets and enemies blinking. The rule the fix enforces:
+**never arm the raster register with a line the beam has already passed** — clamp against the live raster
+position. Arming the line the beam is *on* is different: that interrupt fires at once (tested in VICE).
+The multiplexer doesn't wait for it, though, and simply programs a sprite whose line has come right away.
 
 **One more: the interrupt left behind.** When the multiplexer arms a line and the beam gets there
 first, it programs that sprite straight away — but the VIC has already latched the interrupt. Left

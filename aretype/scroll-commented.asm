@@ -980,14 +980,14 @@ mx_hwok                          ; Y = next valid hw sprite slot (1-7)
         sbc #MUX_LEAD            ; desired IRQ line = next sprite Y minus MUX_LEAD=16
         cmp RASTER               ; desired line vs. current raster position (live $D012 read)
         bcc mux_ltramp           ; desired < current: beam already past it — loop to program now
-        beq mux_ltramp          ; desired == current -> the VIC compared the latch
-                                ; at this line's start, so arming the line we're
-                                ; ON would not fire until NEXT frame -> program now
+        beq mux_ltramp          ; desired == current -> its line has come: program
+                                ; it now. (Arming this line would fire at once,
+                                ; only a PASSED line waits until the next frame.)
         sta RASTER               ; arm next IRQ at (next sprite Y - MUX_LEAD)
         cmp RASTER               ; re-read $D012: race check (did beam pass while storing?)
         bcc mux_lstale           ; still behind — loop immediately rather than stalling a frame
         beq mux_lstale          ; raster reached the armed line as we wrote it ->
-                                ; its compare already passed -> program now
+                                ; its IRQ is latched already -> drop it, program now
         jmp mux_exit             ; IRQ armed safely — exit handler and wait for it to fire
 mux_done                         ; all virtual sprites programmed; hand chain back to scroll_irq
         ; last sprite done -> hand off to scroll_irq at line 250
@@ -1576,9 +1576,9 @@ sort_sprites                    ; subroutine: Y-sort 16 virtual sprite slots for
         ; --- flicker fairness: rotate sortIdx left by 1 each frame before
         ;     sorting. The insertion sort below is STABLE (stops on ==), so
         ;     this only permutes the order of EQUAL-Y entries -> on a band that
-        ;     overflows the 7 mux-able hw slots, a different entry is the one
-        ;     build_schedule drops each frame. Net: same-scanline overflow
-        ;     blinks fairly instead of dropping the same sprite every frame. ---
+        ;     overflows the 7 mux-able hw slots, a different entry can be the one
+        ;     build_schedule drops each frame. Only a partial remedy: an entry
+        ;     higher up can cancel the rotation (the same ones stay hidden). ---
         lda sortIdx             ; A = sortIdx[0]: the slot we're about to rotate off the front
         sta tmpSlot             ; stash it; it will become the new sortIdx[14]
         ldx #0                  ; X = 0: start of the shift-down loop
@@ -1653,7 +1653,7 @@ bs_loop                         ; per-sprite: walk Y-sorted virtual sprite list 
         ;     still on screen (Y gap < SPRSPAN); that would overwrite a
         ;     visible sprite. Cleanly DROP the overflow instead. Once >7
         ;     active fall in one SPRSPAN-line band, the surplus is skipped; the
-        ;     per-frame sortIdx rotation cycles which one, so it blinks. ---
+        ;     player's own shots go first (bs_full below). ---
 bs_room                         ; is a hw sprite free for this one?
         lda schBackBase         ; current write pointer (= base + entries emitted so far)
         sec                     ; set carry for subtraction

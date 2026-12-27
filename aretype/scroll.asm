@@ -981,14 +981,14 @@ mx_hwok
         sbc #MUX_LEAD
         cmp RASTER              ; desired vs current raster
         bcc mux_ltramp          ; desired < current -> behind -> program now
-        beq mux_ltramp          ; desired == current -> the VIC compared the latch
-                                ; at this line's start, so arming the line we're
-                                ; ON would not fire until NEXT frame -> program now
+        beq mux_ltramp          ; desired == current -> its line has come: program
+                                ; it now. (Arming this line would fire at once,
+                                ; only a PASSED line waits until the next frame.)
         sta RASTER              ; arm next IRQ
         cmp RASTER              ; re-read current raster (race check)
         bcc mux_lstale          ; still behind -> loop
         beq mux_lstale          ; raster reached the armed line as we wrote it ->
-                                ; its compare already passed -> program now
+                                ; its IRQ is latched already -> drop it, program now
         jmp mux_exit
 mux_done
         ; last sprite done -> hand off to scroll_irq at line 250
@@ -1577,9 +1577,9 @@ sort_sprites
         ; --- flicker fairness: rotate sortIdx left by 1 each frame before
         ;     sorting. The insertion sort below is STABLE (stops on ==), so
         ;     this only permutes the order of EQUAL-Y entries -> on a band that
-        ;     overflows the 7 mux-able hw slots, a different entry is the one
-        ;     build_schedule drops each frame. Net: same-scanline overflow
-        ;     blinks fairly instead of dropping the same sprite every frame. ---
+        ;     overflows the 7 mux-able hw slots, a different entry can be the one
+        ;     build_schedule drops each frame. Only a partial remedy: an entry
+        ;     higher up can cancel the rotation (the same ones stay hidden). ---
         lda sortIdx             ; save sortIdx[0]
         sta tmpSlot
         ldx #0
@@ -1650,7 +1650,7 @@ bs_loop
         ;     still on screen (Y gap < SPRSPAN); that would overwrite a
         ;     visible sprite. Cleanly DROP the overflow instead. Once >7
         ;     active fall in one SPRSPAN-line band, the surplus is skipped; the
-        ;     per-frame sortIdx rotation cycles which one, so it blinks. ---
+        ;     player's own shots go first (bs_full below). ---
 bs_room
         lda schBackBase
         sec
