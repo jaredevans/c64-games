@@ -1367,6 +1367,8 @@ cph_eb                          ; enemy bullet scan loop: test slots 11..14
         bcs cph_enemies         ; yes: move on to enemy body checks
         lda vsActive,x          ; is bullet slot X active (1=alive, 0=empty)?
         beq cph_eb_next         ; inactive bullet: skip
+        lda vsState,x           ; small ship, already burning?
+        bne cph_eb_next         ; harmless
         jsr cph_overlap         ; test bounding box: player vs this bullet (C set = hit)
         bcc cph_eb_next         ; no overlap: skip
         jsr ue_despawn          ; enemy bullet gone
@@ -1736,7 +1738,32 @@ bs_find dey                     ; one entry back
         beq bs_shift            ; yes: take its place
         dec bsTry               ; no: keep looking
         bne bs_find             ; up to 7 back
-bs_drop jmp bs_skip             ; leave this one out
+bs_drop lda bossState           ; a boss on screen?
+        beq bs_leave            ; no
+        cpx #6                  ; is this one
+        bcc bs_leave            ; a piece
+        cpx #11                 ; of it?
+        bcs bs_leave            ; no
+        lda schBack             ; then a bullet goes: 0, 1, 0, 1...
+        sta bsNth               ; newest or the one before, so they flicker
+        lda #255                ; none found yet
+        sta bsHit               ; remember
+        lda #7                  ; entries to look at
+        sta bsTry               ; countdown
+        ldy schBackBase         ; one past the newest entry
+bs_eb   dey                     ; one entry back
+        lda schPtr,y            ; its shape
+        cmp #SPR_EBUL           ; a bullet?
+        bne bs_en               ; no
+        sty bsHit               ; this one would do
+        dec bsNth               ; the one we want?
+        bmi bs_shift            ; yes: take its place
+bs_en   dec bsTry               ; all 7 checked?
+        bne bs_eb               ; no
+        ldy bsHit               ; only one found?
+        bpl bs_shift            ; take it
+bs_leave
+        jmp bs_skip             ; leave this one out
 bs_shift                        ; close the gap, keeping the list in Y order
         iny                     ; next entry
         cpy schBackBase         ; past the end?
@@ -3135,144 +3162,8 @@ spr_exp3    ; sparks
         !byte $00,$00,$00   ; ............
         !byte $00,$00,$00   ; ............
         !byte 0
-spr_btop    ; boss: upper claw
-        !byte $00,$00,$00   ; ............
-        !byte $00,$00,$2a   ; .........###
-        !byte $00,$02,$aa   ; .......#####
-        !byte $00,$2a,$aa   ; .....#######
-        !byte $02,$a9,$6a   ; ...####yy###
-        !byte $0a,$a7,$da   ; ..####yrry##
-        !byte $2a,$a7,$da   ; .#####yrry##
-        !byte $aa,$29,$6a   ; ####.##yy###
-        !byte $a8,$0a,$aa   ; ###...######
-        !byte $a0,$02,$aa   ; ##.....#####
-        !byte $80,$00,$aa   ; #.......####
-        !byte $00,$00,$aa   ; ........####
-        !byte $00,$02,$aa   ; .......#####
-        !byte $00,$0a,$aa   ; ......######
-        !byte $00,$2a,$aa   ; .....#######
-        !byte $00,$2a,$ea   ; .....###r###
-        !byte $00,$aa,$ea   ; ....####r###
-        !byte $00,$ab,$ea   ; ....###rr###
-        !byte $02,$ab,$ea   ; ...####rr###
-        !byte $02,$af,$ea   ; ...###rrr###
-        !byte $02,$af,$ea   ; ...###rrr###
-        !byte 0
-spr_brup    ; boss: upper engine
-        !byte $a0,$00,$00   ; ##..........
-        !byte $aa,$00,$00   ; ####........
-        !byte $aa,$a0,$00   ; ######......
-        !byte $aa,$a8,$00   ; #######.....
-        !byte $aa,$aa,$00   ; ########....
-        !byte $aa,$aa,$94   ; #########yy.
-        !byte $aa,$aa,$97   ; #########yyr
-        !byte $aa,$aa,$94   ; #########yy.
-        !byte $aa,$aa,$00   ; ########....
-        !byte $aa,$aa,$a0   ; ##########..
-        !byte $ab,$fa,$a8   ; ###rrr#####.
-        !byte $ad,$5e,$a8   ; ##ryyyr####.
-        !byte $ad,$5e,$aa   ; ##ryyyr#####
-        !byte $ab,$fa,$aa   ; ###rrr######
-        !byte $aa,$aa,$aa   ; ############
-        !byte $aa,$aa,$95   ; #########yyy
-        !byte $aa,$aa,$97   ; #########yyr
-        !byte $aa,$aa,$95   ; #########yyy
-        !byte $aa,$aa,$aa   ; ############
-        !byte $aa,$aa,$a8   ; ###########.
-        !byte $aa,$aa,$a8   ; ###########.
-        !byte 0
-spr_bcore   ; boss: core
-        !byte $00,$ff,$ff   ; ....rrrrrrrr
-        !byte $03,$ff,$ff   ; ...rrrrrrrrr
-        !byte $0f,$d5,$7f   ; ..rrryyyyrrr
-        !byte $0f,$5a,$5f   ; ..rryy##yyrr
-        !byte $3d,$6a,$97   ; .rryy####yyr
-        !byte $3d,$aa,$a7   ; .rry######yr
-        !byte $f6,$aa,$a9   ; rry########y
-        !byte $f6,$96,$a9   ; rry##yy####y
-        !byte $da,$56,$a9   ; ry##yyy####y
-        !byte $da,$5a,$a9   ; ry##yy#####y
-        !byte $da,$aa,$a9   ; ry#########y
-        !byte $da,$aa,$a9   ; ry#########y
-        !byte $da,$aa,$a9   ; ry#########y
-        !byte $f6,$aa,$a9   ; rry########y
-        !byte $f6,$aa,$a9   ; rry########y
-        !byte $3d,$aa,$a7   ; .rry######yr
-        !byte $3d,$6a,$97   ; .rryy####yyr
-        !byte $0f,$5a,$5f   ; ..rryy##yyrr
-        !byte $0f,$d5,$7f   ; ..rrryyyyrrr
-        !byte $03,$ff,$ff   ; ...rrrrrrrrr
-        !byte $00,$ff,$ff   ; ....rrrrrrrr
-        !byte 0
-spr_bcore2  ; boss: core, pulsing
-        !byte $00,$ff,$ff   ; ....rrrrrrrr
-        !byte $03,$ff,$ff   ; ...rrrrrrrrr
-        !byte $0f,$d5,$7f   ; ..rrryyyyrrr
-        !byte $0f,$55,$5f   ; ..rryyyyyyrr
-        !byte $3d,$5a,$57   ; .rryyy##yyyr
-        !byte $3d,$6a,$97   ; .rryy####yyr
-        !byte $f5,$aa,$a5   ; rryy######yy
-        !byte $f6,$96,$a9   ; rry##yy####y
-        !byte $d6,$55,$a5   ; ryy#yyyy##yy
-        !byte $da,$55,$a9   ; ry##yyyy###y
-        !byte $da,$56,$a9   ; ry##yyy####y
-        !byte $da,$9a,$a9   ; ry###y#####y
-        !byte $d6,$aa,$a5   ; ryy#######yy
-        !byte $f6,$aa,$a9   ; rry########y
-        !byte $f5,$aa,$a5   ; rryy######yy
-        !byte $3d,$6a,$97   ; .rryy####yyr
-        !byte $3d,$5a,$57   ; .rryyy##yyyr
-        !byte $0f,$55,$5f   ; ..rryyyyyyrr
-        !byte $0f,$d5,$7f   ; ..rrryyyyrrr
-        !byte $03,$ff,$ff   ; ...rrrrrrrrr
-        !byte $00,$ff,$ff   ; ....rrrrrrrr
-        !byte 0
-spr_brlo    ; boss: lower engine
-        !byte $aa,$aa,$a8   ; ###########.
-        !byte $aa,$aa,$a8   ; ###########.
-        !byte $aa,$aa,$aa   ; ############
-        !byte $aa,$aa,$95   ; #########yyy
-        !byte $aa,$aa,$97   ; #########yyr
-        !byte $aa,$aa,$95   ; #########yyy
-        !byte $aa,$aa,$aa   ; ############
-        !byte $ab,$fa,$aa   ; ###rrr######
-        !byte $ad,$5e,$aa   ; ##ryyyr#####
-        !byte $ad,$5e,$a8   ; ##ryyyr####.
-        !byte $ab,$fa,$a8   ; ###rrr#####.
-        !byte $aa,$aa,$a0   ; ##########..
-        !byte $aa,$aa,$00   ; ########....
-        !byte $aa,$aa,$94   ; #########yy.
-        !byte $aa,$aa,$97   ; #########yyr
-        !byte $aa,$aa,$94   ; #########yy.
-        !byte $aa,$aa,$00   ; ########....
-        !byte $aa,$a8,$00   ; #######.....
-        !byte $aa,$a0,$00   ; ######......
-        !byte $aa,$00,$00   ; ####........
-        !byte $a0,$00,$00   ; ##..........
-        !byte 0
-spr_bbot    ; boss: lower claw
-        !byte $02,$af,$ea   ; ...###rrr###
-        !byte $02,$af,$ea   ; ...###rrr###
-        !byte $02,$ab,$ea   ; ...####rr###
-        !byte $00,$ab,$ea   ; ....###rr###
-        !byte $00,$aa,$ea   ; ....####r###
-        !byte $00,$2a,$ea   ; .....###r###
-        !byte $00,$2a,$aa   ; .....#######
-        !byte $00,$0a,$aa   ; ......######
-        !byte $00,$02,$aa   ; .......#####
-        !byte $00,$00,$aa   ; ........####
-        !byte $80,$00,$aa   ; #.......####
-        !byte $a0,$02,$aa   ; ##.....#####
-        !byte $a8,$0a,$aa   ; ###...######
-        !byte $aa,$29,$6a   ; ####.##yy###
-        !byte $2a,$a7,$da   ; .#####yrry##
-        !byte $0a,$a7,$da   ; ..####yrry##
-        !byte $02,$a9,$6a   ; ...####yy###
-        !byte $00,$2a,$aa   ; .....#######
-        !byte $00,$02,$aa   ; .......#####
-        !byte $00,$00,$2a   ; .........###
-        !byte $00,$00,$00   ; ............
-        !byte 0
+spr_btop    ; six blocks for the boss of the stage: boss_load copies its shapes from bossArt
+        !fill 6*64,0
 !if * > $33c0 { !error "sprite shapes too long" }
 * = $33c0
 
@@ -3403,6 +3294,8 @@ schBack  !byte 0                      ; build_schedule: back bank index (0/1)
 schBackBase !byte 0                   ; build_schedule: base offset for back bank entries
 bsBase   !byte 0                      ; build_schedule: copy of schBackBase during fill
 bsTry    !byte 0          ; build_schedule scratch: entries left to look at
+bsNth       !byte 0             ; scratch: bs_drop
+bsHit       !byte 0
 ss_x     !byte 1                      ; sort_sprites: outer-loop index (starts at 1, in-place)
 ; bit masks indexed by hardware sprite number 0..7
 msbset   !byte $01,$02,$04,$08,$10,$20,$40,$80  ; OR mask to set sprite n's X MSB in $D010
@@ -4090,18 +3983,31 @@ BA_VOLLEY = 0                   ; three parallel shots
 BA_AIMED  = 1                   ; one aimed shot
 BA_FAN    = 2                   ; three aimed shots, spread
 BA_CHARGE = 3                   ; ram the player
-baShots     !byte 3,1,3         ; bullets each attack needs (volley, aimed, fan)
+BA_LAUNCH = 4                   ; carrier: send a small ship
+BA_PAIR   = 5                   ; two parallel shots, one to each side of the line to you
+baShots     !byte 3,1,3,0,1,2   ; bullets each attack needs
 baSeq       !byte BA_VOLLEY,BA_AIMED,BA_FAN,BA_AIMED,BA_VOLLEY,BA_AIMED,BA_CHARGE,BA_AIMED
             !byte BA_FAN,BA_CHARGE,BA_AIMED,BA_FAN,BA_CHARGE,BA_VOLLEY,BA_AIMED,BA_CHARGE ; enraged
-; the boss is 5 sprites that touch but never overlap (overlapping ones would
+            !byte BA_FAN,BA_AIMED,BA_PAIR,BA_AIMED,BA_FAN,BA_AIMED,BA_AIMED,BA_PAIR ; vault, jaws shut
+            !byte BA_FAN,BA_AIMED,BA_FAN,BA_PAIR,BA_FAN,BA_AIMED,BA_FAN,BA_AIMED ; enraged
+            !byte BA_LAUNCH,BA_LAUNCH,BA_AIMED,BA_PAIR,BA_LAUNCH,BA_LAUNCH,BA_AIMED,BA_AIMED ; carrier
+            !byte BA_LAUNCH,BA_AIMED,BA_LAUNCH,BA_LAUNCH,BA_PAIR,BA_LAUNCH,BA_LAUNCH,BA_AIMED ; enraged
+; a boss is 5 sprites (carrier: 4) that touch but never overlap (overlapping ones would
 ; shimmer, because the multiplexer keeps changing which is in front):
-;     slot 6  claw | slot 7 engine
-;     slot 8  core |
-;     slot 10 claw | slot 9 engine
-bossOffX    !byte 0,24,0,24,0
-bossOffY    !byte 256-21,256-11,0,10,21         ; signed
+;     claw:                      vault (jaws shut):          carrier:
+;     slot 6  claw | slot 7      slot 6  jaw | slot 7        slot 6 bow | slot 7 hull | slot 9 stern
+;     slot 8  core |                         | slot 8 core           slot 8 core
+;     slot 10 claw | slot 9      slot 10 jaw | slot 9
+bossOffX    !byte 0,24,0,24,0, 0,24,24,24,0, 0,24,24,48,0
+bossOffY    !byte 256-21,256-11,0,10,21, 256-11,256-21,0,21,10, 256-21,256-21,0,256-14,0 ; signed
 bossShape   !byte SPR_BTOP,SPR_BRUP,SPR_BCORE,SPR_BRLO,SPR_BBOT
-baPiece     !byte 8,6,10        ; volley: slots the three shots leave from
+bkLast      !byte 4,9,14        ; per boss: its last entry in bossOffX and bossOffY
+bkHomeLo    !byte BOSS_HOME_LO,$1c,$08 ; X where it stops and fights (284, 284, 264)
+bkHomeHi    !byte 1,1,1
+bkColor     !byte BOSS_COLOR,8,15 ; armor: purple, orange, light grey
+bkLow       !byte 180,172,196   ; lowest center when it follows you
+bkHP        !byte 0,1,2         ; hit points in quarters taken off (0..3)
+baPiece     !byte 8,6,10, 6,10,8, 6,8,9 ; volley and pair: slots the shots leave from
 fanLo       !byte $00,$40,$c0   ; fan spread added to the aim: 0, -0.75, +0.75 px/frame
 fanHi       !byte $00,$ff,$00
 bhDamage    !byte 0,1,1,3       ; shot/armor, shot/core, beam/armor, beam/core
@@ -4167,6 +4073,7 @@ stage_reset
         jsr run_reset           ; no powers, no combo, first extra ship to come
         lda #0                  ; back to the easiest difficulty column
         sta level               ; level = 0
+        sta bossKind            ; the claw comes first (A = 0)
         sta frameCnt            ; restart the half-pixel frame counter
         lda #1                  ; BCD 01
         sta stageNum            ; the HUD counts stages from 1
@@ -4175,6 +4082,8 @@ stage_reset
         ora #1                  ; 0 would lock the generator
         sta rngSeed             ; seed is now guaranteed non-zero
 stage_begin
+        lda #6                  ; six shapes
+        sta bossLoad            ; to load for its boss
         jsr terr_stage          ; terrain script and rock colors
         lda #255                ; the first formation takes a while:
         sta comboTimer          ; a combo survives the stage change
@@ -4608,6 +4517,7 @@ eb_spawn
         lda #0                  ; start on whole pixels
         sta vsXf,x              ; X
         sta vsYf,x              ; Y
+        sta vsState,x           ; and not burning
         rts                     ; done
 
 ; ---------------------------------------------------------------------
@@ -4702,10 +4612,13 @@ ag_dia  iny                     ; slanted
 ag_flat sty aSlant              ; keep
         ; --- short distance * speed ---
         ldy level               ; difficulty column
-        lda lvBulSpd,y          ; bullet speed
-        ldy aRight              ; from behind?
-        beq ag_spd              ; no
+        lda aimSpd              ; a small ship?
+        bne ag_spd              ; it has its own speed
+        lda aRight              ; from behind?
+        beq ag_fast             ; no
         lda #BACK_SPD           ; those are slow: there is little room
+        bne ag_spd              ; always
+ag_fast lda lvBulSpd,y          ; bullet speed
 ag_spd
         sta aMajHi              ; the long way at full speed
         tay                     ; count
@@ -4873,9 +4786,10 @@ ueb_next
         rts                     ; done
 
 ; =====================================================================
-;  BOSS: five pieces in slots 6..10. Only the CORE (slot 8, light green)
+;  BOSS: up to five pieces in slots 6..10. Only the CORE
 ;  takes full damage; the armor stops shots. Below half HP it is enraged:
-;  it follows the player and attacks harder.
+;  it attacks harder. This is the claw and what all bosses share; the vault and
+;  the carrier have their own movement further down (BOSSES 2 AND 3).
 ; =====================================================================
 
 ; boss_update: state machine, called each frame from main_loop.
@@ -4883,6 +4797,10 @@ boss_update
         lda bossState           ; which state?
         bne bu_active           ; boss is here
         ; inactive: comes in when every wave is sent and the screen is clear
+        lda bossLoad            ; shapes to load?
+        beq bu_wait             ; no
+        jmp boss_load           ; one per frame (returns for us)
+bu_wait
         lda wavesLeft           ; formations to come...
         ora waveCount           ; ...or members still to spawn?
         bne bu_ret              ; yes: not yet
@@ -4904,12 +4822,18 @@ bu_active
         beq bu_enter            ; yes
         jmp bu_dying            ; BS_DYING
 bu_enter
-        lda bossXlo             ; slide left (hi stays 1 from 340->300)
+        ldy bossKind            ; which boss?
+        lda bossXlo             ; slide left
         sec                     ; set carry for subtract
         sbc #BOSS_ENTER_SPEED   ; two pixels
-        sta bossXlo             ; store it
-        cmp #BOSS_HOME_LO+1     ; at its fighting position?
-        bcs bu_place            ; not yet
+        sta bossXlo             ; low byte
+        bcs bu_nb               ; no borrow
+        dec bossXhi             ; high byte
+bu_nb   cmp bkHomeLo,y          ; at its fighting position?
+        bne bu_place            ; not yet
+        lda bossXhi             ; high byte
+        cmp bkHomeHi,y          ; as well?
+        bne bu_place            ; not yet
         lda #BS_FIGHT           ; yes: start the fight
         sta bossState           ; shots count from now on
 bu_place
@@ -4918,7 +4842,13 @@ bu_fight
         lda bossFlash           ; still flashing from a hit?
         beq bf_move             ; no
         dec bossFlash           ; one frame fewer
-bf_move ldx bossMove            ; what is it doing?
+bf_move ldx bossKind            ; which boss?
+        beq bf_claw             ; the claw
+        dex                     ; the vault?
+        bne bf_carr             ; no
+        jmp vault               ; (returns for us)
+bf_carr jmp carrier             ; (returns for us)
+bf_claw ldx bossMove            ; what is it doing?
         beq bf_hover            ; BM_HOVER
         dex                     ; BM_TELL?
         beq bf_tell             ; yes
@@ -4974,8 +4904,12 @@ boss_raging
 
 ; boss_bob: Y = center + sine. Enraged: the center follows the player.
 boss_bob
+        ldy bossKind            ; which boss?
+        cpy #1                  ; the vault
+        beq bb_foll             ; always follows
         jsr boss_raging         ; enraged?
         bcc bb_sine             ; no: hold the center
+bb_foll
         lda bossPhase           ; phase as a frame counter
         lsr                     ; every other frame
         bcs bb_sine             ; skip this one
@@ -4983,7 +4917,7 @@ boss_bob
         cmp player_y            ; against the player's
         beq bb_sine             ; level already
         bcs bb_up               ; boss is below the player
-        cmp #180                ; pieces must stay above the ground
+        cmp bkLow,y             ; pieces must stay above the ground
         bcs bb_sine             ; low enough
         inc bossYCenter         ; follow downward
         bne bb_sine             ; always taken
@@ -5013,13 +4947,23 @@ boss_attack
         and #7                  ; eight attacks, then repeat
         bcc ba_calm             ; (carry still from boss_raging)
         ora #8                  ; enraged: second row
-ba_calm tay                     ; index the sequence
+ba_calm sta aTmp                ; keep
+        lda bossKind            ; 16 entries
+        asl                     ; per boss
+        asl                     ; times 4
+        asl                     ; times 8
+        asl                     ; times 16
+        ora aTmp                ; plus the position
+        tay                     ; index the sequence
         lda baSeq,y             ; which attack?
         cmp #BA_CHARGE          ; ram the player?
         bne ba_fire             ; no
         jmp ba_charge           ; yes
 ba_fire
-        sta baType              ; remember the type
+        cmp #BA_LAUNCH          ; a small ship?
+        bne ba_guns             ; no
+        jmp ba_launch           ; yes (returns for us)
+ba_guns sta baType              ; remember the type
         tay                     ; index the shot counts
         lda baShots,y           ; bullets it needs
         sta baN                 ; count them down later
@@ -5065,6 +5009,8 @@ ba_copy lda baVX                ; same direction
         ldy baN                 ; number of this one
         lda baType              ; volley?
         beq ba_vol              ; yes
+        cmp #BA_PAIR            ; pair?
+        beq ba_vol              ; the same with two
         lda aSwap               ; fan: across the line of fire
         bne ba_fanx             ; steep shot: spread sideways
         lda vsVYf,x             ; Y speed
@@ -5083,8 +5029,14 @@ ba_fanx lda vsVXf,x             ; X speed
         adc fanHi,y             ; with carry
         sta vsVX,x              ; store
         jmp ba_more             ; next shot
-ba_vol  lda baPiece,y           ; volley: three parallel shots,
-        tay                     ; each from its own piece
+ba_vol  tya                     ; volley: parallel shots,
+        clc                     ; each from its own piece
+        adc bossKind            ; three entries
+        adc bossKind            ; per
+        adc bossKind            ; boss
+        tay                     ; index
+        lda baPiece,y           ; slot of the piece
+        tay                     ; for the copies
         lda vsXlo,y             ; X
         sta vsXlo,x             ; low byte
         lda vsXhi,y             ; high byte
@@ -5110,7 +5062,8 @@ ba_charge
 ; boss_place_pieces: write slots 6..10 from the anchor plus bossOffX
 ; and bossOffY. White = just hit, yellow blink = about to charge.
 boss_place_pieces
-        lda #BOSS_COLOR         ; calm armor
+        ldy bossKind            ; which boss?
+        lda bkColor,y           ; calm armor
         sta aTmp                ; armor color
         jsr boss_raging         ; enraged?
         bcc bp_tell             ; no
@@ -5124,10 +5077,13 @@ bp_tell lda bossMove            ; warning of a charge?
         beq bp_go               ; low phase: normal color
         lda #7                  ; high phase: yellow
         sta aTmp                ; warning color
-bp_go   ldx #4                  ; piece 4..0
+bp_go   ldy bossKind            ; which boss?
+        lda bkLast,y            ; its offsets
+        tay                     ; Y runs along with X
+        ldx #4                  ; piece 4..0
 bp_loop lda bossXlo             ; anchor X low byte
         clc                     ; clear carry for add
-        adc bossOffX,x          ; front or rear column
+        adc bossOffX,y          ; where the piece belongs
         sta vsXlo+6,x           ; this piece's X
         lda bossXhi             ; anchor X high byte
         adc #0                  ; plus the carry
@@ -5136,7 +5092,7 @@ bp_loop lda bossXlo             ; anchor X low byte
         sta vsPtr+6,x           ; show it
         lda bossY               ; anchor height
         clc                     ; clear carry for signed add
-        adc bossOffY,x          ; signed Y offset
+        adc bossOffY,y          ; signed Y offset
         sta vsY+6,x             ; this piece's height
         lda bossFlash           ; just hit?
         beq bp_norm             ; no
@@ -5151,17 +5107,35 @@ bp_col  sta vsColor+6,x         ; set the color
         sta vsActive+6,x        ; keep the slot claimed
         lda #0                  ; not exploding
         sta vsState+6,x         ; can hit and be hit
+        dey                     ; its offsets
         dex                     ; next piece
         bpl bp_loop             ; until all five are done
+        lda vsY+6               ; upper jaw of the vault
+        sec                     ; set carry for subtract
+        sbc bossGap             ; (0 for the others)
+        sta vsY+6               ; further up
+        lda vsY+10              ; lower jaw
+        clc                     ; clear carry for add
+        adc bossGap             ; as far
+        sta vsY+10              ; down
+        lda bossKind            ; the carrier
+        cmp #2                  ; has only one core shape
+        beq bp_four             ; and four pieces
         lda bossPhase           ; the core pulses:
         and #8                  ; every 8 frames of the bob
         beq bp_ret              ; frame 1 is already set
         inc vsPtr+8             ; frame 2 follows it in memory
 bp_ret  rts                     ; done
+bp_four lda #0                  ; slot 10 is not used
+        sta vsActive+10         ; free
+        lda #255                ; off the screen
+        sta vsY+10              ; sorts last
+        rts                     ; done
 
 ; boss_hit: player bullet X touched the boss. The bullet is always used
 ; up, beams too, so one beam can hit only once. Keeps X.
 boss_hit
+        sty bhSlot              ; piece that was hit
         lda vsY,x               ; bullet height
         sec                     ; set carry for subtract
         sbc bossY               ; distance from the core
@@ -5169,8 +5143,11 @@ boss_hit
         eor #$ff                ; negate
         adc #1                  ; (carry is clear here)
 bh_abs  ldy #0                  ; damage table row: shot on armor
-        cmp #CORE_HALF          ; close to the core?
+        cmp #CORE_HALF          ; at the height of the core?
         bcs bh_arm              ; no
+        lda bhSlot              ; and really the core,
+        cmp #8                  ; not a jaw in front of it?
+        bne bh_arm              ; armor
         iny                     ; +1: core
 bh_arm  lda vsExpand,x          ; a beam?
         beq bh_look             ; no
@@ -5233,9 +5210,22 @@ boss_spawn
         sta bossState           ; claims slots 6..10
         ldy level               ; Y = difficulty column
         lda lvBossHP,y          ; this stage's hit points
-        sta bossHP              ; full health
+        sta aTmp                ; keep
+        lsr                     ; a quarter
+        lsr                     ; of them
+        sta bossHalf            ; (scratch)
+        ldy bossKind            ; which boss?
+        ldx bkHP,y              ; quarters to take off
+        lda aTmp                ; hit points
+bs_hp   dex                     ; one more?
+        bmi bs_hpok             ; no
+        sec                     ; set carry for subtract
+        sbc bossHalf            ; a quarter less
+        bne bs_hp               ; always
+bs_hpok sta bossHP              ; full health
         lsr                     ; half of it
         sta bossHalf            ; rage threshold
+        ldy level               ; difficulty column
         lda lvBossRate,y        ; pause before the first attack
         sta bossFireTimer       ; start the countdown
         lda #$54                ; X = 340 (hi=1, lo=$54)
@@ -5248,8 +5238,14 @@ boss_spawn
         lda #0                  ; clear the rest
         sta bossPhase           ; bob starts at the center
         sta bossFlash           ; not flashing
+        sta bossGap             ; jaws shut
+        sta aimSpd              ; normal aiming
         sta bossMove            ; BM_HOVER
         sta bossAtk             ; first attack in the sequence
+        lda #VAULT_SHUT         ; vault: time until
+        sta bossMoveT           ; it opens
+        lda #1                  ; carrier:
+        sta crDir               ; down first
         ldx #3                  ; four letters
 bs_txt  lda label_boss,x        ; "BOSS"
         sta BUF_A+60,x          ; HUD row 1, col 20
@@ -5340,7 +5336,8 @@ bd_max  plp                     ; binary mode and interrupts back
         cmp #LV_MAX             ; already the hardest?
         bcs bd_next             ; yes: stay there
         inc level               ; no: one step up
-bd_next jmp stage_begin         ; on to the next stage (returns for us)
+bd_next jsr boss_next           ; another boss next time
+        jmp stage_begin         ; on to the next stage (returns for us)
 
 ; ---------------------------------------------------------------------
 ; Boss hit sounds on V3. sfx_clink: shot bounced off the armor (high
@@ -7413,4 +7410,742 @@ tu_glyphs
         !byte $f5,$f4,$f4,$50,$40,$40,$40,$40  ; ceiling, barrel up (right half)
         !byte $7f,$7f,$7f,$15,$01,$00,$00,$00  ; ceiling, barrel right
         !byte $f4,$d4,$d0,$50,$54,$15,$05,$00  ; ceiling, barrel right (right half)
-!if * > $9800 { !error "terrain code too long" }
+
+; =====================================================================
+;  BOSSES 2 AND 3
+;  The three bosses take turns: 0 = claw (it rams), 1 = vault (its jaws open
+;  now and then), 2 = carrier (it sends small ships). All are five sprites in
+;  slots 6..10 with the core in slot 8; tables with one row per boss
+;  (bossOffX, baSeq, bk...) make the difference. The shapes are kept here and
+;  go into the six sprite blocks from SPR_BTOP on when a stage begins.
+; =====================================================================
+VAULT_SHUT  = 100               ; frames the jaws stay shut
+VAULT_TELL  = 24                ; warning blink before they open
+VAULT_OPEN  = 110               ; frames from opening to closing
+VAULT_GAP   = 15                ; lines each jaw moves
+VM_OPEN     = 2                 ; bossMove of the vault: 0 shut, 1 (BM_TELL) warning, 2 open, 3 closing
+SPR_MINI    = SPR_BCORE2        ; the carrier has no second core shape: its small ship
+MINI_COLOR  = 10                ; light red
+MINI_SPD    = 3                 ; pixels/frame
+MINI_AIM    = 24                ; frames from the launch to its first shot
+MINI_FIRE   = 44                ; frames between its shots
+MINI_MAX    = 2                 ; small ships at a time (one more when enraged)
+
+; boss_load: one of the six shapes per frame, so no frame gets long.
+; bossLoad = shapes to go; set by stage_begin.
+boss_load
+        dec bossLoad            ; next shape
+        lda bossKind            ; boss
+        asl                     ; times 2
+        adc bossKind            ; times 3 (carry is clear)
+        asl                     ; times 6 shapes
+        adc bossLoad            ; plus the shape
+        tay                     ; index
+        lda bkArtLo,y           ; from
+        sta bl_from+1           ; low byte
+        lda bkArtHi,y           ; from
+        sta bl_from+2           ; high byte
+        ldy bossLoad            ; to
+        lda bkBlkLo,y           ; its block
+        sta bl_to+1             ; low byte
+        lda bkBlkHi,y           ; its block
+        sta bl_to+2             ; high byte
+        ldx #63                 ; 64 bytes
+bl_from lda bossArt,x           ; address is filled in above
+bl_to   sta spr_btop,x          ; this one too
+        dex                     ; next byte
+        bpl bl_from             ; all of them
+        rts                     ; done
+
+; boss_next: the boss is beaten, another one waits at the end of the next stage.
+boss_next
+        ldx bossKind            ; which one was it?
+        inx                     ; the next
+        cpx #3                  ; past the last?
+        bcc bn_ok               ; no
+        ldx #0                  ; start over
+bn_ok   stx bossKind            ; store
+        rts                     ; done
+
+; ---------------------------------------------------------------------
+; vault: follows your height while shut, blinks, stops, opens, and fires as
+; long as it is open. The core is behind the jaws: they stop your shots.
+; ---------------------------------------------------------------------
+vault   ldx bossMove            ; what is it doing?
+        beq va_shut             ; shut
+        dex                     ; warning?
+        beq va_tell             ; yes
+        dex                     ; open?
+        beq va_open             ; yes
+        ; --- closing ---
+        dec bossGap             ; jaws together
+        bne va_draw             ; not yet
+        lda #BM_HOVER           ; shut
+        sta bossMove            ; again
+        lda #VAULT_SHUT         ; for so long
+        sta bossMoveT           ; count down
+        ldy level               ; difficulty column
+        lda lvBossRate,y        ; normal pause
+        sta bossFireTimer       ; before the next shot
+va_draw jmp boss_place_pieces   ; draw it (returns for us)
+va_shut jsr boss_bob            ; move
+        jsr boss_attack         ; a shot now and then
+        dec bossMoveT           ; time to open?
+        bne va_draw             ; no
+        inc bossMove            ; warning
+        lda #VAULT_TELL         ; blink so long
+        sta bossMoveT           ; count down
+        jsr sfx_clink           ; click
+        jmp va_draw             ; draw it
+va_tell dec bossMoveT           ; warning over?
+        bne va_draw             ; no
+        inc bossMove            ; open
+        lda #VAULT_OPEN         ; for so long
+        sta bossMoveT           ; count down
+        lda #20                 ; let the jaws move first
+        sta bossFireTimer       ; then fire
+        jmp va_draw             ; draw it
+va_open lda bossGap             ; jaws all the way out?
+        cmp #VAULT_GAP          ; compare
+        bcs va_wide             ; yes
+        inc bossGap             ; one more line each
+va_wide dec bossMoveT           ; time to close?
+        bne va_fire             ; no
+        inc bossMove            ; closing
+        bne va_draw             ; always
+va_fire dec bossFireTimer       ; next shot?
+        bne va_draw             ; no
+        lda #0                  ; nobody has aimed yet
+        sta baFrom              ; in this attack
+        jsr boss_raging         ; enraged?
+        lda #BA_AIMED           ; one shot
+        bcc va_shot             ; calm: always
+        lda bossAtk             ; enraged:
+        lsr                     ; every other time
+        lda #BA_AIMED           ; one shot
+        bcc va_shot             ; or
+        lda #BA_FAN             ; three
+va_shot jsr ba_fire             ; go (if there are free slots)
+        ldy level               ; difficulty column
+        lda lvBossRate,y        ; an eighth
+        lsr                     ; of the
+        lsr                     ; normal
+        lsr                     ; pause
+        clc                     ; clear carry for add
+        adc #12                 ; and a little
+        sta bossFireTimer       ; until the next
+        jmp va_draw             ; draw it
+
+; ---------------------------------------------------------------------
+; carrier: sweeps up and down the whole screen and sends small ships.
+; ---------------------------------------------------------------------
+carrier lda bossPhase           ; frame counter
+        lsr                     ; every other frame
+        bcs ca_bob              ; not this one
+        lda bossYCenter         ; height
+        clc                     ; clear carry for add
+        adc crDir               ; one line up or down
+        sta bossYCenter         ; store
+        ldy #1                  ; down
+        cmp #112                ; at the top?
+        bcc ca_turn             ; yes
+        ldy #255                ; up
+        cmp #192                ; at the bottom?
+        bcc ca_bob              ; no: keep going
+ca_turn sty crDir               ; new direction
+ca_bob  jsr bb_sine             ; bob around it
+        jsr boss_attack         ; shots and launches
+        jsr minis               ; the small ships
+        jmp boss_place_pieces   ; draw it (returns for us)
+
+; ba_launch: attack BA_LAUNCH: a small ship leaves the bow, or an aimed shot if
+; enough of them are out.
+ba_launch
+        ldy #0                  ; count them
+        ldx #14                 ; bullet slots
+bx_cnt  lda vsActive,x          ; in use?
+        beq bx_nx               ; no
+        lda vsPtr,x             ; a bullet?
+        cmp #SPR_EBUL           ; then
+        beq bx_nx               ; not this one
+        iny                     ; one more
+bx_nx   dex                     ; next slot
+        cpx #11                 ; all four?
+        bcs bx_cnt              ; no
+        jsr boss_raging         ; enraged: C set
+        tya                     ; so many
+        bcc bx_max              ; calm
+        sbc #1                  ; (carry is set) one more allowed
+        bcc bx_go               ; none yet
+bx_max  cmp #MINI_MAX           ; room for another?
+        bcc bx_go               ; yes
+        lda #BA_AIMED           ; no: a shot instead
+        jmp ba_fire             ; (returns for us)
+bx_go   jsr eb_alloc            ; X = free slot
+        bcs bx_wait             ; none
+        ldy #6                  ; the bow
+        jsr eb_spawn            ; starts there
+        lda #SPR_MINI           ; not a bullet
+        sta vsPtr,x             ; shape
+        lda #MINI_COLOR         ; light red
+        sta vsColor,x           ; color
+        lda #0                  ; straight ahead at first
+        sta vsVY,x              ; no climb
+        sta vsVYf,x             ; at all
+        sta vsVXf,x             ; whole pixels
+        lda #256-MINI_SPD       ; to the left
+        sta vsVX,x              ; speed
+        lda #MINI_AIM           ; its first shot
+        sta vsExplodeTimer,x    ; comes soon
+        jsr sfx_launch          ; whoosh
+        jsr ba_done             ; next in the sequence
+        lsr bossFireTimer       ; after half the pause: they come in pairs
+        rts                     ; done
+bx_wait lda #2                  ; try again
+        sta bossFireTimer       ; in two frames
+        rts                     ; done
+
+; minis: small ships in slots 11..14, after boss_attack. update_enemy_bullets
+; moves them and check_player_hit lets them hit you, like bullets. Here they
+; turn toward you, shoot, get shot, and burn out.
+minis   ldx #14                 ; last slot
+mi_lp   lda vsActive,x          ; in use?
+        beq mi_skip             ; no
+        lda vsPtr,x             ; a bullet?
+        cmp #SPR_EBUL           ; then
+        beq mi_skip             ; not ours
+        lda vsState,x           ; burning?
+        beq mi_live             ; no
+        dec vsExplodeTimer,x    ; burnt out?
+        bne mi_burn             ; no
+        jsr ue_despawn          ; gone
+mi_skip jmp mi_next             ; next slot
+mi_burn lda vsExplodeTimer,x    ; time left
+        jsr blast_shape         ; matching shape
+        sta vsPtr,x             ; show it
+        jmp mi_next             ; next slot
+mi_live jsr mini_shot           ; hit by one of your shots?
+        bcs mi_next             ; yes
+        lda vsExplodeTimer,x    ; ready to fire?
+        beq mi_ready            ; yes
+        dec vsExplodeTimer,x    ; not yet
+mi_ready
+        lda baFrom              ; somebody aimed in this frame?
+        bne mi_next             ; one is enough
+        txa                     ; every 8 frames,
+        asl                     ; each slot at another time
+        adc bossPhase           ; (carry is clear)
+        and #7                  ; now?
+        bne mi_fire             ; no
+        jsr aim_dist            ; where are you?
+        lda aRight              ; already past you?
+        bne mi_next             ; yes: it flies on
+        lda #MINI_SPD           ; its own
+        sta aimSpd              ; speed
+        jsr aim_go              ; turn toward you
+        lda #0                  ; back to
+        sta aimSpd              ; normal
+        stx baFrom              ; aimed
+        jmp mi_next             ; next slot
+mi_fire lda vsExplodeTimer,x    ; ready to fire?
+        bne mi_next             ; no
+        jsr aim_dist            ; where are you?
+        bcs mi_next             ; too close to dodge a shot
+        lda aRight              ; already past you?
+        bne mi_next             ; yes
+        stx msKeep              ; the ship's slot
+        jsr eb_alloc            ; X = free slot
+        bcs mi_back             ; none: try again
+        ldy msKeep              ; at the ship
+        jsr eb_spawn            ; bullet there
+        jsr aim_shot            ; straight at you
+        stx baFrom              ; aimed
+        ldx msKeep              ; the ship
+        lda #MINI_FIRE          ; next shot
+        sta vsExplodeTimer,x    ; after so many frames
+mi_back ldx msKeep              ; the ship's slot
+mi_next dex                     ; next slot
+        cpx #11                 ; all four?
+        bcc mi_ret              ; yes
+        jmp mi_lp               ; no
+mi_ret  rts                     ; done
+
+; mini_shot: is small ship X hit by a player shot? C set = yes. Keeps X.
+mini_shot
+        ldy #5                  ; shots 5..0
+ms_lp   lda vsActive,y          ; there?
+        beq ms_next             ; no
+        lda vsY,y               ; heights
+        sec                     ; set carry for subtract
+        sbc vsY,x               ; difference
+        bcs ms_dy               ; positive
+        eor #$ff                ; make it
+        adc #1                  ; positive (carry is clear)
+ms_dy   cmp #HITH               ; near?
+        bcs ms_next             ; no
+        lda vsXlo,y             ; X
+        sec                     ; set carry for subtract
+        sbc vsXlo,x             ; difference
+        sta aTmp                ; low byte
+        lda vsXhi,y             ; high byte
+        sbc vsXhi,x             ; with borrow
+        beq ms_pos              ; 0..255
+        cmp #$ff                ; -1..-256?
+        bne ms_next             ; no: far away
+        lda #0                  ; make it
+        sec                     ; positive
+        sbc aTmp                ; negate
+        beq ms_next             ; that was -256
+        bne ms_dx               ; always
+ms_pos  lda aTmp                ; distance
+ms_dx   cmp #HITW               ; near?
+        bcs ms_next             ; no
+        lda vsExpand,y          ; a beam?
+        bne ms_hit              ; it flies on
+        sta vsActive,y          ; A = 0: the shot is used up
+        lda #255                ; off the screen
+        sta vsY,y               ; sorts last
+ms_hit  lda #1                  ; harmless from now on
+        sta vsState,x           ; it burns
+        sta vsColor,x           ; white
+        lda #EXPLODE_FRAMES     ; this long
+        sta vsExplodeTimer,x    ; timer
+        lda #SPR_EXP            ; first shape
+        sta vsPtr,x             ; show it
+        lda #0                  ; it stops
+        sta vsVX,x              ; here
+        sta vsVXf,x             ; X
+        sta vsVY,x              ; and
+        sta vsVYf,x             ; Y
+        stx msKeep              ; add_score needs X
+        jsr ck_count            ; counts for the combo
+        lda #SCORE_PER_KILL     ; points
+        ldy #0                  ; no hundreds
+        jsr add_score           ; times the multiplier
+        jsr sfx_explosion       ; bang
+        ldx msKeep              ; the slot
+        sec                     ; hit
+        rts                     ; done
+ms_next dey                     ; next shot
+        bmi ms_none             ; all six done
+        jmp ms_lp               ; go on
+ms_none
+        clc                     ; not hit
+        rts                     ; done
+
+; sfx_launch: a short rising hiss. Keeps X.
+sfx_launch
+        lda #$10                ; low
+        sta sfxFreqHi+2         ; start frequency
+        lda #$03                ; rising
+        sta sfxSweepHi+2        ; sweep
+        lda #$80                ; noise
+        ldy #10                 ; frames
+        jmp sfx_tick            ; play it (returns for us)
+
+bossKind    !byte 0             ; which boss ends this stage: 0 claw, 1 vault, 2 carrier
+bossLoad    !byte 0             ; shapes still to load
+bossGap     !byte 0             ; vault: lines each jaw is out
+crDir       !byte 1             ; carrier: 1 = down, 255 = up
+aimSpd      !byte 0             ; speed aim_go uses, 0 = that of the stage's bullets
+bhSlot      !byte 0             ; scratch: boss_hit
+msKeep      !byte 0             ; scratch: mini_shot
+bkArtLo     !for i,0,17 { !byte <(bossArt+i*64) }
+bkArtHi     !for i,0,17 { !byte >(bossArt+i*64) }
+bkBlkLo     !for i,0,5 { !byte <(spr_btop+i*64) }
+bkBlkHi     !for i,0,5 { !byte >(spr_btop+i*64) }
+
+; Shapes, drawn on the right:  . clear   y yellow   r red   # own color
+bossArt
+            ; claw: upper claw
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$2a   ; .........###
+        !byte $00,$02,$aa   ; .......#####
+        !byte $00,$2a,$aa   ; .....#######
+        !byte $02,$a9,$6a   ; ...####yy###
+        !byte $0a,$a7,$da   ; ..####yrry##
+        !byte $2a,$a7,$da   ; .#####yrry##
+        !byte $aa,$29,$6a   ; ####.##yy###
+        !byte $a8,$0a,$aa   ; ###...######
+        !byte $a0,$02,$aa   ; ##.....#####
+        !byte $80,$00,$aa   ; #.......####
+        !byte $00,$00,$aa   ; ........####
+        !byte $00,$02,$aa   ; .......#####
+        !byte $00,$0a,$aa   ; ......######
+        !byte $00,$2a,$aa   ; .....#######
+        !byte $00,$2a,$ea   ; .....###r###
+        !byte $00,$aa,$ea   ; ....####r###
+        !byte $00,$ab,$ea   ; ....###rr###
+        !byte $02,$ab,$ea   ; ...####rr###
+        !byte $02,$af,$ea   ; ...###rrr###
+        !byte $02,$af,$ea   ; ...###rrr###
+        !byte 0
+            ; claw: upper engine
+        !byte $a0,$00,$00   ; ##..........
+        !byte $aa,$00,$00   ; ####........
+        !byte $aa,$a0,$00   ; ######......
+        !byte $aa,$a8,$00   ; #######.....
+        !byte $aa,$aa,$00   ; ########....
+        !byte $aa,$aa,$94   ; #########yy.
+        !byte $aa,$aa,$97   ; #########yyr
+        !byte $aa,$aa,$94   ; #########yy.
+        !byte $aa,$aa,$00   ; ########....
+        !byte $aa,$aa,$a0   ; ##########..
+        !byte $ab,$fa,$a8   ; ###rrr#####.
+        !byte $ad,$5e,$a8   ; ##ryyyr####.
+        !byte $ad,$5e,$aa   ; ##ryyyr#####
+        !byte $ab,$fa,$aa   ; ###rrr######
+        !byte $aa,$aa,$aa   ; ############
+        !byte $aa,$aa,$95   ; #########yyy
+        !byte $aa,$aa,$97   ; #########yyr
+        !byte $aa,$aa,$95   ; #########yyy
+        !byte $aa,$aa,$aa   ; ############
+        !byte $aa,$aa,$a8   ; ###########.
+        !byte $aa,$aa,$a8   ; ###########.
+        !byte 0
+            ; claw: core
+        !byte $00,$ff,$ff   ; ....rrrrrrrr
+        !byte $03,$ff,$ff   ; ...rrrrrrrrr
+        !byte $0f,$d5,$7f   ; ..rrryyyyrrr
+        !byte $0f,$5a,$5f   ; ..rryy##yyrr
+        !byte $3d,$6a,$97   ; .rryy####yyr
+        !byte $3d,$aa,$a7   ; .rry######yr
+        !byte $f6,$aa,$a9   ; rry########y
+        !byte $f6,$96,$a9   ; rry##yy####y
+        !byte $da,$56,$a9   ; ry##yyy####y
+        !byte $da,$5a,$a9   ; ry##yy#####y
+        !byte $da,$aa,$a9   ; ry#########y
+        !byte $da,$aa,$a9   ; ry#########y
+        !byte $da,$aa,$a9   ; ry#########y
+        !byte $f6,$aa,$a9   ; rry########y
+        !byte $f6,$aa,$a9   ; rry########y
+        !byte $3d,$aa,$a7   ; .rry######yr
+        !byte $3d,$6a,$97   ; .rryy####yyr
+        !byte $0f,$5a,$5f   ; ..rryy##yyrr
+        !byte $0f,$d5,$7f   ; ..rrryyyyrrr
+        !byte $03,$ff,$ff   ; ...rrrrrrrrr
+        !byte $00,$ff,$ff   ; ....rrrrrrrr
+        !byte 0
+            ; claw: core, pulsing
+        !byte $00,$ff,$ff   ; ....rrrrrrrr
+        !byte $03,$ff,$ff   ; ...rrrrrrrrr
+        !byte $0f,$d5,$7f   ; ..rrryyyyrrr
+        !byte $0f,$55,$5f   ; ..rryyyyyyrr
+        !byte $3d,$5a,$57   ; .rryyy##yyyr
+        !byte $3d,$6a,$97   ; .rryy####yyr
+        !byte $f5,$aa,$a5   ; rryy######yy
+        !byte $f6,$96,$a9   ; rry##yy####y
+        !byte $d6,$55,$a5   ; ryy#yyyy##yy
+        !byte $da,$55,$a9   ; ry##yyyy###y
+        !byte $da,$56,$a9   ; ry##yyy####y
+        !byte $da,$9a,$a9   ; ry###y#####y
+        !byte $d6,$aa,$a5   ; ryy#######yy
+        !byte $f6,$aa,$a9   ; rry########y
+        !byte $f5,$aa,$a5   ; rryy######yy
+        !byte $3d,$6a,$97   ; .rryy####yyr
+        !byte $3d,$5a,$57   ; .rryyy##yyyr
+        !byte $0f,$55,$5f   ; ..rryyyyyyrr
+        !byte $0f,$d5,$7f   ; ..rrryyyyrrr
+        !byte $03,$ff,$ff   ; ...rrrrrrrrr
+        !byte $00,$ff,$ff   ; ....rrrrrrrr
+        !byte 0
+            ; claw: lower engine
+        !byte $aa,$aa,$a8   ; ###########.
+        !byte $aa,$aa,$a8   ; ###########.
+        !byte $aa,$aa,$aa   ; ############
+        !byte $aa,$aa,$95   ; #########yyy
+        !byte $aa,$aa,$97   ; #########yyr
+        !byte $aa,$aa,$95   ; #########yyy
+        !byte $aa,$aa,$aa   ; ############
+        !byte $ab,$fa,$aa   ; ###rrr######
+        !byte $ad,$5e,$aa   ; ##ryyyr#####
+        !byte $ad,$5e,$a8   ; ##ryyyr####.
+        !byte $ab,$fa,$a8   ; ###rrr#####.
+        !byte $aa,$aa,$a0   ; ##########..
+        !byte $aa,$aa,$00   ; ########....
+        !byte $aa,$aa,$94   ; #########yy.
+        !byte $aa,$aa,$97   ; #########yyr
+        !byte $aa,$aa,$94   ; #########yy.
+        !byte $aa,$aa,$00   ; ########....
+        !byte $aa,$a8,$00   ; #######.....
+        !byte $aa,$a0,$00   ; ######......
+        !byte $aa,$00,$00   ; ####........
+        !byte $a0,$00,$00   ; ##..........
+        !byte 0
+            ; claw: lower claw
+        !byte $02,$af,$ea   ; ...###rrr###
+        !byte $02,$af,$ea   ; ...###rrr###
+        !byte $02,$ab,$ea   ; ...####rr###
+        !byte $00,$ab,$ea   ; ....###rr###
+        !byte $00,$aa,$ea   ; ....####r###
+        !byte $00,$2a,$ea   ; .....###r###
+        !byte $00,$2a,$aa   ; .....#######
+        !byte $00,$0a,$aa   ; ......######
+        !byte $00,$02,$aa   ; .......#####
+        !byte $00,$00,$aa   ; ........####
+        !byte $80,$00,$aa   ; #.......####
+        !byte $a0,$02,$aa   ; ##.....#####
+        !byte $a8,$0a,$aa   ; ###...######
+        !byte $aa,$29,$6a   ; ####.##yy###
+        !byte $2a,$a7,$da   ; .#####yrry##
+        !byte $0a,$a7,$da   ; ..####yrry##
+        !byte $02,$a9,$6a   ; ...####yy###
+        !byte $00,$2a,$aa   ; .....#######
+        !byte $00,$02,$aa   ; .......#####
+        !byte $00,$00,$2a   ; .........###
+        !byte $00,$00,$00   ; ............
+        !byte 0
+            ; vault: upper jaw
+        !byte $00,$ff,$ff   ; ....rrrrrrrr
+        !byte $01,$55,$af   ; ...yyyyy##rr
+        !byte $0d,$69,$6b   ; ..ryy##yy##r
+        !byte $05,$aa,$6b   ; ..yy####y##r
+        !byte $07,$aa,$5b   ; ..yr####yy#r
+        !byte $07,$aa,$9b   ; ..yr#####y#r
+        !byte $35,$6a,$97   ; .ryyy####yyr
+        !byte $15,$7a,$9a   ; .yyyyr###y##
+        !byte $d7,$7a,$97   ; ryyryr###yyr
+        !byte $d5,$7a,$9a   ; ryyyyr###y##
+        !byte $35,$ea,$97   ; .ryyr####yyr
+        !byte $06,$aa,$9b   ; ..y######y#r
+        !byte $07,$aa,$9b   ; ..yr#####y#r
+        !byte $07,$aa,$9b   ; ..yr#####y#r
+        !byte $07,$aa,$9b   ; ..yr#####y#r
+        !byte $66,$aa,$9b   ; y#y######y#r
+        !byte $55,$55,$57   ; yyyyyyyyyyyr
+        !byte $d5,$55,$57   ; ryyyyyyyyyyr
+        !byte $35,$d5,$d7   ; .ryyryyyryyr
+        !byte $05,$15,$17   ; ..yy.yyy.yyr
+        !byte $01,$04,$04   ; ...y..y...y.
+        !byte 0
+            ; vault: rear, upper half
+        !byte $ff,$c0,$00   ; rrrrr.......
+        !byte $5a,$bf,$00   ; yy###rrr....
+        !byte $9a,$aa,$c0   ; #y######r...
+        !byte $ea,$aa,$c0   ; r#######r...
+        !byte $ea,$aa,$b0   ; r########r..
+        !byte $ee,$aa,$b0   ; r#r######r..
+        !byte $ea,$aa,$b0   ; r########r..
+        !byte $ff,$fe,$b0   ; rrrrrrr##r..
+        !byte $ea,$ab,$f0   ; r######rrr..
+        !byte $ee,$aa,$b0   ; r#r######r..
+        !byte $ea,$aa,$b0   ; r########r..
+        !byte $ea,$aa,$bc   ; r########rr.
+        !byte $ea,$aa,$ff   ; r#######rrrr
+        !byte $ea,$aa,$e7   ; r#######r#yr
+        !byte $7a,$aa,$e7   ; yr######r#yr
+        !byte $ea,$aa,$e7   ; r#######r#yr
+        !byte $ea,$ab,$e7   ; r######rr#yr
+        !byte $ff,$aa,$e7   ; rrrr####r#yr
+        !byte $e9,$fa,$ff   ; r##yrr##rrrr
+        !byte $e5,$7e,$f0   ; r#yyyrr#rr..
+        !byte $d5,$5f,$c0   ; ryyyyyrrr...
+        !byte 0
+            ; vault: core
+        !byte $57,$ff,$ff   ; yyyrrrrrrrrr
+        !byte $15,$5f,$f0   ; .yyyyyrrrr..
+        !byte $16,$95,$f0   ; .yy##yyyrr..
+        !byte $1a,$a9,$7c   ; .y#####yyrr.
+        !byte $5a,$aa,$7c   ; yy######yrr.
+        !byte $6a,$aa,$9f   ; y########yrr
+        !byte $6a,$aa,$9f   ; y########yrr
+        !byte $6a,$fe,$97   ; y###rrr##yyr
+        !byte $6b,$ff,$9d   ; y##rrrrr#yry
+        !byte $6b,$ff,$9d   ; y##rrrrr#yry
+        !byte $6b,$ff,$9d   ; y##rrrrr#yry
+        !byte $6b,$ff,$9d   ; y##rrrrr#yry
+        !byte $6b,$ff,$9d   ; y##rrrrr#yry
+        !byte $6a,$fe,$97   ; y###rrr##yyr
+        !byte $6a,$aa,$9f   ; y########yrr
+        !byte $6a,$aa,$9f   ; y########yrr
+        !byte $5a,$aa,$7c   ; yy######yrr.
+        !byte $1a,$a9,$7c   ; .y#####yyrr.
+        !byte $16,$95,$f0   ; .yy##yyyrr..
+        !byte $15,$5f,$f0   ; .yyyyyrrrr..
+        !byte $57,$ff,$ff   ; yyyrrrrrrrrr
+        !byte 0
+            ; vault: core, pulsing
+        !byte $57,$ff,$ff   ; yyyrrrrrrrrr
+        !byte $15,$5f,$f0   ; .yyyyyrrrr..
+        !byte $16,$95,$f0   ; .yy##yyyrr..
+        !byte $1a,$a9,$7c   ; .y#####yyrr.
+        !byte $5a,$aa,$7c   ; yy######yrr.
+        !byte $6a,$aa,$9f   ; y########yrr
+        !byte $6a,$aa,$9f   ; y########yrr
+        !byte $69,$55,$97   ; y##yyyyy#yyr
+        !byte $65,$fd,$5d   ; y#yyrrryyyry
+        !byte $67,$ff,$5d   ; y#yrrrrryyry
+        !byte $67,$df,$5d   ; y#yrryrryyry
+        !byte $67,$ff,$5d   ; y#yrrrrryyry
+        !byte $65,$fd,$5d   ; y#yyrrryyyry
+        !byte $69,$55,$97   ; y##yyyyy#yyr
+        !byte $6a,$aa,$9f   ; y########yrr
+        !byte $6a,$aa,$9f   ; y########yrr
+        !byte $5a,$aa,$7c   ; yy######yrr.
+        !byte $1a,$a9,$7c   ; .y#####yyrr.
+        !byte $16,$95,$f0   ; .yy##yyyrr..
+        !byte $15,$5f,$f0   ; .yyyyyrrrr..
+        !byte $57,$ff,$ff   ; yyyrrrrrrrrr
+        !byte 0
+            ; vault: rear, lower half
+        !byte $d5,$5f,$c0   ; ryyyyyrrr...
+        !byte $e5,$7e,$f0   ; r#yyyrr#rr..
+        !byte $e9,$fa,$ff   ; r##yrr##rrrr
+        !byte $ff,$aa,$e7   ; rrrr####r#yr
+        !byte $ea,$ab,$e7   ; r######rr#yr
+        !byte $ea,$aa,$e7   ; r#######r#yr
+        !byte $7a,$aa,$e7   ; yr######r#yr
+        !byte $ea,$aa,$e7   ; r#######r#yr
+        !byte $ea,$aa,$ff   ; r#######rrrr
+        !byte $ea,$aa,$bc   ; r########rr.
+        !byte $ea,$aa,$b0   ; r########r..
+        !byte $ee,$aa,$b0   ; r#r######r..
+        !byte $ea,$ab,$f0   ; r######rrr..
+        !byte $ff,$fe,$b0   ; rrrrrrr##r..
+        !byte $ea,$aa,$b0   ; r########r..
+        !byte $ee,$aa,$b0   ; r#r######r..
+        !byte $ea,$aa,$b0   ; r########r..
+        !byte $ea,$aa,$c0   ; r#######r...
+        !byte $9a,$aa,$c0   ; #y######r...
+        !byte $5a,$bf,$00   ; yy###rrr....
+        !byte $ff,$c0,$00   ; rrrrr.......
+        !byte 0
+            ; vault: lower jaw
+        !byte $01,$04,$04   ; ...y..y...y.
+        !byte $05,$15,$17   ; ..yy.yyy.yyr
+        !byte $35,$d5,$d7   ; .ryyryyyryyr
+        !byte $d5,$55,$57   ; ryyyyyyyyyyr
+        !byte $55,$55,$57   ; yyyyyyyyyyyr
+        !byte $66,$aa,$9b   ; y#y######y#r
+        !byte $07,$aa,$9b   ; ..yr#####y#r
+        !byte $07,$aa,$9b   ; ..yr#####y#r
+        !byte $07,$aa,$9b   ; ..yr#####y#r
+        !byte $06,$aa,$9b   ; ..y######y#r
+        !byte $35,$ea,$97   ; .ryyr####yyr
+        !byte $d5,$7a,$9a   ; ryyyyr###y##
+        !byte $d7,$7a,$97   ; ryyryr###yyr
+        !byte $15,$7a,$9a   ; .yyyyr###y##
+        !byte $35,$6a,$97   ; .ryyy####yyr
+        !byte $07,$aa,$9b   ; ..yr#####y#r
+        !byte $07,$aa,$5b   ; ..yr####yy#r
+        !byte $05,$aa,$6b   ; ..yy####y##r
+        !byte $0d,$69,$6b   ; ..ryy##yy##r
+        !byte $01,$55,$af   ; ...yyyyy##rr
+        !byte $00,$ff,$ff   ; ....rrrrrrrr
+        !byte 0
+            ; carrier: bow
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$3a   ; .........r##
+        !byte $00,$0a,$ba   ; ......###r##
+        !byte $00,$aa,$ea   ; ....####r###
+        !byte $0a,$aa,$a9   ; ..#########y
+        !byte $aa,$aa,$aa   ; ############
+        !byte $ff,$ff,$ea   ; rrrrrrrrr###
+        !byte $0a,$aa,$ba   ; ..#######r##
+        !byte $00,$bf,$ea   ; ....#rrrr###
+        !byte $00,$0a,$ba   ; ......###r##
+        !byte $00,$00,$aa   ; ........####
+        !byte $00,$00,$0a   ; ..........##
+        !byte 0
+            ; carrier: hull with tower
+        !byte $00,$00,$a0   ; ........##..
+        !byte $00,$01,$98   ; .......y#y#.
+        !byte $00,$02,$a8   ; .......####.
+        !byte $00,$03,$fc   ; .......rrrr.
+        !byte $00,$00,$a0   ; ........##..
+        !byte $00,$02,$bc   ; .......##rr.
+        !byte $00,$02,$a8   ; .......####.
+        !byte $00,$02,$ab   ; .......####r
+        !byte $02,$aa,$ab   ; ...########r
+        !byte $df,$7d,$f7   ; ryrryrryrryr
+        !byte $aa,$aa,$aa   ; ############
+        !byte $aa,$aa,$aa   ; ############
+        !byte $aa,$aa,$aa   ; ############
+        !byte $a6,$9a,$69   ; ##y##y##y##y
+        !byte $aa,$aa,$aa   ; ############
+        !byte $aa,$aa,$aa   ; ############
+        !byte $aa,$aa,$aa   ; ############
+        !byte $aa,$aa,$aa   ; ############
+        !byte $bf,$ff,$ea   ; #rrrrrrrr###
+        !byte $fa,$fa,$fa   ; rr##rr##rr##
+        !byte $ef,$ff,$ba   ; r#rrrrrr#r##
+        !byte 0
+            ; carrier: core
+        !byte $ff,$ff,$ff   ; rrrrrrrrrrrr
+        !byte $f5,$55,$5f   ; rryyyyyyyyrr
+        !byte $d6,$aa,$97   ; ryy######yyr
+        !byte $da,$aa,$a7   ; ry########yr
+        !byte $5a,$aa,$a5   ; yy########yy
+        !byte $6a,$aa,$a9   ; y##########y
+        !byte $6a,$be,$a9   ; y####rr####y
+        !byte $6a,$ff,$a9   ; y###rrrr###y
+        !byte $6a,$ff,$a9   ; y###rrrr###y
+        !byte $6a,$ff,$a9   ; y###rrrr###y
+        !byte $6a,$be,$a9   ; y####rr####y
+        !byte $6a,$aa,$a9   ; y##########y
+        !byte $5a,$aa,$a5   ; yy########yy
+        !byte $1a,$aa,$a4   ; .y########y.
+        !byte $16,$aa,$94   ; .yy######yy.
+        !byte $05,$aa,$50   ; ..yy####yy..
+        !byte $01,$55,$40   ; ...yyyyyy...
+        !byte $00,$55,$00   ; ....yyyy....
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte 0
+            ; carrier: the small ship it launches
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$80   ; ........#...
+        !byte $00,$02,$80   ; .......##...
+        !byte $00,$0a,$80   ; ......###...
+        !byte $01,$5a,$80   ; ...yyy###...
+        !byte $09,$6a,$9c   ; ..#yy####yr.
+        !byte $aa,$aa,$97   ; #########yyr
+        !byte $ff,$fe,$9c   ; rrrrrrr##yr.
+        !byte $00,$2a,$80   ; .....####...
+        !byte $00,$0a,$80   ; ......###...
+        !byte $00,$02,$80   ; .......##...
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte 0
+            ; carrier: stern and engine
+        !byte $00,$00,$00   ; ............
+        !byte $00,$2a,$00   ; .....###....
+        !byte $52,$aa,$80   ; yy.######...
+        !byte $96,$fe,$a0   ; #yy#rrr###..
+        !byte $a5,$aa,$ea   ; ##yy####r###
+        !byte $a9,$6a,$ee   ; ###yy###r#r#
+        !byte $aa,$55,$7a   ; ####yyyyyr##
+        !byte $aa,$bf,$ee   ; #####rrrr#r#
+        !byte $aa,$aa,$ba   ; #########r##
+        !byte $ff,$ff,$fc   ; rrrrrrrrrrr.
+        !byte $7b,$ba,$fc   ; yr#r#r##rrr.
+        !byte $7a,$aa,$fc   ; yr######rrr.
+        !byte $7a,$aa,$9c   ; yr#######yr.
+        !byte $7a,$aa,$ba   ; yr#######r##
+        !byte $7a,$aa,$9e   ; yr#######yr#
+        !byte $7a,$ff,$ba   ; yr##rrrr#r##
+        !byte $7b,$eb,$9c   ; yr#rr##r#yr.
+        !byte $7b,$ab,$b0   ; yr#r###r#r..
+        !byte $7b,$ff,$80   ; yr#rrrrr#...
+        !byte $7a,$aa,$00   ; yr######....
+        !byte $00,$00,$00   ; ............
+        !byte 0
+!if * > $9c00 { !error "terrain and boss code too long" }

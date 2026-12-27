@@ -11,8 +11,8 @@ scratch in 6502 assembly. The whole game is a single source file (`scroll.asm`),
 
 Pilot a ship through scrolling caves and open space, dodging and destroying waves of enemies.
 Tap to fire, or hold to charge a piercing **beam** for the tougher moments. Each **stage** sends in
-formations of enemies and ends with a multi-part **boss** — hit its green core, watch for the charge,
-and beat it for a score bonus and a harder stage. Quick kills build a **score multiplier** up to x5, and
+formations of enemies and ends with one of three big **bosses** — hit its green core, watch how it
+attacks, and beat it for a score bonus and a harder stage. Quick kills build a **score multiplier** up to x5, and
 shooting down a whole formation drops a **pickup**. Lose your last ship and it's **GAME OVER** — the starfield freezes under a **top-5
 score table** with your new entry flashing, then it's back to the animated title screen, ready for
 another run.
@@ -95,9 +95,14 @@ another run.
   with an invulnerable respawn, and a game-over reset.
 - **HUD / score panel** — a static two-row status bar (score, multiplier, powers, ships left, stage, and
   the boss's health bar) held above the scrolling playfield by a **raster split**, with a BCD score and custom glyphs.
-- **Boss** — a warship built from five sprites with one weak point, the pulsing light green core; the
-  armor stops normal shots. It fires volleys, aimed shots and spreads, and blinks yellow before it charges across the
-  screen. Below half health it turns red, follows you and attacks harder.
+- **Three bosses** take turns, each built from four or five sprites with one weak point, the light
+  green core; the armor stops normal shots. Below half health they turn red and attack harder.
+  - **Claw** (stages 1, 4, 7...) — fires volleys, aimed shots and spreads, and blinks yellow before it
+    charges across the screen.
+  - **Vault** (stages 2, 5, 8...) — two heavy jaws cover the core. It follows you while shut, then blinks,
+    stops, opens its jaws and fires a burst: that is your chance.
+  - **Carrier** (stages 3, 6, 9...) — sweeps up and down and launches pairs of small ships that steer
+    toward you and shoot. Shoot them down for points; the core hangs under the hull.
 - **Background music** — a driving, three-voice *Dies irae* battle remix plays continuously across
   the title, gameplay, and game-over screens: pulse-wave lead and bass plus a noise/triangle drum
   kit (kick, snare, hi-hats), looping every ~25 seconds.
@@ -203,7 +208,8 @@ Five changes work together:
 The first point does the heavy lifting; the others make the edge cases (top of screen, true overflow)
 behave instead of breaking. Net result: enemies, bosses and their bullets stay
 solid during heavy combat, and the flicker lands on your own shots — barely noticeable against a wave,
-more so against a boss, whose five sprites leave only two for everything else on those lines.
+more so against a boss, whose four or five sprites leave only two or three for everything else on those lines. If only a
+boss and its bullets are left to choose from, two bullets take turns and the boss stays solid.
 
 **Sequel: the clamp that stalled the chain.** The original version of point 2 clamped the first
 multiplexer interrupt to a *constant* line just below the split — but by the time the split handler
