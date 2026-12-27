@@ -72,6 +72,16 @@ another run.
   random from the eight that suit the stage. Shape and color tell you how an enemy moves:
   red fighters fly straight, green swimmers weave, orange spinners zig-zag, light red eyes home in on
   your height, and purple rams stop, blink and rush.
+- **New enemies in later stages** — stages 4, 5 and 6 each open with a new kind, and from then on every
+  third formation is one of the new kinds:
+  - **Minelayer** (stage 4) — a slow grey barge, two sprites long. It takes three shots, fires, and drops
+    mines that hang in the scenery and creep toward your height.
+  - **Splitter** (stage 5) — a cyan crystal that drifts toward you. A shot breaks it in two, and the halves
+    fly off up and down.
+  - **Shield guard** (stage 6) — flies straight behind a yellow shield: the first shot breaks the shield,
+    the second one destroys it.
+
+  A charged beam destroys any of them at once.
 - **Terrain** — boulders, peaks and stalactites above and below, with machinery and glowing pods set
   into the rock. It starts low in stage 1 and closes in later on, in different colors per stage.
   Touching it costs a ship (or your shield) and it stops every shot, so it is cover too. Enemies fly
@@ -142,6 +152,8 @@ of `scroll.asm` — identical code (it assembles to the same binary), with every
   per-frame scroll work, the HUD raster split, and the sprite multiplexing.
 - **Memory:** everything lives in VIC bank 0 (`$0000–$3FFF`); buffers, charset, sprites, and the
   runtime data block are hand-placed to avoid the char-ROM shadow and code/buffer overlap.
+  The sprite tables sit in that shadow (`$1C80`), where the processor can use them but the graphics chip
+  can't; that leaves room for the later enemies' shapes at `$3480`.
 - **Terrain:** every new map column moves the ceiling and floor one row toward the script's heights and
   is drawn over the stars before it scrolls in. Its limits go into a 64-entry ring that all collision
   tests read. Rock uses the two shared background colors, and color RAM (fixed per row, so it never

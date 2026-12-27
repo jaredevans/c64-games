@@ -1405,6 +1405,9 @@ cph_en_kamikaze                 ; kamikaze: explode enemy and hurt player simult
         sta vsExplodeTimer,x    ; set explosion countdown for this enemy slot
         lda #1                  ; white
         sta vsColor,x           ; color 1 = white: bright explosion flash
+        txa                     ; a minelayer
+        tay                     ; has two
+        jsr ne_burn             ; halves
         jsr player_hit          ; also hurt the player from the kamikaze collision
         rts                     ; return; enemy exploding and player hit, one event per frame
 cph_en_next                     ; no hit on this enemy slot: advance to next
@@ -2034,10 +2037,16 @@ ch_ypos                         ; |dY| now in A (always non-negative)
         jsr boss_hit            ; damage by weak point; uses up the bullet
         jmp ch_bnext            ; next bullet
 ch_enemy                        ; regular enemy hit
+        jsr new_hit             ; does it die?
+        bcc ch_kill             ; yes
+        beq ch_enext            ; no, and the shot flies on
+        lda #0                  ; no, but the shot
+        beq ch_used             ; is used up (always)
+ch_kill
         jsr kill_enemy_y        ; explode enemy Y + score
-        lda vsExpand,x          ; piercing beam?
-        bne ch_enext            ; beam survives -> test next enemy
-        sta vsActive,x          ; A = 0: despawn this bullet
+        lda vsExpand,x          ; beam?
+        bne ch_enext            ; it survives: test the next enemy
+ch_used sta vsActive,x          ; the shot is gone (A = 0)
         lda #255                ; off-screen Y
         sta vsY,x               ; park it (sorts last)
         jmp ch_bnext            ; this bullet consumed -> next bullet
@@ -2059,6 +2068,7 @@ kill_enemy_y                    ; entry: put enemy slot Y into exploding state a
         sta vsExplodeTimer,y    ; start explosion countdown; slot freed when this reaches 0
         lda #EXPLODE_COLOR      ; load explosion color constant (bright flash, e.g. white)
         sta vsColor,y           ; switch enemy sprite to explosion color
+        jsr ne_burn             ; a minelayer has two halves
         jsr sfx_explosion       ; trigger SID explosion sound effect (noise burst on V2)
         ; IRQ-SAFE BCD SCORE ADD:
         ;   On the 6502 the D (decimal) flag is global: it is shared by the main CPU and any
@@ -2381,6 +2391,12 @@ SHIELD_PTR = PLAYER_PTR+1    ; the ship with its shield
 SPR_PICK   = pk_spread/64    ; 4 pickup shapes: spread, speed, shield, bonus
 SPR_SIDE   = SPR_PICK+4      ; side shot of a spread
 ; shapes of the multiplexed sprites: blocks from spr_shot on, in this order
+SPR_NOSE   = spr_nose/64       ; enemies of stages 4 and up
+SPR_BARGE  = spr_barge/64      ; 2 frames
+SPR_MINE   = spr_mine/64       ; 2 frames
+SPR_SPLIT  = spr_split/64      ; 2 frames
+SPR_HALF   = spr_half/64       ; upper, lower
+SPR_GUARD  = spr_guard/64      ; 2 frames, 2 more without the shield
 SPR_SHOT   = spr_shot/64
 SPR_BEAM   = SPR_SHOT+1
 SPR_EBUL   = SPR_SHOT+2
@@ -2774,6 +2790,7 @@ HS_HEAD_OFF = 8*40 + 15    ; heading "TOP SCORES" at row 8, col 15
 ;  MAP DATA (column-major, 25 bytes/column), same generator as stage 1
 ;  Relocated to $2800 (above charset) so it never overlaps BUF_B.
 ; =====================================================================
+!if * > $1c80 { !error "main program runs into the variables" }
 * = $2800                        ; map data sits above the runtime charset ($2000-$27FF), below the sprite art
 map_data                         ; starfield map: 64 columns x 25 bytes each, column-major
         !for col, 0, 63 {       ; for each of the 64 map columns...
@@ -3232,7 +3249,7 @@ ship_shield ; the same with its shield (block 209)
 ; =====================================================================
 ;  VIRTUAL SPRITE TABLE + MUX STATE  (free space $3480-$37FF, below BUF_B $3800)
 ; =====================================================================
-* = $3480                        ; runtime data block: MUST end below BUF_B at $3800 (hard ceiling)
+* = $1c80                       ; the graphics chip can't see $1000-$1fff here, the processor can
 vsXlo    !fill NSLOTS,0       ; virtual sprite X low (9-bit X = vsXhi:vsXlo)
 vsXhi    !fill NSLOTS,0       ; virtual sprite X bit8 (0/1)
 vsY      !fill NSLOTS,255     ; virtual sprite Y (255 = parked/inactive sorts last)
@@ -3343,7 +3360,309 @@ sidbase_lo  !byte $00,$07,$0e  ; SID voice base low bytes (high byte $d4); V1=$D
 trTop       !fill 64,0         ; terrain ring: first free line per column (0 = no ceiling)
 trBot       !fill 64,255       ; first solid line below it (255 = no floor)
 trTur       !fill 64,0         ; turret in this column: 1, 2 ceiling (left, right half), 3, 4 floor
-!if * > BUF_B { !error "variables run into BUF_B" }
+!if * > CHARSET { !error "variables run into the charset" }
+
+* = $3480                       ; blocks 210-223: enemies of stages 4 and up
+spr_nose    ; minelayer: front
+        !byte $00,$00,$00   ; ............
+        !byte $00,$0a,$ab   ; ......#####r
+        !byte $00,$aa,$af   ; ....######rr
+        !byte $03,$ea,$af   ; ...rr#####rr
+        !byte $0f,$fa,$af   ; ..rrrr####rr
+        !byte $3f,$ea,$95   ; .rrrr####yyy
+        !byte $2f,$aa,$7a   ; .#rr####yr##
+        !byte $aa,$aa,$6a   ; ########y###
+        !byte $ae,$a9,$aa   ; ##r####y####
+        !byte $ae,$a9,$aa   ; ##r####y####
+        !byte $ae,$a9,$aa   ; ##r####y####
+        !byte $ae,$a9,$ab   ; ##r####y###r
+        !byte $af,$a9,$ad   ; ##rr###y##ry
+        !byte $2b,$fd,$75   ; .##rrrryyryy
+        !byte $2a,$a9,$b0   ; .######y#r..
+        !byte $0a,$a9,$b1   ; ..#####y#r.y
+        !byte $02,$a9,$b5   ; ...####y#ryy
+        !byte $00,$a9,$b5   ; ....###y#ryy
+        !byte $00,$29,$ba   ; .....##y#r##
+        !byte $00,$03,$aa   ; .......r####
+        !byte $00,$00,$00   ; ............
+        !byte 0
+spr_barge   ; minelayer: rear with the engines
+        !byte $00,$00,$00   ; ............
+        !byte $ea,$90,$00   ; r####y......
+        !byte $aa,$da,$f4   ; ####ry##rry.
+        !byte $aa,$da,$f5   ; ####ry##rryy
+        !byte $aa,$da,$f5   ; ####ry##rryy
+        !byte $55,$5a,$f5   ; yyyyyy##rryy
+        !byte $aa,$ba,$f5   ; #####r##rryy
+        !byte $aa,$bf,$f4   ; #####rrrrry.
+        !byte $aa,$ae,$a0   ; ######r###..
+        !byte $aa,$ae,$a0   ; ######r###..
+        !byte $fa,$ae,$a0   ; rr####r###..
+        !byte $5e,$ae,$fc   ; yyr###r#rrr.
+        !byte $57,$ae,$f5   ; yyyr##r#rryy
+        !byte $55,$ee,$f5   ; yyyyr#r#rryy
+        !byte $00,$e6,$f5   ; ....r#y#rryy
+        !byte $54,$e6,$f4   ; yyy.r#y#rry.
+        !byte $55,$e6,$a0   ; yyyyr#y###..
+        !byte $55,$e6,$80   ; yyyyr#y##...
+        !byte $aa,$e6,$00   ; ####r#y#....
+        !byte $aa,$a0,$00   ; ######......
+        !byte $00,$00,$00   ; ............
+        !byte 0
+            ; engine flicker
+        !byte $00,$00,$00   ; ............
+        !byte $ea,$90,$00   ; r####y......
+        !byte $aa,$da,$fc   ; ####ry##rrr.
+        !byte $aa,$da,$f4   ; ####ry##rry.
+        !byte $aa,$da,$f4   ; ####ry##rry.
+        !byte $55,$5a,$f4   ; yyyyyy##rry.
+        !byte $aa,$ba,$f4   ; #####r##rry.
+        !byte $aa,$bf,$fc   ; #####rrrrrr.
+        !byte $aa,$ae,$a0   ; ######r###..
+        !byte $aa,$ae,$a0   ; ######r###..
+        !byte $fa,$ae,$a0   ; rr####r###..
+        !byte $5e,$ae,$fc   ; yyr###r#rrr.
+        !byte $57,$ae,$f4   ; yyyr##r#rry.
+        !byte $55,$ee,$f4   ; yyyyr#r#rry.
+        !byte $00,$e6,$f4   ; ....r#y#rry.
+        !byte $54,$e6,$fc   ; yyy.r#y#rrr.
+        !byte $55,$e6,$a0   ; yyyyr#y###..
+        !byte $55,$e6,$80   ; yyyyr#y##...
+        !byte $aa,$e6,$00   ; ####r#y#....
+        !byte $aa,$a0,$00   ; ######......
+        !byte $00,$00,$00   ; ............
+        !byte 0
+spr_mine    ; its mine
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$20,$00   ; .....#......
+        !byte $02,$22,$00   ; ...#.#.#....
+        !byte $00,$a8,$00   ; ....###.....
+        !byte $02,$aa,$00   ; ...#####....
+        !byte $02,$ba,$00   ; ...##r##....
+        !byte $0a,$fe,$80   ; ..##rrr##...
+        !byte $0a,$fe,$80   ; ..##rrr##...
+        !byte $0a,$fe,$80   ; ..##rrr##...
+        !byte $02,$ba,$00   ; ...##r##....
+        !byte $02,$aa,$00   ; ...#####....
+        !byte $00,$a8,$00   ; ....###.....
+        !byte $02,$22,$00   ; ...#.#.#....
+        !byte $00,$20,$00   ; .....#......
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte 0
+            ; light on
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$20,$00   ; .....#......
+        !byte $02,$22,$00   ; ...#.#.#....
+        !byte $00,$a8,$00   ; ....###.....
+        !byte $02,$aa,$00   ; ...#####....
+        !byte $02,$9a,$00   ; ...##y##....
+        !byte $0a,$56,$80   ; ..##yyy##...
+        !byte $0a,$56,$80   ; ..##yyy##...
+        !byte $0a,$56,$80   ; ..##yyy##...
+        !byte $02,$9a,$00   ; ...##y##....
+        !byte $02,$aa,$00   ; ...#####....
+        !byte $00,$a8,$00   ; ....###.....
+        !byte $02,$22,$00   ; ...#.#.#....
+        !byte $00,$20,$00   ; .....#......
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte 0
+spr_split   ; splitter
+        !byte $00,$20,$00   ; .....#......
+        !byte $00,$88,$00   ; ....#.#.....
+        !byte $02,$8a,$00   ; ...##.##....
+        !byte $0a,$8a,$80   ; ..###.###...
+        !byte $2a,$8a,$a0   ; .####.####..
+        !byte $2a,$22,$a0   ; .###.#.###..
+        !byte $20,$a8,$20   ; .#..###..#..
+        !byte $28,$a8,$a0   ; .##.###.##..
+        !byte $28,$a8,$94   ; .##.###.#yy.
+        !byte $54,$54,$74   ; yyy.yyy.yry.
+        !byte $75,$f5,$f5   ; yryyrryyrryy
+        !byte $5f,$5f,$54   ; yyrryyrryyy.
+        !byte $14,$a8,$a0   ; .yy.###.##..
+        !byte $28,$a8,$a0   ; .##.###.##..
+        !byte $20,$a8,$20   ; .#..###..#..
+        !byte $2a,$22,$a0   ; .###.#.###..
+        !byte $2a,$8a,$a0   ; .####.####..
+        !byte $0a,$8a,$80   ; ..###.###...
+        !byte $02,$8a,$00   ; ...##.##....
+        !byte $00,$88,$00   ; ....#.#.....
+        !byte $00,$20,$00   ; .....#......
+        !byte 0
+            ; the crack glows
+        !byte $00,$20,$00   ; .....#......
+        !byte $00,$88,$00   ; ....#.#.....
+        !byte $02,$8a,$00   ; ...##.##....
+        !byte $0a,$8a,$80   ; ..###.###...
+        !byte $2a,$8a,$a0   ; .####.####..
+        !byte $2a,$22,$a0   ; .###.#.###..
+        !byte $20,$a8,$20   ; .#..###..#..
+        !byte $28,$a8,$a0   ; .##.###.##..
+        !byte $28,$a8,$bc   ; .##.###.#rr.
+        !byte $fc,$fc,$dc   ; rrr.rrr.ryr.
+        !byte $df,$5f,$5f   ; ryrryyrryyrr
+        !byte $f5,$f5,$fc   ; rryyrryyrrr.
+        !byte $3c,$a8,$a0   ; .rr.###.##..
+        !byte $28,$a8,$a0   ; .##.###.##..
+        !byte $20,$a8,$20   ; .#..###..#..
+        !byte $2a,$22,$a0   ; .###.#.###..
+        !byte $2a,$8a,$a0   ; .####.####..
+        !byte $0a,$8a,$80   ; ..###.###...
+        !byte $02,$8a,$00   ; ...##.##....
+        !byte $00,$88,$00   ; ....#.#.....
+        !byte $00,$20,$00   ; .....#......
+        !byte 0
+spr_half    ; splitter: upper half
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$20,$00   ; .....#......
+        !byte $00,$88,$00   ; ....#.#.....
+        !byte $02,$8a,$00   ; ...##.##....
+        !byte $02,$8a,$00   ; ...##.##....
+        !byte $0a,$8a,$80   ; ..###.###...
+        !byte $2a,$8a,$a0   ; .####.####..
+        !byte $2a,$22,$a0   ; .###.#.###..
+        !byte $20,$a8,$20   ; .#..###..#..
+        !byte $28,$a8,$a0   ; .##.###.##..
+        !byte $28,$a8,$94   ; .##.###.#yy.
+        !byte $54,$54,$74   ; yyy.yyy.yry.
+        !byte $75,$f5,$f5   ; yryyrryyrryy
+        !byte $5f,$5f,$54   ; yyrryyrryyy.
+        !byte $05,$05,$00   ; ..yy..yy....
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte 0
+            ; lower half
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $05,$05,$00   ; ..yy..yy....
+        !byte $5f,$5f,$54   ; yyrryyrryyy.
+        !byte $75,$f5,$f5   ; yryyrryyrryy
+        !byte $54,$54,$74   ; yyy.yyy.yry.
+        !byte $28,$a8,$94   ; .##.###.#yy.
+        !byte $28,$a8,$a0   ; .##.###.##..
+        !byte $20,$a8,$20   ; .#..###..#..
+        !byte $2a,$22,$a0   ; .###.#.###..
+        !byte $2a,$8a,$a0   ; .####.####..
+        !byte $0a,$8a,$80   ; ..###.###...
+        !byte $02,$8a,$00   ; ...##.##....
+        !byte $02,$8a,$00   ; ...##.##....
+        !byte $00,$88,$00   ; ....#.#.....
+        !byte $00,$20,$00   ; .....#......
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte 0
+spr_guard   ; shield guard
+        !byte $05,$00,$00   ; ..yy........
+        !byte $17,$40,$00   ; .yyry.......
+        !byte $14,$40,$00   ; .yy.y.......
+        !byte $14,$40,$00   ; .yy.y.......
+        !byte $54,$40,$00   ; yyy.y.......
+        !byte $5c,$70,$00   ; yyr.yr......
+        !byte $fc,$7c,$00   ; rrr.yrr.....
+        !byte $54,$4a,$a0   ; yyy.y.####..
+        !byte $54,$7e,$ac   ; yyy.yrr###r.
+        !byte $54,$7f,$ad   ; yyy.yrrr##ry
+        !byte $54,$6a,$ac   ; yyy.y#####r.
+        !byte $54,$6a,$af   ; yyy.y#####rr
+        !byte $54,$6a,$ad   ; yyy.y#####ry
+        !byte $54,$4a,$ac   ; yyy.y.####r.
+        !byte $fc,$7c,$00   ; rrr.yrr.....
+        !byte $5c,$70,$00   ; yyr.yr......
+        !byte $54,$40,$00   ; yyy.y.......
+        !byte $14,$40,$00   ; .yy.y.......
+        !byte $14,$40,$00   ; .yy.y.......
+        !byte $17,$40,$00   ; .yyry.......
+        !byte $05,$00,$00   ; ..yy........
+        !byte 0
+            ; engine flicker
+        !byte $05,$00,$00   ; ..yy........
+        !byte $17,$40,$00   ; .yyry.......
+        !byte $14,$40,$00   ; .yy.y.......
+        !byte $14,$40,$00   ; .yy.y.......
+        !byte $54,$40,$00   ; yyy.y.......
+        !byte $5c,$70,$00   ; yyr.yr......
+        !byte $fc,$7c,$00   ; rrr.yrr.....
+        !byte $54,$4a,$a0   ; yyy.y.####..
+        !byte $54,$7e,$ac   ; yyy.yrr###r.
+        !byte $54,$7f,$ac   ; yyy.yrrr##r.
+        !byte $54,$6a,$ac   ; yyy.y#####r.
+        !byte $54,$6a,$af   ; yyy.y#####rr
+        !byte $54,$6a,$ac   ; yyy.y#####r.
+        !byte $54,$4a,$ac   ; yyy.y.####r.
+        !byte $fc,$7c,$00   ; rrr.yrr.....
+        !byte $5c,$70,$00   ; yyr.yr......
+        !byte $54,$40,$00   ; yyy.y.......
+        !byte $14,$40,$00   ; .yy.y.......
+        !byte $14,$40,$00   ; .yy.y.......
+        !byte $17,$40,$00   ; .yyry.......
+        !byte $05,$00,$00   ; ..yy........
+        !byte 0
+            ; its shield is broken
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $04,$40,$00   ; ..y.y.......
+        !byte $01,$40,$00   ; ...yy.......
+        !byte $05,$70,$00   ; ..yyyr......
+        !byte $01,$3c,$00   ; ...y.rr.....
+        !byte $00,$0a,$a0   ; ......####..
+        !byte $00,$3e,$ac   ; .....rr###r.
+        !byte $00,$3f,$ad   ; .....rrr##ry
+        !byte $00,$2a,$ac   ; .....#####r.
+        !byte $00,$2a,$af   ; .....#####rr
+        !byte $00,$2a,$ad   ; .....#####ry
+        !byte $00,$0a,$ac   ; ......####r.
+        !byte $01,$3c,$00   ; ...y.rr.....
+        !byte $05,$70,$00   ; ..yyyr......
+        !byte $01,$40,$00   ; ...yy.......
+        !byte $04,$40,$00   ; ..y.y.......
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte 0
+            ; engine flicker
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $04,$40,$00   ; ..y.y.......
+        !byte $01,$40,$00   ; ...yy.......
+        !byte $05,$70,$00   ; ..yyyr......
+        !byte $01,$3c,$00   ; ...y.rr.....
+        !byte $00,$0a,$a0   ; ......####..
+        !byte $00,$3e,$ac   ; .....rr###r.
+        !byte $00,$3f,$ac   ; .....rrr##r.
+        !byte $00,$2a,$ac   ; .....#####r.
+        !byte $00,$2a,$af   ; .....#####rr
+        !byte $00,$2a,$ac   ; .....#####r.
+        !byte $00,$0a,$ac   ; ......####r.
+        !byte $01,$3c,$00   ; ...y.rr.....
+        !byte $05,$70,$00   ; ..yyyr......
+        !byte $01,$40,$00   ; ...yy.......
+        !byte $04,$40,$00   ; ..y.y.......
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte 0
+!if * > BUF_B { !error "sprite shapes run into BUF_B" }
 
 ; =====================================================================
 ;  TITLE LOGO LETTER SPRITES (hires, 16px wide, blocks 240-246 @ $3C00)
@@ -3944,21 +4263,33 @@ PAT_SINE     = 1
 PAT_ZIGZAG   = 2
 PAT_HOMING   = 3                ; drifts toward the player's height
 PAT_CHARGER  = 4                ; stops, blinks while lining up, then rushes
+PAT_SPLIT    = 5                ; drifts toward you, breaks in two (this and the rest: stages 4+)
+PAT_GUARD    = 6                ; straight, its shield takes one hit
+PAT_HALF     = 7                ; half of a splitter. Of these four only the minelayer fires
+PAT_BARGE    = 8                ; minelayer: rear half, the one that flies
+PAT_NOSE     = 9                ; its front half
+PAT_MINE     = 10
 patColor    !byte 2,5,8,10,4    ; red, green, orange, light red, purple
+            !byte 3,13,3,15,15,15 ; cyan, light green, cyan, light grey
 patShape    !byte SPR_DART,SPR_WEAV,SPR_SPIN,SPR_SEEK,SPR_RAM ; each has 2 frames
+            !byte SPR_SPLIT,SPR_GUARD,SPR_HALF,SPR_BARGE,SPR_NOSE,SPR_MINE
 
 ; --- the 16 waves (easy -> hard); a stage draws from 8 in a row ---
 ;                       0       1       2       3       4       5       6       7
 wvShape     !byte SH_LINE,SH_VEE ,SH_LINE,SH_DOWN,SH_PINC,SH_LINE,SH_VEE ,SH_UP
             !byte SH_WALL,SH_PINC,SH_DOWN,SH_VEE ,SH_WALL,SH_PINC,SH_LINE,SH_UP
+            !byte SH_LINE,SH_PINC,SH_VEE ,SH_WALL ; stages 4+: minelayer, splitters, shield guards (2)
 wvCount     !byte 5,3,4,5,4,5,5,5
             !byte 4,4,3,5,4,4,5,5
+            !byte 1,2,3,4
 wvY         !byte 120,140,100,135,140,160,140,140
             !byte 140,140,120,140,140,140,120,140
+            !byte 120,140,140,140
 wvPattern   !byte PAT_SINE    ,PAT_STRAIGHT,PAT_STRAIGHT,PAT_STRAIGHT
             !byte PAT_STRAIGHT,PAT_ZIGZAG  ,PAT_STRAIGHT,PAT_SINE
             !byte PAT_STRAIGHT,PAT_HOMING  ,PAT_CHARGER ,PAT_SINE
             !byte PAT_ZIGZAG  ,PAT_CHARGER ,PAT_HOMING  ,PAT_ZIGZAG
+            !byte PAT_BARGE   ,PAT_SPLIT   ,PAT_GUARD   ,PAT_GUARD
 
 CHG_PAUSE   = 40                ; frames a charger blinks before rushing
 CHG_SPEED   = 6                 ; charger rush speed (pixels/frame)
@@ -4082,6 +4413,7 @@ stage_reset
         ora #1                  ; 0 would lock the generator
         sta rngSeed             ; seed is now guaranteed non-zero
 stage_begin
+        jsr ne_stage            ; which new enemies?
         lda #6                  ; six shapes
         sta bossLoad            ; to load for its boss
         jsr terr_stage          ; terrain script and rock colors
@@ -4163,7 +4495,9 @@ spawn_enemies
         sta spawnTimer          ; keep the timer from wrapping
 se_off  rts                     ; nothing to do this frame
         ; --- pick a wave from this stage's 8, never the same twice in a row ---
-se_pick ldy level               ; Y = difficulty column
+se_pick jsr ne_pick             ; one of the new kinds?
+        bcs se_new              ; yes: A = formation
+        ldy level               ; difficulty column
         lda rngSeed             ; random byte
         and #7                  ; 0..7
         tax                     ; keep the raw pick
@@ -4198,15 +4532,21 @@ se_cnt  lda vsActive,x          ; slot in use?
         bne se_used             ; yes: skip it
         iny                     ; one more free slot
         stx seSlot              ; ends as the lowest free slot
-se_used dex                     ; next slot down
+        jmp se_dex              ; next slot
+se_used lda vsPattern,x         ; a crystal
+        cmp #PAT_SPLIT          ; needs a slot
+        bne se_dex              ; for its
+        dey                     ; other half
+se_dex  dex                     ; next slot
         cpx #6                  ; still an enemy slot?
         bcs se_cnt              ; yes: keep counting
-        cpy #0                  ; nothing free at all?
-        beq se_wait             ; then try again next frame
+        cpy #0                  ; any free?
+        beq se_wait             ; no
+        bmi se_wait             ; all are spoken for
         lda waveMember          ; formation already under way?
         bne se_spawn            ; yes: one free slot is enough
-        cpy waveCount           ; first member: is there room for everyone?
-        bcc se_wait             ; no: hold the whole formation back
+        jsr ne_room             ; first member: is there room for everyone?
+        bcc se_wait             ; no
 se_spawn
         ldx seSlot              ; X = slot for the new enemy
         ldy waveId              ; Y = current wave
@@ -4239,7 +4579,8 @@ se_spawn
         sta vsState,x           ; 0 = alive
         lda waveTag             ; formation number
         sta vsWave-6,x          ; so a kill counts for the right one
-        jsr terr_fit            ; appear inside the gap
+        jsr ne_spawn            ; the new kinds need a bit more
+        jsr terr_fit            ; not inside the rock
         inc waveMember          ; one more spawned
         dec waveCount           ; one fewer to go
         bne se_ret              ; formation continues after shDelay frames
@@ -4288,8 +4629,11 @@ ue_burn lda vsExplodeTimer,x    ; frames left
         sta vsPtr,x             ; show it
         jmp ue_next             ; next enemy
 ue_alive
-        ldy vsPattern,x         ; its type
-        lda frameCnt            ; animation clock
+        ldy vsPattern,x         ; how does it fly?
+        cpy #PAT_SPLIT          ; one of the new ones?
+        bcc ue_old              ; no
+        jmp new_enemy           ; (goes on at ue_next or ue_skip)
+ue_old  lda frameCnt            ; two frames, 8 screen frames each
         lsr                     ; /2
         lsr                     ; /4
         lsr                     ; /8: next frame every 8 frames
@@ -4344,6 +4688,7 @@ ue_homing
         jsr ue_seek             ; one pixel toward the player's height
 ue_next
         jsr terr_steer          ; fly around the rock
+ue_skip
         inx                     ; next slot
         cpx #11                 ; past the last enemy slot?
         bcs ue_end              ; yes
@@ -4468,6 +4813,12 @@ ef_yok  lda vsActive,y          ; there?
         beq ef_skip             ; no
         lda vsState,y           ; exploding?
         bne ef_skip             ; yes
+        lda vsPattern,y         ; halves and mines
+        cmp #PAT_BARGE          ; do not fire,
+        beq ef_gun              ; a minelayer
+        cmp #PAT_HALF           ; does,
+        bcs ef_skip             ; from its rear half
+ef_gun
         lda vsXhi,y             ; right half of the screen?
         bne ef_aim              ; yes
         lda vsXlo,y             ; behind the
@@ -5420,7 +5771,7 @@ pkNext      !byte 0             ; type of the next one
 pkPend      !byte 0             ; height of a pickup waiting for its turn, 0 = none
 pkTick      !byte 0             ; blink clock
 waveTag     !byte 0             ; number (0..7) of the formation being sent
-waveAlive   !fill 8,0           ; per formation: members not shot down yet
+waveAlive   !fill 9,0           ; per formation: members not shot down yet (8: mines)
 vsWave      !fill 5,0           ; enemy slots 6..10: which formation it belongs to
 ptLo        !byte 0             ; scratch: points to add
 ptHi        !byte 0
@@ -8148,4 +8499,458 @@ bossArt
         !byte $7a,$aa,$00   ; yr######....
         !byte $00,$00,$00   ; ............
         !byte 0
-!if * > $9c00 { !error "terrain and boss code too long" }
+
+; =====================================================================
+;  ENEMIES OF STAGES 4+: minelayer, splitter, shield guard
+;  Movement patterns PAT_SPLIT and up. They fly in the same slots 6..10
+;  as the others, so shots, crashes and explosions work the same way.
+; =====================================================================
+NE_LEVEL    = 3                 ; from this `level` on (stage 4)
+NE_EVERY    = 3                 ; every third formation is one of them
+NE_WAVE     = 16                ; their first formation in the wv* tables
+GRACE       = 8                 ; frames a new half or a bare guard can't be hit
+MINE_FIRST  = 30                ; frames until the first mine
+MINE_EVERY  = 32                ; and between mines
+MINE_SEEK   = 3                 ; a mine creeps to your height every 4th frame (0, 1, 3, 7...)
+BARGE_HITS  = 3                 ; shots a minelayer takes (a charged beam: one)
+MINE_TAG    = 8                 ; mines belong to no formation
+HALF_SPD    = 2                 ; halves fly apart: pixels/frame
+
+; ne_stage: a stage starts. It opens with the newest kind.
+ne_stage
+        lda #1                  ; the first
+        sta neWait              ; formation
+        lda level               ; which stage?
+        sec                     ; stage 4, 5, 6:
+        sbc #NE_LEVEL           ; kind 0, 1, 2
+        bcc ns_ret              ; too early
+        cmp #3                  ; all known?
+        bcs ns_ret              ; then just go on
+        sta neKind              ; this one first
+ns_ret  rts
+
+; ne_pick: is the next formation one of the new kinds? C set = yes, A = formation.
+ne_pick lda level               ; which stage?
+        cmp #NE_LEVEL           ; far enough?
+        bcc np_no               ; no
+        dec neWait              ; time for one?
+        bne np_no               ; no
+        lda #NE_EVERY           ; next one
+        sta neWait              ; after so many
+        lda level               ; kinds known:
+        sec                     ; one in stage 4,
+        sbc #NE_LEVEL-1         ; two in 5,
+        cmp #3                  ; three from
+        bcc np_max              ; stage 6 on
+        lda #3                  ; no more than these
+np_max  sta neTmp               ; limit
+        ldx neKind              ; this kind
+        inx                     ; next time another
+        cpx neTmp               ; past the last?
+        bcc np_kind             ; no
+        ldx #0                  ; start over
+np_kind lda neKind              ; this time
+        stx neKind              ; next time
+        cmp #2                  ; shield guards?
+        bne np_yes              ; no
+        ldx level               ; from stage 7 on
+        cpx #6                  ; a wall of four
+        bcc np_yes              ; not yet
+        lda #3                  ; the next formation
+np_yes  clc                     ; their first
+        adc #NE_WAVE            ; formation
+        sec                     ; yes
+        rts                     ; done
+np_no   clc                     ; no
+        rts                     ; done
+
+; ne_room: Y = free slots. C set = enough for formation waveId.
+ne_room lda waveId              ; which formation?
+        cmp #NE_WAVE            ; a new one?
+        bcs nr_new              ; yes
+        cpy waveCount           ; room for everyone?
+        rts                     ; C = answer
+nr_new  tax                     ; its need
+        tya                     ; free slots
+        cmp neRoom-NE_WAVE,x    ; enough, also for what comes out of them?
+        rts                     ; C = answer
+
+; ne_spawn: a member has appeared in slot X. Sets its timer; a minelayer gets
+; its height and its front half. Keeps X.
+ne_spawn
+        lda #0                  ; can be hit
+        sta vsExplodeTimer,x    ; at once
+        lda vsPattern,x         ; a minelayer?
+        cmp #PAT_BARGE          ; its rear
+        bne nw_ret              ; no
+        lda #MINE_FIRST         ; first mine
+        sta vsExplodeTimer,x    ; soon
+        lda rngSeed             ; any height
+        and #63                 ; from 100
+        clc                     ; to
+        adc #100                ; 163
+        sta vsY,x               ; here
+        sta vsBaseY,x           ; and it bobs around it
+        jsr ne_slot             ; Y = slot for the front
+        bcs nw_ret              ; none (can't happen: ne_room)
+        sty bgNose              ; remember
+        lda #BARGE_HITS         ; how much
+        sta bgHits              ; it takes
+        lda #0                  ; not
+        sta bgFlash             ; blinking
+        jsr ne_copy             ; same place, color and formation
+        lda #PAT_NOSE           ; front half
+        sta vsPattern,y         ; just follows
+        lda #SPR_NOSE           ; its shape
+        sta vsPtr,y             ; stays the same
+        lda vsXlo,x             ; the rear
+        clc                     ; is 24 pixels
+        adc #24                 ; further
+        sta vsXlo,x             ; right
+nw_ret  rts
+
+; ne_slot: Y = free enemy slot, C set = none. Keeps X.
+ne_slot ldy #10                 ; slots 10..6
+nl_lp   lda vsActive,y          ; free?
+        beq nl_ok               ; yes
+        dey                     ; next
+        cpy #6                  ; all?
+        bcs nl_lp               ; no
+        sec                     ; none
+        rts                     ; done
+nl_ok   clc                     ; found
+        rts                     ; done
+
+; ne_copy: start sprite Y at the place of X, same color and formation.
+ne_copy lda vsXlo,x             ; X low
+        sta vsXlo,y             ; same
+        lda vsXhi,x             ; X high
+        sta vsXhi,y             ; same
+        lda vsY,x               ; height
+        sta vsY,y               ; same
+        sta vsBaseY,y           ; same
+        lda vsColor,x           ; color
+        sta vsColor,y           ; same
+        lda vsWave-6,x          ; formation
+        sta vsWave-6,y          ; same
+        lda #0                  ; alive,
+        sta vsState,y           ; not burning
+        sta vsPhase,y           ; first shape
+        sta vsVY,y              ; no drift
+        sta vsExplodeTimer,y    ; no timer
+        lda #1                  ; and
+        sta vsActive,y          ; on
+        rts                     ; done
+
+; new_enemy: movement, from update_enemies. X = slot, Y = its pattern.
+new_enemy
+        lda vsExplodeTimer,x    ; grace, or time to the next mine
+        beq ne_time             ; over
+        dec vsExplodeTimer,x    ; count down
+ne_time cpy #PAT_NOSE           ; front of the minelayer?
+        bne ne_draw             ; no
+        jmp ue_skip             ; the rear moves it
+ne_draw lda patShape,y          ; first shape
+        cpy #PAT_HALF           ; a half?
+        beq ne_var              ; upper or lower one
+        lda frameCnt            ; two frames,
+        lsr                     ; 8 screen
+        lsr                     ; frames
+        lsr                     ; each
+        and #1                  ; 0 or 1
+        clc                     ; clear carry before add
+        adc patShape,y          ; its shape
+ne_var  clc                     ; clear carry before add
+        cpy #PAT_BARGE          ; those bob: vsPhase is for that
+        beq ne_ptr              ; no variants
+        clc                     ; cpy may have set it
+        adc vsPhase,x           ; broken shield, lower half
+ne_ptr  sta vsPtr,x             ; show it
+        cpy #PAT_MINE           ; what is it?
+        beq ne_mine             ; a mine
+        cpy #PAT_BARGE          ; or
+        beq ne_barge            ; a minelayer
+        cpy #PAT_SPLIT          ; or
+        beq ne_split            ; a splitter
+        lda enemyStep           ; guards and halves: normal speed
+        jsr ue_left             ; go left
+        bcs ne_out              ; gone
+        lda vsPattern,x         ; a half?
+        cmp #PAT_HALF           ; those
+        bne ne_out              ; no: straight on
+        lda vsY,x               ; fly up
+        clc                     ; or
+        adc vsVY,x              ; down
+        sta vsY,x               ; here
+        cmp #62                 ; past the top
+        bcc ne_off              ; yes
+        cmp #216                ; or the ground?
+        bcc ne_out              ; no
+ne_off  jsr ue_despawn          ; gone
+        jmp ue_next             ; next slot
+ne_split
+        lda enemyStep           ; a bit slower
+        sec                     ; than the
+        sbc #1                  ; others
+        jsr ue_left             ; go left
+        bcs ne_out              ; gone
+        lda frameCnt            ; every other
+        and #1                  ; frame
+        beq ne_out              ; not now
+        jsr ue_seek             ; toward your height
+ne_out  jmp ue_next             ; next slot
+ne_mine lda #1                  ; hangs in the scenery:
+        jsr ue_left             ; moves with it
+        bcs ne_out              ; gone
+        lda frameCnt            ; and creeps
+        and #MINE_SEEK          ; slowly
+        bne ne_out              ; not now
+        jsr ue_seek             ; toward your height
+        jmp ue_next             ; next slot
+
+; --- minelayer: the rear flies, the front is put 24 pixels ahead of it ---
+ne_barge
+        lda frameCnt            ; 1 or 2 pixels
+        and #1                  ; in turn:
+        clc                     ; slow at
+        adc #1                  ; every stage
+        jsr ue_left             ; go left
+        bcs ne_out              ; gone
+        lda vsPhase,x           ; bob
+        clc                     ; up and
+        adc #1                  ; down
+        and #63                 ; like the
+        sta vsPhase,x           ; swimmers
+        tay                     ; table index
+        lda sineTable,y         ; offset
+        clc                     ; around
+        adc vsBaseY,x           ; its height
+        sta vsY,x               ; here
+        jsr terr_steer          ; mind the rock
+        ldy #15                 ; light grey
+        lda bgFlash             ; just hit?
+        beq bg_col              ; no
+        dec bgFlash             ; count down
+        ldy #1                  ; white
+bg_col  tya                     ; its
+        sta vsColor,x           ; color
+        ldy bgNose              ; is the front
+        bmi ne_drop             ; still there?
+        lda vsXlo,x             ; put it
+        sec                     ; 24 pixels
+        sbc #24                 ; to the
+        sta vsXlo,y             ; left
+        lda vsXhi,x             ; high byte
+        sbc #0                  ; borrow
+        sta vsXhi,y             ; set
+        bmi bg_gone             ; past the left edge
+        bne bg_on               ; far right
+        lda vsXlo,y             ; near the
+        cmp #8                  ; left edge?
+        bcs bg_on               ; no
+bg_gone lda #0                  ; the front has
+        sta vsActive,y          ; left the screen
+        lda #255                ; parked
+        sta vsY,y               ; there
+        sta bgNose              ; none
+        bne ne_drop             ; always
+bg_on   lda vsY,x               ; same height
+        sta vsY,y               ; as the rear
+        sta bgY                 ; remember
+        lda vsColor,x           ; and the same
+        sta vsColor,y           ; color
+        stx bgRear              ; keep the slot
+        tya                     ; the front
+        tax                     ; in X
+        jsr terr_steer          ; minds the rock as well
+        lda vsY,x               ; how far
+        sec                     ; did it
+        sbc bgY                 ; move?
+        sta bgY                 ; difference
+        ldx bgRear              ; the rear
+        clc                     ; goes
+        adc vsY,x               ; along
+        sta vsY,x               ; with it
+        lda bgY                 ; and so does
+        clc                     ; the height
+        adc vsBaseY,x           ; it bobs
+        sta vsBaseY,x           ; around
+ne_drop lda vsExplodeTimer,x    ; time for a mine?
+        bne bg_out              ; no
+        lda vsXhi,x             ; only in
+        bne bg_far              ; the right part
+        lda vsXlo,x             ; of the
+        cmp #130                ; screen
+        bcc bg_out              ; too close to you
+        bcs bg_mine             ; good
+bg_far  lda vsXlo,x             ; still outside
+        cmp #$50                ; on the right?
+        bcs bg_out              ; yes
+bg_mine jsr ne_slot             ; Y = free slot
+        bcs bg_out              ; none: try again
+        lda #MINE_EVERY         ; the next one
+        sta vsExplodeTimer,x    ; later
+        jsr ne_copy             ; starts here
+        lda #PAT_MINE           ; it is
+        sta vsPattern,y         ; a mine
+        lda #SPR_MINE           ; and looks
+        sta vsPtr,y             ; like one
+        lda patColor+PAT_MINE   ; grey even if the
+        sta vsColor,y           ; minelayer blinks
+        lda #MINE_TAG           ; no formation
+        sta vsWave-6,y          ; of its own
+        lda #100                ; so it never is
+        sta waveAlive+MINE_TAG  ; the last of one
+        lda vsXlo,x             ; out of the hatch:
+        sec                     ; it is left
+        sbc #8                  ; of the middle
+        sta vsXlo,y             ; low byte
+        lda vsXhi,x             ; high byte
+        sbc #0                  ; borrow
+        sta vsXhi,y             ; set
+        lda vsY,x               ; and
+        clc                     ; a bit
+        adc #10                 ; lower
+        sta vsY,y               ; here
+        stx bgRear              ; keep the slot
+        tya                     ; the mine
+        tax                     ; in X
+        jsr terr_fit            ; not inside the rock
+        ldx bgRear              ; the slot
+bg_out  jmp ue_skip             ; next slot (has minded the rock)
+
+; new_hit: shot X hits enemy Y. C clear = it dies. C set = it doesn't, and
+; A = 0: the shot flies on, else the shot is used up. Keeps X and Y.
+new_hit lda vsPattern,y         ; one of the
+        cmp #PAT_SPLIT          ; new ones?
+        bcc nh_kill             ; no
+        cmp #PAT_MINE           ; a mine?
+        bcs nh_kill             ; one hit is enough
+        lda vsExpand,x          ; a charged beam
+        bne nh_kill             ; goes through everything
+        lda vsPattern,y         ; a
+        cmp #PAT_BARGE          ; minelayer?
+        bcs nh_barge            ; yes
+        lda vsExplodeTimer,y    ; just hit?
+        bne nh_pass             ; can't be hit yet
+        lda vsPattern,y         ; which one?
+        cmp #PAT_SPLIT          ; a crystal
+        beq nh_split            ; breaks
+        cmp #PAT_GUARD          ; a half?
+        bne nh_kill             ; dies
+        lda vsPhase,y           ; guard: shield already broken?
+        bne nh_kill             ; dies
+        stx nhShot              ; keep
+        sty nhWho               ; keep
+        lda #2                  ; shapes without
+        sta vsPhase,y           ; the shield
+        lda #GRACE              ; safe for
+        sta vsExplodeTimer,y    ; a moment
+        jsr sfx_clink           ; metal
+        jmp nh_used             ; the shot is gone
+nh_barge
+        dec bgHits              ; one hit less to go
+        beq nh_kill             ; that was the last
+        stx nhShot              ; keep
+        sty nhWho               ; keep
+        lda #4                  ; blinks
+        sta bgFlash             ; white
+        jsr sfx_clink           ; metal
+        jmp nh_used             ; the shot is gone
+nh_pass lda #0                  ; flies on
+        sec                     ; not dead
+        rts                     ; done
+nh_kill clc                     ; dies
+        rts                     ; done
+nh_split
+        stx nhShot              ; keep
+        sty nhWho               ; keep
+        lda #PAT_HALF           ; now it is
+        sta vsPattern,y         ; the upper half
+        lda vsY,y               ; a bit
+        sec                     ; higher
+        sbc #6                  ; than
+        sta vsY,y               ; the whole
+        tya                     ; X = upper half
+        tax                     ; for ne_copy
+        lda #0                  ; upper
+        sta vsPhase,x           ; shape
+        jsr ne_slot             ; Y = slot for the lower half
+        bcs nh_one              ; none
+        jsr ne_copy             ; same place, color, formation
+        lda #PAT_HALF           ; a half
+        sta vsPattern,y         ; as well
+        lda #1                  ; the lower
+        sta vsPhase,y           ; shape
+        lda #SPR_HALF+1         ; at
+        sta vsPtr,y             ; once
+        lda vsY,x               ; below
+        clc                     ; the
+        adc #12                 ; other
+        sta vsY,y               ; one
+        lda #HALF_SPD           ; flies
+        sta vsVY,y              ; down
+        lda #GRACE              ; safe for
+        sta vsExplodeTimer,y    ; a moment
+        ldy vsWave-6,x          ; one more to shoot
+        lda waveAlive,y         ; in this
+        clc                     ; formation
+        adc #1                  ; for the
+        sta waveAlive,y         ; pickup
+nh_one  lda #SPR_HALF           ; upper half
+        sta vsPtr,x             ; at once
+        lda #256-HALF_SPD       ; flies
+        sta vsVY,x              ; up
+        lda #GRACE              ; safe for
+        sta vsExplodeTimer,x    ; a moment
+        jsr ck_count            ; counts for the combo
+        lda #SCORE_PER_KILL     ; and
+        ldy #0                  ; for
+        jsr add_score           ; points
+        jsr sfx_explosion       ; crack
+nh_used ldx nhShot              ; restore
+        ldy nhWho               ; both
+        lda #1                  ; shot used up
+        sec                     ; not dead
+        rts                     ; done
+
+; ne_burn: enemy Y explodes. The other half of a minelayer goes with it. Keeps X, Y.
+ne_burn lda vsPattern,y         ; part of
+        cmp #PAT_BARGE          ; a
+        bcc nb_ret              ; no
+        cmp #PAT_MINE           ; minelayer?
+        bcs nb_ret              ; no
+        stx nhShot              ; keep
+        ldx #10                 ; slots 10..6
+nb_lp   lda vsActive,x          ; in use?
+        beq nb_next             ; no
+        lda vsState,x           ; burning already?
+        bne nb_next             ; yes
+        lda vsPattern,x         ; the
+        cmp #PAT_BARGE          ; other
+        bcc nb_next             ; no
+        cmp #PAT_MINE           ; half?
+        bcs nb_next             ; no
+        lda #1                  ; burns
+        sta vsState,x           ; too
+        sta vsColor,x           ; white
+        lda #EXPLODE_FRAMES     ; as long
+        sta vsExplodeTimer,x    ; as the first
+nb_next dex                     ; next slot
+        cpx #6                  ; all?
+        bcs nb_lp               ; no
+        ldx nhShot              ; restore
+nb_ret  rts                     ; done
+
+neRoom      !byte 5,4,3,4       ; free slots each of their formations needs, with mines and halves
+neWait      !byte 1             ; formations until the next new kind
+neKind      !byte 0             ; which: 0 minelayer, 1 splitter, 2 shield guard
+neTmp       !byte 0             ; scratch: ne_pick
+bgNose      !byte 255           ; slot of the minelayer's front, 255 = none
+bgHits      !byte 0             ; shots it still takes
+bgFlash     !byte 0             ; frames it blinks white after a hit
+bgRear      !byte 0             ; scratch: slot
+bgY         !byte 0             ; scratch: height
+nhShot      !byte 0             ; scratch: new_hit, ne_burn
+nhWho       !byte 0
+!if * > $9e00 { !error "terrain, boss and enemy code too long" }
