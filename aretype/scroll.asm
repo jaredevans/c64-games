@@ -76,7 +76,6 @@ GS_SCORES = 3               ; title screen, high-score page (states >= GS_OVER f
 OVER_FRAMES = 250          ; ~5s GAME OVER + TOP SCORES screen (one byte; FIRE skips)
 ATTRACT_FRAMES = 250       ; ~5s: how long the logo (once it is complete) and the scores each stay
 HS_COLOR = 3               ; cyan. Must be 0-7: 8-15 turn text into striped multicolor
-SKY_COLOR = 14             ; color RAM of the empty sky (see floor_color_tbl)
 
 ; --- charge beam ---
 CHARGE_THRESHOLD  = 40         ; frames held before release fires the beam
@@ -203,6 +202,7 @@ main_loop
         lda gameState
         cmp #GS_PLAY
         bne ml_not_play
+        jsr terr_frame
         jsr player_update
         jsr spawn_enemies
         jsr enemy_fire
@@ -212,6 +212,7 @@ main_loop
         jsr update_bullets
         jsr check_hits
         jsr check_player_hit
+        jsr terr_hits
         jsr pickup_update
         jsr sound_update
         jsr draw_hud
@@ -242,6 +243,7 @@ ml_scores
 ; start_game: per-run gameplay setup (called on TITLE->PLAY).
 start_game
         lda #0
+        sta tsOn
         sta score
         sta score+1
         sta score+2
@@ -339,8 +341,10 @@ ss_w2   cmp RASTER
 ; enter_title: set up the 8 logo sprites and enter GS_TITLE.
 enter_title
         jsr rebuild_playfield    ; wipe the frozen GAME OVER table; fresh starfield
+        jsr terr_title
 title_show                      ; same, but keep the starfield (coming from the score page)
         lda #0
+        sta tsOn
         sta titleFrame
         sta titlePhase           ; 0 = slide-in entrance
         ; clear stale mux schedule (Amendment C: stale schedule clobbers logo sprites)
@@ -365,6 +369,8 @@ et_ptr  lda logoPtrs,x
         ; they enter one at a time (slideIdx counts 7 -> 0, last E first)
         ldx #7
         stx slideIdx
+        lda #TS_FIRST
+        sta tsWait
 et_seed lda #0
         sta logoCurX,x
         dex
@@ -419,6 +425,7 @@ tu_sl_store
         sta logoCurX,x
 tu_pos_setup
         ; --- precompute logoShift = titleFrame >> 2 (rainbow roll speed) ---
+        jsr title_ship
         lda titleFrame
         lsr
         lsr
@@ -635,6 +642,7 @@ doh_cret
 ; (both buffers + color RAM). Called once, on the first over_update frame.
 ; Uses zp_dst (main-line only) — never zp_fsrc/zp_bdst (IRQ-shared).
 draw_score_table
+        jsr terr_box
         lda #HS_COLOR
         sta hsColor
         ; --- heading: "TOP SCORES" white at row 8 col 15 ---
@@ -748,14 +756,20 @@ hs_put
 
 ; erase_score_table: blank the heading and the 5 entries in both buffers.
 erase_score_table
-        lda #SKY_COLOR
-        sta hsColor
         lda #<(BUF_A+HS_HEAD_OFF)
         sta zp_dst
         lda #>(BUF_A+HS_HEAD_OFF)
         sta zp_dst+1
         ldx #HS_COUNT+1
-est_row ldy #9
+est_row txa
+        asl
+        eor #255
+        sec
+        adc #20
+        tay
+        lda floor_color_tbl,y
+        sta hsColor
+        ldy #9
 est_col lda #0
         jsr hs_put
         dey
@@ -882,6 +896,16 @@ sp_armok                       ; mux burst then programs late entries immediatel
         sta RASTER
         jmp sp_exit
 sp_nosprites
+        lda tsOn
+        beq sp_noship
+        lda #<title_irq
+        sta IRQVEC
+        lda #>title_irq
+        sta IRQVEC+1
+        lda #TS_LINE
+        sta RASTER
+        jmp sp_exit
+sp_noship
         lda #<scroll_irq
         sta IRQVEC
         lda #>scroll_irq
@@ -1217,6 +1241,7 @@ pu_not_right
 
         jsr clamp_player
         jsr write_player_sprite
+        jsr ship_shape
         rts
 
 ; blink sprite 0 by toggling SPENA bit 0 on (playerTimer & 4)
@@ -1256,6 +1281,7 @@ player_respawn
         sta player_x_hi
         lda #120
         sta player_y
+        jsr terr_middle
         lda #PS_INVULN
         sta playerState
         lda #INVULN_FRAMES
@@ -2131,7 +2157,7 @@ bra_back_is_b
         rts
 
 ; =====================================================================
-;  COLOR RAM SHIFT  (sliced)  -- placeholder fixed-color this stage
+;  COLOR RAM SHIFT  (sliced)  -- not needed: colors are fixed per row, rock uses only BGCOL1/2
 ;  For now color is uniform per tile, so we don't truly need to shift;
 ;  we keep a stub that maintains a static colored floor/sky split.
 ; =====================================================================
@@ -2147,6 +2173,7 @@ inject_color_column
 ;  so build_back_slice can read them by row index cheaply.
 ; =====================================================================
 advance_map
+        jsr terr_visible
         ; advance zp_map by 25 (one column), wrap at map_end
         clc
         lda zp_map
@@ -2172,17 +2199,13 @@ am_cache
         rts
 
 cache_right_column
-        ldy #0
+        ldy #24
 crc_loop
         lda (zp_map),y
-        sty crc_tmp
-        ldx crc_tmp
-        sta map_rightcol_cache,x
-        iny
-        cpy #25
-        bne crc_loop
-        rts
-crc_tmp !byte 0
+        sta map_rightcol_cache,y
+        dey
+        bpl crc_loop
+        jmp terr_column
 
 map_rightcol_cache
         !fill 25, 0
@@ -2191,6 +2214,7 @@ map_rightcol_cache
 ;  INITIAL FILL: BUF_A from first 40 map columns; cache col 40
 ; =====================================================================
 fill_front_from_map
+        jsr terr_reset
         lda #<map_data
         sta zp_map
         lda #>map_data
@@ -2353,7 +2377,7 @@ ip_loop
         sta YXPAND
         sta SPBGPR
 
-        ; --- colors (contrast against blue bg) ---
+        ; --- colors (terr_colors sets BGCOL1/2 again for each stage) ---
         lda #1               ; hull = white
         sta SP0COL
         lda #7               ; shared MC0 = yellow (engine)
@@ -2386,7 +2410,7 @@ set_colors
         rts
 
 ; =====================================================================
-;  CHARSET (same 4 tiles as stage 1)
+;  CHARSET (tiles 0-3, digits, letters, HUD signs, rock)
 ; =====================================================================
 build_charset
         lda #<CHARSET
@@ -2404,7 +2428,7 @@ bc_clear
         dex
         bne bc_clear
 
-        lda #%00110000
+        lda #%00010000
         sta CHARSET + 1*8 + 3
 
         ldx #0
@@ -2450,7 +2474,7 @@ bc_upper
         inx
         cpx #144
         bne bc_upper
-        rts
+        jmp terr_tiles
 
 ; sid_init: master volume max, all gates off, clear sfx timers
 sid_init
@@ -2617,11 +2641,11 @@ bufb_hi  !for row,0,24 { !byte >(BUF_B + row*40) }
 crow_lo  !for row,0,24 { !byte <(COLORRAM + row*40) }
 crow_hi  !for row,0,24 { !byte >(COLORRAM + row*40) }
 
-; static color per row: sky rows light, floor rows brown-ish
+; static color per row: glow of pods and lamps, yellow blocks, ground
 floor_color_tbl
         !for row,0,24 {
             !if row >= 23 { !byte 8 } else {
-                !if row = 22 { !byte 7 } else { !byte 14 }
+                !if row = 22 { !byte 15 } else { !if row < 12 { !byte 10 } else { !byte 13 } }
             }
         }
 
@@ -3230,51 +3254,51 @@ player_y    !byte 120        ; sprite 0 Y
 
 ; =====================================================================
 ;  SPRITE DATA  (VIC bank 0, 64-byte aligned)
-;  Player: 24x21 multicolor wedge pointing right.
+;  Player ship from the side: 24x21, multicolor (more poses at $3f00).
 ;   bit-pairs: 00=transparent 01=SPMC0(yellow) 10=SP0COL(white) 11=SPMC1(red)
 ; =====================================================================
 * = $3400
-player_sprite
-        !byte $00,$00,$00   ; row 0
-        !byte $00,$00,$00   ; row 1
-        !byte $00,$00,$00   ; row 2
-        !byte $00,$00,$00   ; row 3
-        !byte $00,$00,$00   ; row 4
-        !byte $a0,$00,$00   ; row 5
-        !byte $aa,$00,$00   ; row 6
-        !byte $6a,$a0,$00   ; row 7
-        !byte $6a,$ea,$00   ; row 8
-        !byte $6a,$fa,$a8   ; row 9
-        !byte $6a,$fa,$aa   ; row 10
-        !byte $6a,$fa,$a8   ; row 11
-        !byte $6a,$ea,$00   ; row 12
-        !byte $6a,$a0,$00   ; row 13
-        !byte $aa,$00,$00   ; row 14
-        !byte $a0,$00,$00   ; row 15
-        !byte $00,$00,$00   ; row 16
-        !byte $00,$00,$00   ; row 17
-        !byte $00,$00,$00   ; row 18
-        !byte $00,$00,$00   ; row 19
-        !byte $00,$00,$00   ; row 20
-        !byte $00           ; pad to 64 bytes
+player_sprite; the ship, flying level (block 208)
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $f0,$00,$00   ; rr..........
+        !byte $28,$00,$00   ; .##.........
+        !byte $3a,$00,$00   ; .r##........
+        !byte $0a,$8f,$c0   ; ..###.rrr...
+        !byte $02,$a7,$f0   ; ...###yrrr..
+        !byte $0e,$aa,$a8   ; ..r########.
+        !byte $0e,$fe,$aa   ; ..r#rrr#####
+        !byte $02,$aa,$a8   ; ...########.
+        !byte $03,$ea,$00   ; ...rr###....
+        !byte $0a,$80,$00   ; ..###.......
+        !byte $3c,$00,$00   ; .rr.........
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte 0
 
-ship_shield ; the ship with its shield (block 209)
+ship_shield ; the same with its shield (block 209)
         !byte $00,$00,$00   ; ............
         !byte $0a,$aa,$80   ; ..#######...
         !byte $00,$00,$28   ; .........##.
         !byte $00,$00,$02   ; ...........#
         !byte $00,$00,$02   ; ...........#
-        !byte $a0,$00,$02   ; ##.........#
-        !byte $aa,$00,$02   ; ####.......#
-        !byte $6a,$a0,$02   ; y#####.....#
-        !byte $6a,$ea,$00   ; y###r###....
-        !byte $6a,$fa,$a8   ; y###rr#####.
-        !byte $6a,$fa,$aa   ; y###rr######
-        !byte $6a,$fa,$a8   ; y###rr#####.
-        !byte $6a,$ea,$00   ; y###r###....
-        !byte $6a,$a0,$02   ; y#####.....#
-        !byte $aa,$00,$02   ; ####.......#
-        !byte $a0,$00,$02   ; ##.........#
+        !byte $f0,$00,$02   ; rr.........#
+        !byte $28,$00,$02   ; .##........#
+        !byte $3a,$00,$02   ; .r##.......#
+        !byte $0a,$8f,$c0   ; ..###.rrr...
+        !byte $02,$a7,$f0   ; ...###yrrr..
+        !byte $0e,$aa,$a8   ; ..r########.
+        !byte $0e,$fe,$aa   ; ..r#rrr#####
+        !byte $02,$aa,$a8   ; ...########.
+        !byte $03,$ea,$02   ; ...rr###...#
+        !byte $0a,$80,$02   ; ..###......#
+        !byte $3c,$00,$02   ; .rr........#
         !byte $00,$00,$02   ; ...........#
         !byte $00,$00,$02   ; ...........#
         !byte $00,$00,$28   ; .........##.
@@ -3386,6 +3410,9 @@ sfxSweepLo  !fill 3,0          ; signed 16-bit per-frame freq delta
 sfxSweepHi  !fill 3,0
 sfxRelease  !fill 3,0          ; control-reg value with gate cleared (note-off)
 sidbase_lo  !byte $00,$07,$0e  ; SID voice base low bytes (high byte $d4)
+trTop       !fill 64,0         ; terrain ring: first free line per column (0 = no ceiling)
+trBot       !fill 64,255       ; first solid line below it (255 = no floor)
+!if * > BUF_B { !error "variables run into BUF_B" }
 
 ; =====================================================================
 ;  TITLE LOGO LETTER SPRITES (hires, 16px wide, blocks 240-246 @ $3C00)
@@ -3574,6 +3601,100 @@ spr_side    ; side shot of a spread
 ;  Lives at $4000: outside VIC bank 0, so neither the <$2000 code
 ;  ceiling nor the <$3800 data ceiling is affected.
 ; =====================================================================
+* = $3f00                       ; blocks 252-255: the ship climbing and diving
+ship_up     ; climbing: you see the belly (block 252)
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $3c,$00,$00   ; .rr.........
+        !byte $3a,$00,$00   ; .r##........
+        !byte $0a,$8f,$00   ; ..###.rr....
+        !byte $02,$a7,$f0   ; ...###yrrr..
+        !byte $0e,$aa,$a8   ; ..r########.
+        !byte $0e,$aa,$aa   ; ..r#########
+        !byte $02,$ff,$f8   ; ...#rrrrrr#.
+        !byte $02,$ab,$00   ; ...####r....
+        !byte $0a,$a0,$00   ; ..####......
+        !byte $3f,$00,$00   ; .rrr........
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte 0
+ship_up_s   ; climbing, shield (block 253)
+        !byte $00,$00,$00   ; ............
+        !byte $0a,$aa,$80   ; ..#######...
+        !byte $00,$00,$28   ; .........##.
+        !byte $00,$00,$02   ; ...........#
+        !byte $00,$00,$02   ; ...........#
+        !byte $00,$00,$02   ; ...........#
+        !byte $3c,$00,$02   ; .rr........#
+        !byte $3a,$00,$02   ; .r##.......#
+        !byte $0a,$8f,$00   ; ..###.rr....
+        !byte $02,$a7,$f0   ; ...###yrrr..
+        !byte $0e,$aa,$a8   ; ..r########.
+        !byte $0e,$aa,$aa   ; ..r#########
+        !byte $02,$ff,$f8   ; ...#rrrrrr#.
+        !byte $02,$ab,$02   ; ...####r...#
+        !byte $0a,$a0,$02   ; ..####.....#
+        !byte $3f,$00,$02   ; .rrr.......#
+        !byte $00,$00,$02   ; ...........#
+        !byte $00,$00,$02   ; ...........#
+        !byte $00,$00,$28   ; .........##.
+        !byte $0a,$aa,$80   ; ..#######...
+        !byte $00,$00,$00   ; ............
+        !byte 0
+ship_down   ; diving: you see the top (block 254)
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $fc,$00,$00   ; rrr.........
+        !byte $2a,$00,$00   ; .###........
+        !byte $3a,$80,$00   ; .r###.......
+        !byte $0a,$af,$f0   ; ..####rrrr..
+        !byte $02,$a7,$fc   ; ...###yrrrr.
+        !byte $0e,$aa,$a8   ; ..r########.
+        !byte $0e,$aa,$aa   ; ..r#########
+        !byte $02,$aa,$00   ; ...#####....
+        !byte $0a,$00,$00   ; ..##........
+        !byte $3c,$00,$00   ; .rr.........
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte 0
+ship_down_s ; diving, shield (block 255)
+        !byte $00,$00,$00   ; ............
+        !byte $0a,$aa,$80   ; ..#######...
+        !byte $00,$00,$28   ; .........##.
+        !byte $00,$00,$02   ; ...........#
+        !byte $00,$00,$02   ; ...........#
+        !byte $fc,$00,$02   ; rrr........#
+        !byte $2a,$00,$02   ; .###.......#
+        !byte $3a,$80,$02   ; .r###......#
+        !byte $0a,$af,$f0   ; ..####rrrr..
+        !byte $02,$a7,$fc   ; ...###yrrrr.
+        !byte $0e,$aa,$a8   ; ..r########.
+        !byte $0e,$aa,$aa   ; ..r#########
+        !byte $02,$aa,$00   ; ...#####....
+        !byte $0a,$00,$02   ; ..##.......#
+        !byte $3c,$00,$02   ; .rr........#
+        !byte $00,$00,$02   ; ...........#
+        !byte $00,$00,$02   ; ...........#
+        !byte $00,$00,$02   ; ...........#
+        !byte $00,$00,$28   ; .........##.
+        !byte $0a,$aa,$80   ; ..#######...
+        !byte $00,$00,$00   ; ............
+        !byte 0
+
 * = $4000
 
 ; music_init: stream pointers + the music-owned V1/V2 voice setup.
@@ -3831,15 +3952,15 @@ mus_drum_data
 ;  below, indexed by `level` (0..7; stage 9+ stays on the last column).
 ; =====================================================================
 ;                stage:  1   2   3   4   5   6   7   8+
-lvSpeed     !byte   4,  4,  5,  6,  7,  8,  9, 10   ; enemy speed in HALF pixels/frame
-lvGap       !byte 110, 95, 70, 58, 48, 42, 37, 33   ; frames between formations
+lvSpeed     !byte   4,  4,  4,  5,  5,  6,  7,  8   ; enemy speed in HALF pixels/frame
+lvGap       !byte 115,102, 90, 78, 68, 58, 50, 44   ; frames between formations
 lvWaves     !byte   5,  6,  6,  7,  7,  8,  8,  9   ; formations before the boss
 lvWaveLo    !byte   0,  1,  2,  4,  6,  8,  8,  8   ; first of the 8 waves this stage picks from
-lvFire      !byte  70, 58, 40, 31, 25, 20, 16, 14   ; frames between enemy shots
+lvFire      !byte  88, 74, 62, 52, 44, 37, 30, 24   ; frames between enemy shots
 lvAimMask   !byte   3,  1,  1,  0,  0,  0,  0,  0   ; shotCount AND this = 0 -> aimed (3 = every 4th shot, 0 = all)
-lvBulSpd    !byte   3,  3,  4,  4,  5,  5,  6,  6   ; enemy bullet speed (keep above enemy speed)
+lvBulSpd    !byte   3,  3,  3,  3,  4,  4,  5,  5   ; enemy bullet speed (keep above enemy speed)
 lvBossHP    !byte  10, 13, 17, 20, 23, 25, 27, 28   ; boss hit points (max 28 = full HUD bar)
-lvBossRate  !byte  75, 66, 51, 42, 35, 29, 26, 24   ; frames between boss attacks
+lvBossRate  !byte  78, 69, 59, 51, 44, 38, 32, 28   ; frames between boss attacks
 LV_MAX = 7
 
 ; --- formation shapes: 5 members each, Y offset and frames until the NEXT member ---
@@ -3975,6 +4096,7 @@ stage_reset
         ora #1                  ; 0 would lock the generator
         sta rngSeed
 stage_begin
+        jsr terr_stage
         lda #255
         sta comboTimer
         ldy level
@@ -4129,10 +4251,12 @@ se_spawn
         sta vsState,x
         lda waveTag
         sta vsWave-6,x
+        jsr terr_fit
         inc waveMember
         dec waveCount
         bne se_ret
         dec wavesLeft
+        jsr terr_waves
         ldy level
         lda lvGap,y
         sta spawnTimer
@@ -4231,6 +4355,7 @@ ue_sine
 ue_homing
         jsr ue_seek
 ue_next
+        jsr terr_steer
         inx
         cpx #11
         bcs ue_end
@@ -4564,6 +4689,9 @@ bu_clr  lda vsActive,x
         dex
         cpx #6
         bcs bu_clr
+        lda trClear
+        cmp #TERR_OPEN
+        bcc bu_ret
         jmp boss_spawn
 bu_ret  rts
 bu_active
@@ -5189,7 +5317,8 @@ pp_type stx pkType
         sta vsColor+PICKUP_SLOT
         lda #1
         sta vsActive+PICKUP_SLOT
-        rts
+        ldx #PICKUP_SLOT
+        jmp terr_fit
 
 ; pickup_update: drift left with the stars, blink, and be collected.
 pickup_update
@@ -5209,7 +5338,9 @@ pk_left dec vsXlo+PICKUP_SLOT
         bcs pk_on
 pk_off  ldx #PICKUP_SLOT
         jmp ue_despawn
-pk_on   ldy #PICK_COLOR
+pk_on   ldx #PICKUP_SLOT
+        jsr terr_steer
+        ldy #PICK_COLOR
         lda pkTick
         and #8
         beq pk_col
@@ -5252,16 +5383,6 @@ pk_none lda pkPend
         stx vsXhi+PICKUP_SLOT
         jmp pick_put
 pk_ret  rts
-
-; ship_shape: normal ship, or the one with the shield around it. Keeps X.
-ship_shape
-        lda #PLAYER_PTR
-        ldy pwShield
-        beq shs_set
-        lda #SHIELD_PTR
-shs_set sta BUF_A+$3f8
-        sta BUF_B+$3f8
-        rts
 
 ; shield_break: from player_hit. The shield takes the hit; you keep the ship,
 ; your powers and the combo, and can't be hit for a moment.
@@ -5463,3 +5584,1082 @@ splash_screen   !binary "aretype.kla",1000,8002
 * = $6000
 splash_bitmap   !binary "aretype.kla",8000,2
 splash_bg       !binary "aretype.kla",1,10002
+
+
+* = $8000
+; =====================================================================
+;  TERRAIN: rock on the ceiling and the ground, with a gap to fly through
+;  Each stage has a script of (columns, ceiling height, floor height). Every
+;  new map column moves both heights one step toward the script's values, so
+;  slopes are always 45 degrees. terr_column draws the column into the cache of
+;  the scroller; its limits go into the ring trTop/trBot, and everything that
+;  can hit rock asks that ring (tr_at), never the screen.
+;  Rock uses the two shared background colors; color RAM (fixed per row) only
+;  gives the glow of pods and lamps: red in the upper half, green in the lower.
+; =====================================================================
+TILE_ROCK   = 57                ; boulders: 7 shapes of 4 rows x 6 columns each
+ROCK_CFLAT  = 24                ; shapes (added to the tile): ceiling edge,
+ROCK_CDOWN  = 48                ; getting thicker,
+ROCK_CUP    = 72                ; getting thinner;
+ROCK_FFLAT  = 96                ; floor edge,
+ROCK_FUP    = 120               ; rising,
+ROCK_FDOWN  = 144               ; falling
+TILE_MBODY  = TILE_ROCK+168     ; machine: frame, vent, pipe, lamps, frame
+TILE_MLOW   = TILE_MBODY+5      ; its lower end: frame, plate, joint, frame
+TILE_MUP    = TILE_MLOW+4       ; its upper end
+TILE_PODC   = TILE_MUP+4        ; pod on the ceiling, 3 x 2 tiles
+TILE_PODF   = TILE_PODC+6       ; pod on the floor
+ROCK_TILES  = 193               ; all of them
+TERR_TOP    = 65                ; row 2 starts at line 67; the rough edge gets 2 lines of mercy
+TERR_BOT    = 237               ; row 22 ends at line 235; the same mercy
+TERR_LAST   = 2                 ; terrain ends when this many formations are left
+TERR_STEP   = 6                 ; enemies dodge at most this many pixels/frame
+TERR_OPEN   = 40                ; this many flat columns in a row: nothing on screen
+
+; --- per stage: script start and rock colors (light edge, dark body) ---
+tsStart     !byte tsS1-tsData,tsS2-tsData,tsS3-tsData,tsS4-tsData,tsS5-tsData,tsS6-tsData,tsS7-tsData,tsS8-tsData
+lvRockHi    !byte  12,  5, 14, 15, 10,  8,  3, 10   ; grey, green, light blue, light grey, light red...
+lvRockLo    !byte   9, 11,  6, 11,  2,  9,  6,  4   ; brown, dark grey, blue, dark grey, red...
+
+; --- scripts: columns, ceiling*16+floor (in rows). 0,x = go on at x. ---
+; Free height is 21 - ceiling - floor rows; keep it at 9 or more. Give a height
+; change at least as many columns as steps, or the slope never gets there.
+; MACH / PODS: the step carries a machine or a pod on both sides. It needs 10
+; columns or more, and the heights of the step before it (already reached).
+MACH    = 128
+PODS    = 64
+tsData
+tsS1        !byte  6,$00        ; stage 1: like the picture: low boulders
+tsL1        !byte 4,$12, 4,$24, 3,$13, 3,$23, PODS+10,$23, 3,$15
+            !byte 4,$12, 3,$22, MACH+10,$22, 4,$21, 4,$14
+            !byte 0,tsL1-tsData
+tsS2        !byte  6,$00        ; stage 2
+tsL2        !byte 4,$22, 4,$31, 4,$14, 3,$23, PODS+10,$23, 4,$14
+            !byte 5,$32, 3,$22, MACH+10,$22, 4,$14, 5,$41
+            !byte 0,tsL2-tsData
+tsS3        !byte  4,$00        ; stage 3
+tsL3        !byte 4,$32, 4,$15, 5,$51, 4,$33, MACH+10,$33, 5,$25
+            !byte 4,$34, PODS+10,$34, 4,$52, 6,$16, 3,$34
+            !byte 0,tsL3-tsData
+tsS4        !byte  4,$00        ; stage 4
+tsL4        !byte 4,$44, 5,$71, 5,$45, PODS+10,$45, 5,$17, 5,$44
+            !byte MACH+10,$44, 4,$62, 5,$26, 3,$54, 4,$36
+            !byte 0,tsL4-tsData
+tsS5        !byte  4,$00        ; stage 5
+tsL5        !byte 4,$55, 5,$72, 5,$46, MACH+10,$46, 5,$28, 5,$55
+            !byte PODS+10,$55, 4,$73, 5,$37, 3,$55, 4,$64
+            !byte 0,tsL5-tsData
+tsS6        !byte  4,$00        ; stage 6
+tsL6        !byte 4,$55, 4,$73, 5,$46, PODS+10,$46, 5,$28, 5,$55
+            !byte MACH+10,$55, 5,$72, 4,$64, 5,$37, 3,$46
+            !byte 0,tsL6-tsData
+tsS7        !byte  4,$00        ; stage 7
+tsL7        !byte 4,$56, 5,$82, 5,$55, MACH+10,$55, 5,$28, 5,$46
+            !byte PODS+10,$46, 4,$73, 5,$38, 4,$65, 4,$47
+            !byte 0,tsL7-tsData
+tsS8        !byte  4,$00        ; stage 8
+tsL8        !byte 4,$66, 5,$92, 6,$56, PODS+10,$56, 5,$29, 5,$56
+            !byte MACH+10,$56, 4,$74, 5,$39, 4,$66, 4,$84
+            !byte 0,tsL8-tsData
+tsTitle     !byte  1,$01        ; title screen: only a floor, at most 3 rows (the ship
+tsLT        !byte 4,$03, 3,$01, 4,$03,PODS+10,$03, 3,$01 ; and the score table are above it)
+            !byte 4,$02, 3,$00, 4,$03,MACH+10,$03, 3,$01
+            !byte 0,tsLT-tsData
+!if * - tsData > 255 { !error "terrain scripts too long" }
+
+; what stands in each of the 10 columns: 0 rock, 1-8 machine, 9-11 pod
+trKind      !byte 0,1,2,3,4,2,3,2,8,0           ; machine
+            !byte 0,0,0,9,10,11,0,0,0,0         ; pod
+mcBody      !byte 0,TILE_MBODY,TILE_MBODY+1,TILE_MBODY+2,TILE_MBODY+3,0,0,0,TILE_MBODY+4,0,0,0 ; 0 = not a machine
+mcLow       !byte 0,TILE_MLOW,TILE_MLOW+1,TILE_MLOW+2,TILE_MLOW+1,0,0,0,TILE_MLOW+3
+mcUp        !byte 0,TILE_MUP,TILE_MUP+1,TILE_MUP+2,TILE_MUP+1,0,0,0,TILE_MUP+3
+
+rowTile     !for row, 0, 24 { !byte TILE_ROCK+(row&3)*6 } ; boulders repeat every 4 rows
+
+; 193 tiles, 4x8 double-wide pixels: 00 sky or crack, 01 light, 10 body, 11 glow
+rock_glyphs
+        !byte $05,$16,$59,$66,$5a,$6a,$aa,$aa  ; body row 0 col 0
+        !byte $80,$60,$a1,$a1,$a1,$86,$89,$86  ; body row 0 col 1
+        !byte $01,$52,$52,$60,$a8,$a8,$aa,$aa  ; body row 0 col 2
+        !byte $aa,$aa,$aa,$aa,$aa,$aa,$2a,$2a  ; body row 0 col 3
+        !byte $a2,$a0,$a0,$a0,$a8,$a0,$80,$01  ; body row 0 col 4
+        !byte $82,$80,$00,$01,$01,$51,$50,$54  ; body row 0 col 5
+        !byte $2a,$2a,$88,$80,$81,$85,$85,$85  ; body row 1 col 0
+        !byte $8a,$2a,$2a,$0a,$40,$54,$5a,$6a  ; body row 1 col 1
+        !byte $aa,$aa,$aa,$aa,$aa,$0a,$00,$a0  ; body row 1 col 2
+        !byte $0a,$8a,$80,$a0,$80,$04,$85,$15  ; body row 1 col 3
+        !byte $85,$15,$05,$05,$01,$01,$41,$42  ; body row 1 col 4
+        !byte $54,$56,$59,$66,$5a,$6a,$aa,$aa  ; body row 1 col 5
+        !byte $81,$02,$14,$14,$15,$16,$09,$46  ; body row 2 col 0
+        !byte $aa,$aa,$aa,$2a,$2a,$40,$a1,$a2  ; body row 2 col 1
+        !byte $a8,$aa,$aa,$a0,$00,$00,$9a,$6a  ; body row 2 col 2
+        !byte $15,$16,$59,$66,$5a,$2a,$2a,$2a  ; body row 2 col 3
+        !byte $92,$62,$a2,$a8,$a0,$a0,$a0,$a2  ; body row 2 col 4
+        !byte $aa,$aa,$aa,$aa,$a0,$00,$90,$62  ; body row 2 col 5
+        !byte $8a,$8a,$aa,$a2,$a2,$a2,$a0,$80  ; body row 3 col 0
+        !byte $a1,$a2,$a2,$a2,$a8,$a8,$a8,$00  ; body row 3 col 1
+        !byte $aa,$aa,$aa,$aa,$aa,$aa,$a8,$28  ; body row 3 col 2
+        !byte $2a,$80,$05,$16,$19,$56,$5a,$6a  ; body row 3 col 3
+        !byte $89,$26,$0a,$4a,$8a,$8a,$82,$a2  ; body row 3 col 4
+        !byte $a1,$a2,$a2,$a2,$a2,$82,$82,$82  ; body row 3 col 5
+        !byte $05,$16,$59,$66,$5a,$6a,$69,$14  ; cflat row 0 col 0
+        !byte $80,$60,$a1,$a1,$a1,$56,$05,$00  ; cflat row 0 col 1
+        !byte $01,$52,$52,$60,$aa,$a9,$a4,$50  ; cflat row 0 col 2
+        !byte $aa,$aa,$aa,$aa,$aa,$aa,$6a,$15  ; cflat row 0 col 3
+        !byte $a2,$a0,$a0,$a0,$aa,$a5,$50,$00  ; cflat row 0 col 4
+        !byte $82,$80,$00,$01,$81,$51,$1a,$05  ; cflat row 0 col 5
+        !byte $2a,$2a,$88,$80,$81,$85,$65,$14  ; cflat row 1 col 0
+        !byte $8a,$2a,$2a,$0a,$60,$56,$05,$00  ; cflat row 1 col 1
+        !byte $aa,$aa,$aa,$aa,$aa,$09,$a4,$50  ; cflat row 1 col 2
+        !byte $0a,$8a,$80,$a0,$80,$84,$65,$15  ; cflat row 1 col 3
+        !byte $85,$15,$05,$05,$09,$a5,$50,$00  ; cflat row 1 col 4
+        !byte $54,$56,$59,$66,$5a,$6a,$1a,$05  ; cflat row 1 col 5
+        !byte $81,$02,$14,$14,$15,$96,$69,$14  ; cflat row 2 col 0
+        !byte $aa,$aa,$aa,$2a,$aa,$5a,$05,$00  ; cflat row 2 col 1
+        !byte $a8,$aa,$aa,$a0,$02,$09,$94,$50  ; cflat row 2 col 2
+        !byte $15,$16,$59,$66,$5a,$aa,$6a,$15  ; cflat row 2 col 3
+        !byte $92,$62,$a2,$a8,$aa,$a5,$50,$00  ; cflat row 2 col 4
+        !byte $aa,$aa,$aa,$aa,$a0,$60,$1a,$05  ; cflat row 2 col 5
+        !byte $8a,$8a,$aa,$a2,$a2,$a2,$69,$14  ; cflat row 3 col 0
+        !byte $a1,$a2,$a2,$a2,$a8,$5a,$05,$00  ; cflat row 3 col 1
+        !byte $aa,$aa,$aa,$aa,$aa,$a9,$a4,$50  ; cflat row 3 col 2
+        !byte $2a,$80,$05,$16,$19,$56,$5a,$15  ; cflat row 3 col 3
+        !byte $89,$26,$0a,$4a,$8a,$a5,$50,$00  ; cflat row 3 col 4
+        !byte $a1,$a2,$a2,$a2,$a2,$62,$1a,$05  ; cflat row 3 col 5
+        !byte $45,$16,$19,$16,$0a,$06,$01,$00  ; cdown row 0 col 0
+        !byte $20,$10,$01,$09,$05,$02,$01,$00  ; cdown row 0 col 1
+        !byte $81,$52,$12,$18,$06,$01,$00,$00  ; cdown row 0 col 2
+        !byte $6a,$2a,$2a,$1a,$0a,$06,$02,$01  ; cdown row 0 col 3
+        !byte $62,$20,$18,$04,$02,$01,$00,$00  ; cdown row 0 col 4
+        !byte $02,$20,$10,$01,$09,$05,$02,$01  ; cdown row 0 col 5
+        !byte $6a,$2a,$28,$10,$09,$05,$01,$00  ; cdown row 1 col 0
+        !byte $2a,$1a,$0a,$0a,$04,$02,$01,$00  ; cdown row 1 col 1
+        !byte $aa,$6a,$2a,$1a,$06,$01,$00,$00  ; cdown row 1 col 2
+        !byte $4a,$0a,$20,$10,$08,$04,$01,$01  ; cdown row 1 col 3
+        !byte $45,$15,$15,$05,$01,$01,$00,$00  ; cdown row 1 col 4
+        !byte $14,$16,$19,$06,$0a,$06,$02,$01  ; cdown row 1 col 5
+        !byte $41,$02,$14,$14,$05,$06,$01,$00  ; cdown row 2 col 0
+        !byte $2a,$1a,$0a,$0a,$06,$02,$01,$00  ; cdown row 2 col 1
+        !byte $a8,$6a,$2a,$18,$06,$01,$00,$00  ; cdown row 2 col 2
+        !byte $55,$16,$19,$16,$0a,$06,$02,$01  ; cdown row 2 col 3
+        !byte $52,$22,$1a,$04,$02,$01,$00,$00  ; cdown row 2 col 4
+        !byte $2a,$2a,$1a,$0a,$08,$04,$02,$01  ; cdown row 2 col 5
+        !byte $4a,$0a,$2a,$12,$0a,$06,$01,$00  ; cdown row 3 col 0
+        !byte $21,$12,$02,$0a,$04,$02,$01,$00  ; cdown row 3 col 1
+        !byte $aa,$6a,$2a,$1a,$06,$01,$00,$00  ; cdown row 3 col 2
+        !byte $6a,$00,$25,$16,$09,$06,$02,$01  ; cdown row 3 col 3
+        !byte $49,$26,$1a,$06,$02,$01,$00,$00  ; cdown row 3 col 4
+        !byte $21,$22,$12,$02,$0a,$06,$02,$01  ; cdown row 3 col 5
+        !byte $05,$14,$58,$64,$50,$50,$40,$00  ; cup row 0 col 0
+        !byte $81,$68,$a4,$90,$80,$40,$00,$00  ; cup row 0 col 1
+        !byte $00,$58,$54,$60,$a0,$90,$80,$40  ; cup row 0 col 2
+        !byte $aa,$a9,$a8,$a4,$a0,$90,$40,$00  ; cup row 0 col 3
+        !byte $a8,$a4,$a0,$a0,$90,$80,$40,$00  ; cup row 0 col 4
+        !byte $82,$81,$08,$24,$90,$40,$00,$00  ; cup row 0 col 5
+        !byte $29,$28,$88,$84,$a0,$90,$40,$00  ; cup row 1 col 0
+        !byte $89,$28,$24,$10,$40,$40,$00,$00  ; cup row 1 col 1
+        !byte $a8,$a8,$a4,$a0,$a0,$10,$80,$40  ; cup row 1 col 2
+        !byte $0a,$89,$88,$a4,$a0,$90,$40,$00  ; cup row 1 col 3
+        !byte $84,$14,$00,$20,$10,$80,$40,$00  ; cup row 1 col 4
+        !byte $56,$55,$58,$64,$50,$40,$00,$00  ; cup row 1 col 5
+        !byte $81,$00,$14,$14,$10,$90,$40,$00  ; cup row 2 col 0
+        !byte $a9,$a8,$a4,$10,$80,$40,$00,$00  ; cup row 2 col 1
+        !byte $a8,$a8,$a4,$a0,$20,$10,$80,$40  ; cup row 2 col 2
+        !byte $15,$15,$58,$64,$50,$90,$40,$00  ; cup row 2 col 3
+        !byte $98,$64,$a0,$a0,$90,$80,$40,$00  ; cup row 2 col 4
+        !byte $aa,$a9,$a8,$a4,$90,$40,$00,$00  ; cup row 2 col 5
+        !byte $89,$88,$a8,$a4,$a0,$90,$40,$00  ; cup row 3 col 0
+        !byte $a1,$a8,$a4,$90,$80,$40,$00,$00  ; cup row 3 col 1
+        !byte $a8,$a8,$a4,$a0,$a0,$90,$80,$40  ; cup row 3 col 2
+        !byte $2a,$81,$04,$14,$10,$50,$40,$00  ; cup row 3 col 3
+        !byte $88,$24,$00,$60,$90,$80,$40,$00  ; cup row 3 col 4
+        !byte $a1,$a1,$a8,$a4,$90,$40,$00,$00  ; cup row 3 col 5
+        !byte $14,$55,$59,$66,$5a,$6a,$aa,$aa  ; fflat row 0 col 0
+        !byte $00,$05,$59,$a1,$a1,$86,$89,$86  ; fflat row 0 col 1
+        !byte $50,$54,$59,$62,$a8,$a8,$aa,$aa  ; fflat row 0 col 2
+        !byte $15,$6a,$aa,$aa,$aa,$aa,$2a,$2a  ; fflat row 0 col 3
+        !byte $00,$50,$a5,$aa,$a8,$a0,$80,$01  ; fflat row 0 col 4
+        !byte $05,$1a,$60,$81,$01,$51,$50,$54  ; fflat row 0 col 5
+        !byte $14,$69,$8a,$80,$81,$85,$85,$85  ; fflat row 1 col 0
+        !byte $00,$05,$5a,$aa,$40,$54,$5a,$6a  ; fflat row 1 col 1
+        !byte $50,$a4,$a9,$aa,$aa,$0a,$00,$a0  ; fflat row 1 col 2
+        !byte $15,$6a,$80,$a0,$80,$04,$85,$15  ; fflat row 1 col 3
+        !byte $00,$50,$a5,$05,$01,$01,$41,$42  ; fflat row 1 col 4
+        !byte $05,$16,$59,$66,$5a,$6a,$aa,$aa  ; fflat row 1 col 5
+        !byte $14,$69,$96,$14,$15,$16,$09,$46  ; fflat row 2 col 0
+        !byte $00,$05,$5a,$aa,$2a,$40,$a1,$a2  ; fflat row 2 col 1
+        !byte $50,$a4,$a9,$a2,$00,$00,$9a,$6a  ; fflat row 2 col 2
+        !byte $15,$56,$59,$66,$5a,$2a,$2a,$2a  ; fflat row 2 col 3
+        !byte $00,$50,$a5,$aa,$a0,$a0,$a0,$a2  ; fflat row 2 col 4
+        !byte $05,$1a,$6a,$aa,$a0,$00,$90,$62  ; fflat row 2 col 5
+        !byte $14,$69,$aa,$a2,$a2,$a2,$a0,$80  ; fflat row 3 col 0
+        !byte $00,$05,$5a,$a2,$a8,$a8,$a8,$00  ; fflat row 3 col 1
+        !byte $50,$a4,$a9,$aa,$aa,$aa,$a8,$28  ; fflat row 3 col 2
+        !byte $15,$6a,$85,$16,$19,$56,$5a,$6a  ; fflat row 3 col 3
+        !byte $00,$50,$a5,$4a,$8a,$8a,$82,$a2  ; fflat row 3 col 4
+        !byte $05,$1a,$62,$a2,$a2,$82,$82,$82  ; fflat row 3 col 5
+        !byte $00,$01,$05,$06,$1a,$2a,$2a,$6a  ; fup row 0 col 0
+        !byte $00,$01,$01,$05,$09,$06,$19,$26  ; fup row 0 col 1
+        !byte $00,$00,$01,$06,$18,$28,$6a,$aa  ; fup row 0 col 2
+        !byte $01,$02,$06,$0a,$1a,$2a,$2a,$6a  ; fup row 0 col 3
+        !byte $00,$00,$01,$02,$04,$18,$20,$41  ; fup row 0 col 4
+        !byte $01,$02,$04,$09,$01,$11,$10,$14  ; fup row 0 col 5
+        !byte $00,$01,$06,$08,$11,$25,$05,$45  ; fup row 1 col 0
+        !byte $00,$01,$02,$06,$08,$04,$1a,$2a  ; fup row 1 col 1
+        !byte $00,$00,$01,$06,$1a,$2a,$40,$a0  ; fup row 1 col 2
+        !byte $01,$02,$04,$08,$10,$24,$05,$55  ; fup row 1 col 3
+        !byte $00,$00,$01,$01,$05,$19,$21,$42  ; fup row 1 col 4
+        !byte $01,$02,$05,$06,$0a,$1a,$2a,$2a  ; fup row 1 col 5
+        !byte $00,$01,$06,$04,$15,$16,$09,$46  ; fup row 2 col 0
+        !byte $00,$01,$02,$06,$0a,$00,$11,$22  ; fup row 2 col 1
+        !byte $00,$00,$01,$06,$18,$20,$5a,$6a  ; fup row 2 col 2
+        !byte $01,$02,$05,$06,$1a,$2a,$2a,$6a  ; fup row 2 col 3
+        !byte $00,$00,$01,$02,$04,$18,$20,$62  ; fup row 2 col 4
+        !byte $01,$02,$06,$0a,$00,$10,$10,$22  ; fup row 2 col 5
+        !byte $00,$01,$06,$0a,$12,$22,$20,$40  ; fup row 3 col 0
+        !byte $00,$01,$02,$06,$08,$08,$18,$20  ; fup row 3 col 1
+        !byte $00,$00,$01,$06,$1a,$2a,$68,$a8  ; fup row 3 col 2
+        !byte $01,$02,$05,$06,$19,$16,$1a,$6a  ; fup row 3 col 3
+        !byte $00,$00,$01,$02,$06,$1a,$22,$62  ; fup row 3 col 4
+        !byte $01,$02,$06,$0a,$02,$12,$22,$02  ; fup row 3 col 5
+        !byte $00,$40,$50,$60,$54,$68,$a8,$a9  ; fdown row 0 col 0
+        !byte $00,$00,$40,$80,$90,$a4,$88,$85  ; fdown row 0 col 1
+        !byte $40,$40,$50,$60,$a0,$a4,$a8,$a8  ; fdown row 0 col 2
+        !byte $00,$40,$90,$a0,$a4,$a8,$29,$2a  ; fdown row 0 col 3
+        !byte $00,$40,$80,$90,$a0,$a0,$84,$08  ; fdown row 0 col 4
+        !byte $00,$00,$40,$90,$24,$58,$51,$56  ; fdown row 0 col 5
+        !byte $00,$40,$90,$a0,$84,$84,$84,$85  ; fdown row 1 col 0
+        !byte $00,$00,$40,$80,$50,$54,$58,$69  ; fdown row 1 col 1
+        !byte $40,$80,$90,$a0,$a0,$04,$08,$a0  ; fdown row 1 col 2
+        !byte $00,$40,$90,$a0,$84,$04,$85,$15  ; fdown row 1 col 3
+        !byte $00,$40,$80,$10,$20,$00,$44,$48  ; fdown row 1 col 4
+        !byte $00,$00,$40,$50,$54,$68,$a9,$aa  ; fdown row 1 col 5
+        !byte $00,$40,$90,$10,$14,$14,$08,$45  ; fdown row 2 col 0
+        !byte $00,$00,$40,$80,$10,$64,$a8,$a1  ; fdown row 2 col 1
+        !byte $40,$80,$90,$a0,$00,$04,$98,$68  ; fdown row 2 col 2
+        !byte $00,$40,$50,$60,$54,$28,$29,$2a  ; fdown row 2 col 3
+        !byte $00,$40,$80,$90,$a0,$a0,$a4,$a8  ; fdown row 2 col 4
+        !byte $00,$00,$40,$90,$a4,$08,$91,$62  ; fdown row 2 col 5
+        !byte $00,$40,$90,$a0,$a4,$a8,$a0,$81  ; fdown row 3 col 0
+        !byte $00,$00,$40,$80,$90,$a4,$a8,$01  ; fdown row 3 col 1
+        !byte $40,$80,$90,$a0,$a0,$a4,$a8,$28  ; fdown row 3 col 2
+        !byte $00,$40,$90,$10,$14,$54,$59,$6a  ; fdown row 3 col 3
+        !byte $00,$40,$80,$50,$a0,$80,$84,$a8  ; fdown row 3 col 4
+        !byte $00,$00,$40,$90,$a4,$88,$81,$82  ; fdown row 3 col 5
+        !byte $16,$16,$16,$16,$16,$16,$16,$16  ; machine body L
+        !byte $00,$55,$55,$00,$00,$55,$aa,$00  ; machine body V
+        !byte $18,$18,$18,$18,$18,$18,$18,$18  ; machine body P
+        !byte $3c,$3c,$3c,$00,$3c,$3c,$3c,$00  ; machine body G
+        !byte $94,$94,$94,$94,$94,$94,$94,$94  ; machine body R
+        !byte $16,$16,$05,$05,$01,$01,$01,$00  ; machine lower end L
+        !byte $00,$55,$55,$aa,$aa,$55,$55,$00  ; machine lower end M
+        !byte $18,$55,$55,$41,$7d,$55,$55,$00  ; machine lower end K
+        !byte $94,$94,$50,$50,$40,$40,$40,$00  ; machine lower end R
+        !byte $00,$01,$01,$01,$05,$05,$16,$16  ; machine upper end L
+        !byte $00,$55,$55,$aa,$aa,$55,$55,$00  ; machine upper end M
+        !byte $00,$55,$55,$7d,$41,$55,$55,$18  ; machine upper end K
+        !byte $00,$40,$40,$40,$50,$50,$94,$94  ; machine upper end R
+        !byte $0a,$0b,$2f,$2c,$ab,$bf,$ae,$bf  ; ceiling pod 0,0
+        !byte $e2,$8f,$38,$e3,$fe,$bb,$ff,$ee  ; ceiling pod 0,1
+        !byte $a0,$20,$b8,$c8,$ea,$fe,$ba,$fe  ; ceiling pod 0,2
+        !byte $bf,$af,$2f,$2f,$0b,$0a,$02,$00  ; ceiling pod 1,0
+        !byte $ff,$f5,$f5,$f5,$f5,$ff,$aa,$28  ; ceiling pod 1,1
+        !byte $fe,$7a,$58,$58,$60,$a0,$80,$00  ; ceiling pod 1,2
+        !byte $00,$02,$0a,$0b,$2f,$2f,$af,$bf  ; floor pod 0,0
+        !byte $28,$aa,$ff,$f5,$f5,$f5,$f5,$ff  ; floor pod 0,1
+        !byte $00,$80,$a0,$60,$58,$58,$7a,$fe  ; floor pod 0,2
+        !byte $bf,$ae,$bf,$ab,$2c,$2f,$0b,$0a  ; floor pod 1,0
+        !byte $ee,$ff,$bb,$fe,$e3,$38,$8f,$e2  ; floor pod 1,1
+        !byte $fe,$ba,$fe,$ea,$c8,$b8,$20,$a0  ; floor pod 1,2
+; --- state (written by the scroll interrupt unless noted) ---
+trPos       !byte 0             ; position in tsData
+trLen       !byte 1             ; columns left in this step
+trOff       !byte 1             ; 1 = flatten out (main program)
+trCTgt      !byte 0             ; heights the script wants
+trFTgt      !byte 0
+trCPrev     !byte 0             ; ceiling: height of the previous column,
+trCCur      !byte 0             ; of this one,
+trCNext     !byte 0             ; and of the next (they decide the edge tile)
+trFPrev     !byte 0             ; floor: the same
+trFCur      !byte 0
+trFNext     !byte 0
+trPhase     !byte 0             ; boulders repeat every 6 columns: 0-5
+trFlag      !byte 0             ; MACH or PODS
+trCol       !byte 10            ; column within such a step, 10 = none
+trKCur      !byte 0             ; trKind of this column
+trKNext     !byte 0             ; and of the next
+trNewT      !byte 0             ; limits of the column waiting in the cache
+trNewB      !byte 255
+trHead      !byte 0             ; ring index of screen column 0
+trClear     !byte TERR_OPEN     ; flat columns in a row, up to TERR_OPEN
+trHd        !byte 0             ; this frame's trHead...
+trOfs       !byte 0             ; ...and 24 + fine scroll (main program)
+trStep      !byte TERR_STEP     ; how far terr_steer may move something
+tcLo        !byte 0             ; scratch
+tcT         !byte 0
+tcB         !byte 0
+
+; terr_tiles: copy the rock tiles into the character set (at boot).
+terr_tiles
+        ldx #0
+tt_lp   !for k, 0, 7 {
+        lda rock_glyphs+k*ROCK_TILES,x
+        sta CHARSET+TILE_ROCK*8+k*ROCK_TILES,x
+        }
+        inx
+        cpx #ROCK_TILES
+        bne tt_lp
+        rts
+
+; terr_reset: open sky everywhere (from fill_front_from_map, interrupts off).
+terr_reset
+        ldx #63
+tz_lp   lda #0
+        sta trTop,x
+        lda #255
+        sta trBot,x
+        dex
+        bpl tz_lp
+        sta trNewB
+        ldx #1
+        stx trLen
+        stx trOff
+        dex
+        stx trNewT
+        stx trHead
+        stx trCCur
+        stx trCNext
+        stx trFCur
+        stx trFNext
+        stx trKNext
+        lda #10
+        sta trCol
+        lda #TERR_OPEN
+        sta trClear
+terr_colors
+        lda lvRockHi,x
+        sta BGCOL1
+        lda lvRockLo,x
+        sta BGCOL2
+        rts
+
+; terr_stage: start the script of this stage (from stage_begin; the screen is
+; clear then). trOff goes last: the interrupt may come at any point.
+terr_stage
+        ldx level
+        lda tsStart,x
+        sta trPos
+        lda #1
+        sta trLen
+        jsr terr_colors
+        lda #0
+        sta trOff
+        rts
+
+; terr_title: rocks along the bottom of the title screen (from enter_title, the
+; playfield is freshly built; colors are those of stage 1).
+terr_title
+        lda #tsTitle-tsData
+        sta trPos
+        lda #1
+        sta trLen
+        lda #0
+        sta trOff
+        rts
+
+; terr_waves: a formation has been sent. Near the end of the stage the terrain
+; levels out, so that the sky is open when the boss comes.
+terr_waves
+        lda #TERR_LAST
+        cmp wavesLeft
+        bcc tw_ret
+        lda #1
+        sta trOff
+tw_ret  rts
+
+; ---------------------------------------------------------------------
+; terr_visible: from advance_map (interrupt), just after the buffer flip: the
+; column from the cache is now screen column 39.
+; ---------------------------------------------------------------------
+terr_visible
+        ldx trHead
+        inx
+        txa
+        and #63
+        sta trHead
+        clc
+        adc #39
+        and #63
+        tax
+        lda trNewT
+        sta trTop,x
+        lda trNewB
+        sta trBot,x
+        eor #255
+        ora trNewT
+        beq tv_flat
+        lda #0
+        sta trClear
+        rts
+tv_flat lda trClear
+        cmp #TERR_OPEN
+        bcs tv_ret
+        inc trClear
+tv_ret  rts
+
+; ---------------------------------------------------------------------
+; terr_column: next column. The stars are already in map_rightcol_cache;
+; put the rock over them and work out the limits (interrupt).
+; ---------------------------------------------------------------------
+terr_column
+        lda trCCur
+        sta trCPrev
+        lda trCNext
+        sta trCCur
+        lda trFCur
+        sta trFPrev
+        lda trFNext
+        sta trFCur
+        lda trKNext
+        sta trKCur
+        ldx trPhase
+        inx
+        cpx #6
+        bcc tk_ph
+        ldx #0
+tk_ph   stx trPhase
+        ; --- what does the script want? ---
+        lda trOff
+        beq tk_step
+        lda trCol
+        cmp #10
+        bcc tk_step
+        lda #0
+        sta trCTgt
+        sta trFTgt
+        beq tk_move
+tk_step dec trLen
+        bne tk_move
+        ldx trPos
+        lda tsData,x
+        bne tk_seg
+        lda tsData+1,x
+        tax
+        lda tsData,x
+tk_seg  sta trFlag
+        ldy #10
+        cmp #64
+        bcc tk_sl
+        ldy #0
+tk_sl   sty trCol
+        and #31
+        sta trLen
+        lda tsData+1,x
+        and #15
+        sta trFTgt
+        lda tsData+1,x
+        lsr
+        lsr
+        lsr
+        lsr
+        sta trCTgt
+        inx
+        inx
+        stx trPos
+        ; --- one row toward it ---
+tk_move ldy trCol
+        lda #0
+        cpy #10
+        bcs tk_k
+        inc trCol
+        lda trKind,y
+        bit trFlag
+        bmi tk_k
+        lda trKind+10,y
+tk_k    sta trKNext
+        ldx trCCur
+        cpx trCTgt
+        beq tk_c
+        bcs tk_cm
+        inx
+        bcc tk_c
+tk_cm   dex
+tk_c    stx trCNext
+        ldx trFCur
+        cpx trFTgt
+        beq tk_f
+        bcs tk_fm
+        inx
+        bcc tk_f
+tk_fm   dex
+tk_f    stx trFNext
+        ; --- ceiling: rows 2 .. height+1 ---
+        ldx trCCur
+        inx
+        ldy trKCur
+        lda mcBody,y
+        beq tk_cr
+        bne tk_cmx
+tk_cml  sta map_rightcol_cache,x
+        dex
+tk_cmx  cpx #2
+        bcs tk_cml
+        ldx trCCur
+        beq tk_cno
+        lda mcLow,y
+        sta map_rightcol_cache+1,x
+        jmp tk_ceil
+tk_cl   lda rowTile,x
+        clc
+        adc trPhase
+        sta map_rightcol_cache,x
+        dex
+tk_cr   cpx #2
+        bcs tk_cl
+        ldx trCCur
+        ldy #ROCK_CDOWN
+        lda trCNext
+        cmp trCCur
+        beq tk_cp
+        bcs tk_cs
+tk_cp   ldy #ROCK_CUP
+        lda trCCur
+        cmp trCPrev
+        bcc tk_cs
+        txa
+        beq tk_ct
+        lda rowTile+1,x
+        clc
+        adc trPhase
+        adc #ROCK_CFLAT
+        sta map_rightcol_cache+1,x
+        lda trKCur
+        cmp #9
+        bcc tk_ceil
+        cpx #2
+        bcc tk_ceil
+        adc #TILE_PODC-10
+        sta map_rightcol_cache,x
+        adc #3
+        sta map_rightcol_cache+1,x
+tk_ceil txa
+        asl
+        asl
+        asl
+        adc #TERR_TOP
+        bne tk_ct
+tk_cs   tya
+        clc
+        adc rowTile+2,x
+        adc trPhase
+        sta map_rightcol_cache+2,x
+        txa
+        asl
+        asl
+        asl
+        adc #TERR_TOP+4
+        bne tk_ct
+tk_cno  lda #0
+tk_ct   sta trNewT
+        ; --- floor: rows 23-height .. 22 ---
+tk_floor
+        lda #23
+        sec
+        sbc trFCur
+        tax
+        sta tkCnt
+        ldy trKCur
+        lda mcBody,y
+        beq tk_fr
+        bne tk_fmx
+tk_fml  sta map_rightcol_cache,x
+        inx
+tk_fmx  cpx #23
+        bcc tk_fml
+        ldx tkCnt
+        cpx #23
+        bcs tk_fnone
+        lda mcUp,y
+        sta map_rightcol_cache,x
+        jmp tk_flim
+tk_fl   lda rowTile,x
+        adc trPhase
+        sta map_rightcol_cache,x
+        inx
+tk_fr   cpx #23
+        bcc tk_fl
+        ldx tkCnt
+        ldy #ROCK_FUP
+        lda trFNext
+        cmp trFCur
+        beq tk_fp
+        bcs tk_fs
+tk_fp   ldy #ROCK_FDOWN
+        lda trFCur
+        cmp trFPrev
+        bcc tk_fs
+        tay
+        beq tk_fnone
+        lda rowTile,x
+        clc
+        adc trPhase
+        adc #ROCK_FFLAT
+        sta map_rightcol_cache,x
+        lda trKCur
+        cmp #9
+        bcc tk_flim
+        cpy #3
+        bcc tk_flim
+        adc #TILE_PODF-10
+        sta map_rightcol_cache,x
+        adc #3
+        sta map_rightcol_cache+1,x
+tk_flim lda trFCur
+        asl
+        asl
+        asl
+        eor #255
+        sec
+        adc #TERR_BOT
+        sta trNewB
+        rts
+tk_fs   tya
+        clc
+        adc rowTile-1,x
+        adc trPhase
+        sta map_rightcol_cache-1,x
+        lda trFCur
+        asl
+        asl
+        asl
+        eor #255
+        sec
+        adc #TERR_BOT-4
+        sta trNewB
+        rts
+tk_fnone
+        lda #255
+        sta trNewB
+        rts
+tkCnt       !byte 0             ; scratch: first solid row of the floor
+
+; ---------------------------------------------------------------------
+; terr_frame: once per frame, before anything asks tr_at: take scroll position
+; and ring start together, so the interrupt can't change one in between.
+; ---------------------------------------------------------------------
+terr_frame
+        sei
+        lda trHead
+        sta trHd
+        lda fine_x
+        cli
+        clc
+        adc #24
+        sta trOfs
+        rts
+
+; tr_at: A = sprite X low, Y = X high -> Y = ring index of that column.
+; Keeps X.
+tr_at   sec
+        sbc trOfs
+        sta tcLo
+        tya
+        sbc #0
+        bmi ta_left
+        lsr
+        lda tcLo
+        ror
+        lsr
+        lsr
+        cmp #40
+        bcc ta_ok
+        lda #39
+        bne ta_ok
+ta_left lda #0
+ta_ok   clc
+        adc trHd
+        and #63
+        tay
+        rts
+
+; terr_hits: does the ship or a bullet touch rock? The ship is tested at its
+; tail (10 lines high) and near the nose (3 lines).
+terr_hits
+        lda trClear
+        cmp #TERR_OPEN
+        bcc th_go
+        rts
+th_go
+        lda playerState
+        bne th_shots
+        lda player_x_hi
+        sta tcT
+        lda player_x
+        clc
+        adc #2
+        bcc th_t1
+        inc tcT
+th_t1   ldy tcT
+        jsr tr_at
+        lda player_y
+        clc
+        adc #7
+        cmp trTop,y
+        bcc th_crash
+        adc #7
+        cmp trBot,y
+        bcs th_crash
+        lda player_x_hi
+        sta tcT
+        lda player_x
+        clc
+        adc #20
+        bcc th_n1
+        inc tcT
+th_n1   ldy tcT
+        jsr tr_at
+        lda player_y
+        clc
+        adc #9
+        cmp trTop,y
+        bcc th_crash
+        adc #1
+        cmp trBot,y
+        bcc th_shots
+th_crash
+        jsr player_hit
+        ; --- all bullets, yours and theirs: slots 14..11 and 5..0 ---
+th_shots
+        ldx #14
+th_lp   lda vsActive,x
+        beq th_next
+        ldy vsXhi,x
+        lda vsXlo,x
+        clc
+        adc #12
+        bcc th_x
+        iny
+th_x    jsr tr_at
+        lda vsY,x
+        clc
+        adc #11
+        cmp trTop,y
+        bcc th_gone
+        cmp trBot,y
+        bcc th_next
+th_gone jsr ue_despawn
+th_next dex
+        bmi th_ret
+        cpx #10
+        bne th_lp
+        ldx #5
+        bne th_lp
+th_ret  rts
+
+; ---------------------------------------------------------------------
+; terr_steer: keep sprite X (enemy or pickup) out of the rock: move it up or
+; down by at most trStep. Looks a little ahead of it. terr_fit: at once, for
+; things that appear. Both keep X.
+; ---------------------------------------------------------------------
+terr_fit
+        lda #255
+        sta trStep
+        jsr ts_all
+        lda #TERR_STEP
+        sta trStep
+        rts
+terr_steer
+        txa
+        eor trOfs
+        lsr
+        bcc ts_no
+ts_all  lda trClear
+        cmp #TERR_OPEN
+        bcs ts_no
+        lda vsActive,x
+        beq ts_no
+        lda vsState,x
+        beq ts_go1
+ts_no   rts
+ts_go1
+        ldy vsXhi,x
+        lda vsXlo,x
+        sec
+        sbc #8
+        bcs ts_x
+        dey
+ts_x    jsr tr_at
+        lda trTop,y
+        sta tcT
+        lda trBot,y
+        sta tcB
+        ldy vsXhi,x
+        lda vsXlo,x
+        clc
+        adc #20
+        bcc ts_x2
+        iny
+ts_x2   jsr tr_at
+        lda trTop,y
+        cmp tcT
+        bcc ts_b
+        sta tcT
+ts_b    lda trBot,y
+        cmp tcB
+        bcs ts_c
+        sta tcB
+ts_c    lda vsY,x
+        clc
+        adc #3
+        sta tcLo
+        lda tcT
+        sec
+        sbc tcLo
+        bcc ts_low
+        beq ts_low
+        cmp trStep
+        bcc ts_dn
+        lda trStep
+ts_dn   sta tcLo
+        lda #1
+        bne ts_go
+ts_low  lda vsY,x
+        clc
+        adc #17
+        bcs ts_ret2
+        sec
+        sbc tcB
+        bcc ts_ret2
+        beq ts_ret2
+        cmp trStep
+        bcc ts_up
+        lda trStep
+ts_up   eor #255
+        clc
+        adc #1
+        sta tcLo
+        lda #255
+ts_go   sta vsVY,x
+        lda vsY,x
+        clc
+        adc tcLo
+        sta vsY,x
+        lda vsBaseY,x
+        clc
+        adc tcLo
+        sta vsBaseY,x
+ts_ret2 rts
+
+; terr_middle: put a new ship in the middle of the gap (player_respawn).
+terr_middle
+        lda trClear
+        cmp #TERR_OPEN
+        bcs tm_ret
+        lda player_x
+        ldy player_x_hi
+        jsr tr_at
+        lda trTop,y
+        bne tm_t
+        lda #TERR_TOP
+tm_t    sta tcT
+        lda trBot,y
+        cmp #TERR_BOT
+        bcc tm_b
+        lda #TERR_BOT
+tm_b    clc
+        adc tcT
+        ror
+        sec
+        sbc #10
+        sta player_y
+tm_ret  rts
+
+; terr_box: clear the place of the score table if there is rock behind it.
+terr_box
+        lda trClear
+        cmp #TERR_OPEN
+        bcs tm_ret
+        lda #<(BUF_A+7*40+13)
+        sta zp_dst
+        lda #>(BUF_A+7*40+13)
+        sta zp_dst+1
+        ldx #13
+tb_row  txa
+        eor #255
+        sec
+        adc #20
+        tay
+        lda floor_color_tbl,y
+        sta hsColor
+        ldy #13
+tb_col  lda #0
+        jsr hs_put
+        dey
+        bpl tb_col
+        lda zp_dst
+        clc
+        adc #40
+        sta zp_dst
+        bcc tb_nc
+        inc zp_dst+1
+tb_nc   dex
+        bne tb_row
+        rts
+; =====================================================================
+;  THE SHIP: tilts when it climbs or dives, and its engine flame flickers
+; =====================================================================
+; ship_shape: pick the shape from the keys and the shield. Every frame while
+; you fly it (player_update), and when it or the shield appears. Keeps X.
+ship_shape
+        ldy #0
+        lda keyrow4
+        and #%00100010
+        cmp #%00100000
+        bne shs_nu
+        ldy #2
+shs_nu  cmp #%00000010
+        bne shs_nd
+        ldy #4
+shs_nd  lda pwShield
+        beq shs_set
+        iny
+shs_set lda shipPtr,y
+        sta BUF_A+$3f8
+        sta BUF_B+$3f8
+; ship_flame: one frame of the engine flame (the title screen uses it too). Keeps X.
+ship_flame
+        inc shipTick
+        lda shipTick
+        and #3
+        bne shs_ret
+        lda shipTick
+        lsr
+        lsr
+        and #3
+        tay
+        lda flameTop,y
+        sta player_sprite+30
+        sta ship_shield+30
+        sta ship_up+30
+        sta ship_up_s+30
+        sta ship_down+30
+        sta ship_down_s+30
+        lda flameLow,y
+        sta player_sprite+33
+        sta ship_shield+33
+        sta ship_up+33
+        sta ship_up_s+33
+        sta ship_down+33
+        sta ship_down_s+33
+shs_ret rts
+shipPtr     !byte PLAYER_PTR,SHIELD_PTR,252,253,254,255 ; level, up, down; each without and with shield
+flameTop    !byte $5e,$16,$56,$d6     ; 4 flames: short, ragged, long, long with red
+flameLow    !byte $5e,$d6,$16,$56
+shipTick    !byte 0
+
+; ---------------------------------------------------------------------
+;  The ship on the title screen. The logo needs all 8 sprites, so title_irq
+;  turns sprite 0 (the letter A) into the ship once the beam is below the
+;  logo, and title_ship turns it back before the next frame.
+; ---------------------------------------------------------------------
+TS_LINE     = 160               ; below the logo: its last line is LOGO_Y+16+42
+TS_Y        = 180               ; middle of its path; it weaves 12 lines up and down,
+                                ; above the rocks (their peaks are at line 211)
+TS_FIRST    = 40                ; frames before it comes the first time
+TS_PAUSE    = 136               ; and before the second: just when the logo is complete
+
+; title_ship: from title_update, every frame (the beam is in the lower border).
+title_ship
+        lda #0
+        sta SPMC
+        sta $d010
+        lda #255
+        sta YXPAND
+        lda #7
+        sta SPMC0
+        lda #2
+        sta SPMC1
+        lda logoPtrs
+        sta BUF_A+$3f8
+        sta BUF_B+$3f8
+        lda tsOn
+        bne tsh_fly
+        dec tsWait
+        bne tsh_ret
+        lda #0
+        sta tsXlo
+        sta tsXhi
+        inc tsOn
+tsh_fly lda tsXlo
+        clc
+        adc #2
+        sta tsXlo
+        bcc tsh_x
+        inc tsXhi
+tsh_x   lda tsXhi
+        beq tsh_y
+        lda tsXlo
+        cmp #<344
+        bcc tsh_y
+        lda #TS_PAUSE
+        sta tsWait
+        dec tsOn
+        rts
+tsh_y   inc tsPhase
+        lda tsPhase
+        lsr
+        and #63
+        tax
+        clc
+        adc #12
+        and #63
+        lsr
+        lsr
+        lsr
+        tay
+        lda sineTable,x
+        cmp #$80
+        ror
+        sta tsY
+        cmp #$80
+        ror
+        clc
+        adc tsY
+        clc
+        adc #TS_Y
+        sta tsY
+        lda tsTilt,y
+        sta tsPtr
+        jmp ship_flame
+tsh_ret rts
+
+; title_irq: raster interrupt at TS_LINE, only while the ship is under way.
+title_irq
+        lda VICIRQ
+        sta VICIRQ
+        lda tsXlo
+        sta VIC
+        lda tsY
+        sta VIC+1
+        lda tsXhi
+        sta $d010
+        lda #%00000001
+        sta SPMC
+        lda #SHIP_COLOR_NORMAL
+        sta SP0COL
+        lda #%11111110
+        sta YXPAND
+        lda tsPtr
+        sta BUF_A+$3f8
+        sta BUF_B+$3f8
+        jmp mux_done
+
+tsTilt      !byte 254,254,254,PLAYER_PTR,252,252,252,PLAYER_PTR ; down, level, up, level
+tsOn        !byte 0             ; 1 = under way
+tsWait      !byte TS_FIRST      ; frames until it comes
+tsXlo       !byte 0             ; position
+tsXhi       !byte 0
+tsY         !byte TS_Y
+tsPhase     !byte 0             ; position on the wave
+tsPtr       !byte PLAYER_PTR    ; shape
+!if * > $9000 { !error "terrain code too long" }

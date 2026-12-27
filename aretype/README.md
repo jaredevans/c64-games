@@ -9,13 +9,15 @@ scratch in 6502 assembly. The whole game is a single source file (`scroll.asm`),
 
 ## Gameplay
 
-Pilot a ship through a continuously scrolling starfield, dodging and destroying waves of enemies.
+Pilot a ship through scrolling caves and open space, dodging and destroying waves of enemies.
 Tap to fire, or hold to charge a piercing **beam** for the tougher moments. Each **stage** sends in
 formations of enemies and ends with a multi-part **boss** — hit its green core, watch for the charge,
 and beat it for a score bonus and a harder stage. Quick kills build a **score multiplier** up to x5, and
 shooting down a whole formation drops a **pickup**. Lose your last ship and it's **GAME OVER** — the starfield freezes under a **top-5
 score table** with your new entry flashing, then it's back to the animated title screen, ready for
 another run.
+
+<img src="aretype-terrain.png" alt="The player's ship flying between rocks and machinery in stage 4" width="640" height="400" />
 
 <img src="aretype-boss.png" alt="The player's ship firing at the stage 1 boss" width="640" height="400" />
 
@@ -40,7 +42,8 @@ another run.
 - **Animated title screen** — "ARE-TYPE" spelled out in all 8 hardware sprites, one letter per
   sprite. The letters glide in one at a time (last letter first), then ride a sine-wave bob with a
   rolling rainbow color cycle and a beat pulse, over the still-scrolling starfield. A blinking
-  `PRESS FIRE TO START` prompt sits in the status bar.
+  `PRESS FIRE TO START` prompt sits in the status bar. Rocks roll by along the bottom, and your ship
+  flies past above them: it borrows the letter A's sprite once the beam is below the logo.
 - **Game states & attract loop** — a TITLE → PLAY → GAME OVER state machine: lose the last ship and
   a flashing `GAME OVER` (plus a red border blip) shows before the game returns to the title. Left
   alone, the title screen alternates between the logo and the high scores; Space starts a game from
@@ -65,6 +68,12 @@ another run.
   random from the eight that suit the stage. Shape and color tell you how an enemy moves:
   red fighters fly straight, green swimmers weave, orange spinners zig-zag, light red eyes home in on
   your height, and purple rams stop, blink and rush.
+- **Terrain** — boulders, peaks and stalactites above and below, with machinery and glowing pods set
+  into the rock. It starts low in stage 1 and closes in later on, in different colors per stage.
+  Touching it costs a ship (or your shield) and it stops every shot, so it is cover too. Enemies fly
+  around it, and it ends before the boss arrives. Each stage's landscape is a short script of
+  heights (`tsData` in `scroll.asm`), easy to change.
+- **Your ship** tilts when it climbs or dives, and its engine flame flickers.
 - **Combo multiplier** — every 4 kills raise the multiplier in the status bar by one, up to x5. It
   applies to everything you score, including the 1,000-point boss bonus. It ends when you lose a ship
   or go 3 seconds without a kill (it blinks for the last second); the clock stops during a boss.
@@ -120,10 +129,14 @@ of `scroll.asm` — identical code (it assembles to the same binary), with every
   per-frame scroll work, the HUD raster split, and the sprite multiplexing.
 - **Memory:** everything lives in VIC bank 0 (`$0000–$3FFF`); buffers, charset, sprites, and the
   runtime data block are hand-placed to avoid the char-ROM shadow and code/buffer overlap.
+- **Terrain:** every new map column moves the ceiling and floor one row toward the script's heights and
+  is drawn over the stars before it scrolls in. Its limits go into a 64-entry ring that all collision
+  tests read. Rock uses the two shared background colors, and color RAM (fixed per row, so it never
+  has to scroll) adds the glow of pods and lamps.
 - **Audio:** a frame-rate music player owns SID voices V1 (lead) and V2 (bass); V3 is shared —
   drums normally, stolen by the SFX sweep engine while an effect plays (the drum stream keeps
   advancing silently so the beat never drifts). Music code + note data live at `$4000`, outside
-  the VIC bank, followed by the stage, formation, aiming, boss, combo and pickup code (which must end before the
+  the VIC bank, followed by the stage, formation, aiming, boss, combo, pickup and terrain code (which must end before the
   splash data at `$5800`; the build stops if it doesn't).
 
 Built incrementally in stages (scroll → player → multiplexer → enemies → collisions → HUD → boss →
