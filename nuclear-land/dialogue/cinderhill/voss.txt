@@ -1,4 +1,4 @@
-; Abel Voss, the reactor engineer, alive in the sealed basement (spec: Cast).
+; Abel Voss, the reactor engineer, alive under the dome, behind a bolted door (spec: Cast).
 ; The final conversation: explains the tapped line and names Corwin.
 ; M5 mechanic: once Voss has answered CORWIN, leaving the conversation runs the ending (see
 ; README.md in this folder for the two ending texts). Voss's lines never put a proof word
@@ -6,7 +6,7 @@
 person v
 name VOSS
 role REACTOR ENGINEER
-greet A thin grey man in a filthy coverall spins round, wrench raised, then lowers it. You're not the mayor's men. Good.
+greet A thin grey man in a filthy coverall lowers his wrench. Nobody has used that knock in years. You're not the mayor's men. Good.
 deflect Not now. Help me keep this thing alive first.
 unknown No idea. I've been down here too long.
 
@@ -40,6 +40,8 @@ topic BARRELS
   say Barrels at the caravan camp. So that's where it goes.
 topic TRACKS
   say Tracks from the fence to the storehouse? That's where they keep it until the traders come.
+topic KNOCK
+  say An old Keeper signal. I left that note for a friend. You'll do.
 topic LOGBOOK
   say You've read it, then. A little less every night. I thought I was going mad.
 topic LEDGER

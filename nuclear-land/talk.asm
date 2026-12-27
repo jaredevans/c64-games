@@ -746,7 +746,7 @@ ts_text
 !if TYPESCRIPT = 11 {           ; tests/test_skills.py: Jory, after Maren's treatment
         !pet "name", 13
 }
-!if TYPESCRIPT = 12 {           ; tests/test_rooms.py: Voss, one question, leave
+!if TYPESCRIPT = 12 {           ; tests/test_way_to_voss.py: Voss, one question, leave
         !pet "name", 13, 13
 }
 !if TYPESCRIPT = 13 {           ; tests/test_ending.py: Voss names Corwin, leave

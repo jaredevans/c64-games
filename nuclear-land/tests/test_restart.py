@@ -8,8 +8,8 @@ something stored about two places, which the new game must not remember.
 
 The strong check: a breakpoint at boot_done (the end of start-up, just before the interrupts go on)
 is hit on the first boot and again after the restart, and the two memory images must agree: zero
-page, the whole program with its data, the location (map included, so the gate and hatch are shut
-again), both screens, the character set and colour RAM. Only scratch and test-bookkeeping variables may
+page, the whole program with its data, the location (map included, so the gate, the hatch, the grate and
+the bolted door are shut again), both screens, the character set and colour RAM. Only scratch and test-bookkeeping variables may
 differ (ALLOWED below); a game variable that keeps its value into the new game fails this test.
 After the restart the squad can walk: the script's last steps run in the new game."""
 import json
@@ -17,7 +17,9 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'tools'))
 import vice  # noqa: E402
+import make_place  # noqa: E402
 
 # may differ between the first boot and the restart: scratch the next use rewrites, the talking
 # screen's working state (reset on entering a conversation), the talk file cache (kept on purpose:
@@ -42,6 +44,7 @@ ALLOWED = {
     'map_below', 'mu_tile', 'mu_ground', 'ways_taken', 'way_i', 'hear_i',
 }
 WAIT = 8.0
+KNOCK = make_place.load('cinderhill')['keywords'].index('KNOCK')
 
 
 def owner(labels, a):
@@ -54,7 +57,7 @@ def owner(labels, a):
 
 
 def main():
-    prg = vice.build({'AUTOWALK': 41, 'TYPESCRIPT': 13, 'KNOW_HATCH': 1, 'PROOFS': 2, 'RESTART_TEST': 1}, extra_places=('testroad',),
+    prg = vice.build({'AUTOWALK': 41, 'TYPESCRIPT': 13, 'KNOW_HATCH': 1, 'KNOW_ID': KNOCK, 'PROOFS': 2, 'RESTART_TEST': 1}, extra_places=('testroad',),
                      extra_meta={'cinderhill': ('exit 31 24 31 24 testroad 29 18',),
                                  'testroad': ('exit 28 18 28 18 cinderhill 32 24',)})
     lab = vice.labels(prg)
@@ -80,8 +83,8 @@ def main():
     vice.check(loads == 4, f'the squad went to the road and back before the ending ({loads} places loaded)')
     (lx, ly), over, mode, rs, kn = (later[0][0], later[0][1]), later[1][0], later[2][0], later[3][0], later[4][0]
     vice.check(rs == 1 and over == 0 and mode == 0, f'restarted (flag {rs}), no ending, walking (mode {mode})')
-    vice.check((lx, ly) == (start[0], start[1] - 2) and kn == 4 + 1 + 2,
-               f'the squad walks in the new game: leader ({lx},{ly}), {kn} known (4 + HATCH + 2 proofs seeded)')
+    vice.check((lx, ly) == (start[0], start[1] - 2) and kn == 4 + 2 + 2,
+               f'the squad walks in the new game: leader ({lx},{ly}), {kn} known (4 + HATCH, KNOCK and 2 proofs seeded)')
 
 
 if __name__ == '__main__':

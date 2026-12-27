@@ -619,8 +619,8 @@ walk_script
         +use
         +idle 1
 }
-; the basement (tests/test_rooms.py, built with KNOW_HATCH)
-!macro to_basement {            ; through the gate, Dials forces the hatch, steps onto it: (8,5) down there
+; the cellar (tests/test_rooms.py, built with KNOW_HATCH)
+!macro to_cellar {              ; through the gate, Dials forces the hatch, steps onto it: (9,4) down there
         +into_yard
         +to_valve
         +valve_to_hatch
@@ -628,20 +628,53 @@ walk_script
         +steps 1, K4_J, K_NONE
         +idle 4
 }
-!if AUTOWALK = 37 {             ; down the hatch
-        +to_basement
-        +idle 1
-}
-!if AUTOWALK = 38 {             ; down, over to (23,8) beside Voss, T
-        +to_basement
-        +steps 15, K_NONE, K5_L
+!macro tunnels {                ; from (3,9) to (35,13), beside the bolted door
+        +steps 4, K_NONE, K5_L
+        +steps 5, K4_I, K_NONE
+        +steps 7, K_NONE, K5_L
         +steps 3, K4_K, K_NONE
+        +steps 6, K_NONE, K5_L
+        +steps 4, K4_I, K_NONE
+        +steps 6, K_NONE, K5_L
+        +steps 3, K4_K, K_NONE
+        +steps 7, K_NONE, K5_L
+        +steps 4, K4_K, K_NONE
+        +steps 3, K4_J, K_NONE
+        +steps 3, K4_K, K_NONE
+        +steps 5, K_NONE, K5_L
+}
+!macro core_to_voss {           ; from (11,11), T beside him
+        +steps 9, K_NONE, K5_L
+        +steps 2, K4_I, K_NONE
+        +steps 1, K_NONE, K5_L
         +press 2, 2, K2_T
         +idle 1
 }
-!if AUTOWALK = 39 {             ; down, then back up the stairs
-        +to_basement
+!macro cellar_to_voss {         ; from (9,4), knowing KNOCK: Rook shifts the grate, the tunnels, the knock
+        +press 2, 1, K1_4
+        +idle 4
+        +steps 1, K4_K, K_NONE
+        +steps 10, K_NONE, K5_L
+        +use
         +steps 1, K4_I, K_NONE
+        +idle 4
+        +tunnels
+        +use
+        +steps 1, K_NONE, K5_L
+        +idle 4
+        +core_to_voss
+}
+!if AUTOWALK = 37 {             ; down the hatch
+        +to_cellar
+        +idle 1
+}
+!if AUTOWALK = 38 {             ; START_ROOM: under the dome, at the door: over to Voss, T
+        +idle 4
+        +core_to_voss
+}
+!if AUTOWALK = 39 {             ; down, then back up the stairs
+        +to_cellar
+        +steps 1, K4_J, K_NONE
         +idle 1
 }
 !if AUTOWALK = 62 {             ; START_ROOM: beside the hatch. Dials opens it, then Left stays held; then Down
@@ -755,6 +788,34 @@ walk_script
         +idle 4
         +use
 }
+; the way to Voss (tests/test_way_to_voss.py; START_ROOM)
+!if AUTOWALK = 76 {             ; below the grate: Dials, then Rook; through the tunnels; Dials at the door, twice
+        +idle 4
+        +press 2, 7, K7_2
+        +idle 4
+        +use
+        +press 2, 1, K1_4
+        +idle 4
+        +use
+        +steps 1, K4_I, K_NONE
+        +idle 4
+        +tunnels
+        +press 2, 7, K7_2
+        +idle 4
+        +uses 2
+}
+!if AUTOWALK = 77 {             ; at the door: the knock, a step away and back, through, back, a step away
+        +idle 4
+        +use
+        +steps 1, K4_J, K_NONE
+        +steps 1, K_NONE, K5_L
+        +steps 1, K_NONE, K5_L
+        +idle 4
+        +steps 1, K4_J, K_NONE
+        +idle 4
+        +steps 1, K4_J, K_NONE
+        +idle 1
+}
 !if AUTOWALK = 40 {             ; tests/test_ending.py: Dials finds the tap on the way, then down to Voss, T
         +into_yard
         +to_valve
@@ -763,21 +824,15 @@ walk_script
         +use
         +steps 1, K4_J, K_NONE
         +idle 4
-        +steps 15, K_NONE, K5_L
-        +steps 3, K4_K, K_NONE
-        +press 2, 2, K2_T
-        +idle 1
+        +cellar_to_voss
 }
-!if AUTOWALK = 41 {             ; tests/test_restart.py: to the test road and back, AUTOWALK 38, then (in the
+!if AUTOWALK = 41 {             ; tests/test_restart.py: to the test road and back, to Voss, then (in the
         +steps 1, K4_J, K_NONE  ; new game) 2 steps up
         +idle 4
         +steps 1, K4_J, K_NONE
         +idle 4
-        +to_basement
-        +steps 15, K_NONE, K5_L
-        +steps 3, K4_K, K_NONE
-        +press 2, 2, K2_T
-        +idle 1
+        +to_cellar
+        +cellar_to_voss
         +steps 2, K4_I, K_NONE
         +idle 1
 }

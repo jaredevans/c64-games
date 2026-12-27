@@ -2,9 +2,7 @@
 
 A step onto a way's cell takes the squad to the cell it leads to: the camera is pinned there, the screen on
 show is the room, the leader sprite stands on the leader's cell, the status line names the room and there is
-no radiation. In a room the squad walks with the camera still (the sprite glides), T next to Voss opens his
-conversation (a figure on the map, not a townsperson sprite), and leaving it puts the squad back where it
-was. After a way nobody walks on until the direction key is released, so holding it never leads back."""
+no radiation. (Walking and talking in a room: tests/test_way_to_voss.py.) After a way nobody walks on until the direction key is released, so holding it never leads back."""
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -60,27 +58,21 @@ def check_view(st, p, where):
 
 
 def main():
-    base = room(TOWN, 'BASEMENT')
+    base = room(TOWN, 'CELLAR')
     hatch, down, descend = way(TOWN, 0, base)
     stairs, up, climb = way(TOWN, base, 0)
     with ThreadPoolExecutor(5) as pool:
-        there, voss, back, held, shed = [j.result() for j in (
-            pool.submit(run, 37, KNOW_HATCH=1), pool.submit(run, 38, KNOW_HATCH=1, TYPESCRIPT=12), pool.submit(run, 39, KNOW_HATCH=1),
+        there, back, held, shed = [j.result() for j in (
+            pool.submit(run, 37, KNOW_HATCH=1), pool.submit(run, 39, KNOW_HATCH=1),
             pool.submit(run, 62, **YARD), pool.submit(run, 63, ROAD, START_PLACE=1, START_ROOM=0, START_X=29, START_Y=40))]
     check = vice.check
 
     st = there
     check(st['at'] == down and st['cur_room'] == base and st['cam'] == (0, 48), f"down the hatch: at {st['at']} == {down}, camera pinned at {st['cam']}")
-    check_view(st, TOWN, 'basement')
-    check(st['scr'][:27] == vice.scr('CINDERHILL - BASEMENT'.ljust(27)), f"status line: {st['scr'][:27]!r}")
+    check_view(st, TOWN, 'cellar')
+    check(st['scr'][:27] == vice.scr('CINDERHILL - CELLAR'.ljust(27)), f"status line: {st['scr'][:27]!r}")
     check(st['scr'][32:40] == bytes([TOWN['tiles']['METER_OFF']] * 8) and list(st['hp']) == [32] * 4, 'no radiation in there, nobody hurt')
     check(st['msg'] == vice.scr(descend.upper().ljust(40)), f"message: {st['msg']!r}")
-
-    st = voss                       # to Voss (15 right, 3 down: the camera stays), T, ask NAME, leave
-    check(st['cam'] == (0, 48) and st['at'] == (down[0] + 15, down[1] + 3), f"walking in a room moves the sprite, not the camera: at {st['at']}")
-    check(st['met'][7] == 1 and st['talk_person'] == 7 and st['game_mode'] == 0, f"talked to Voss and left (met {list(st['met'])}, mode {st['game_mode']})")
-    check_view(st, TOWN, 'back from Voss')
-    check(st['msg'] == vice.scr('YOU LEAVE VOSS.'.ljust(40)), f"message: {st['msg']!r}")
 
     st = back
     check(st['at'] == up and st['cur_room'] == 0 and st['cam'] == (up[0] - 19, 0), f"up the stairs: at {st['at']} == {up}, camera {st['cam']}")

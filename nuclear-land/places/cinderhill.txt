@@ -13,12 +13,22 @@ cast p PIP colour 7 shape kid portrait Pip
 cast c MAYOR CORWIN colour 15 shape adult portrait Silas-Corwin
 cast v VOSS tiles VOSS_BODY VOSS_HEAD portrait Abel-Voss
 
-; down the hatch and back up
-room BASEMENT BASEMENT
-way 34 4 to BASEMENT 8 5
+; down the hatch, and on to Voss
+room CELLAR CELLAR
+room TUNNELS OLD TUNNELS
+room CORE UNDER THE DOME
+way 34 4 to CELLAR 9 4
   say the squad climbs down into the dark.
-way BASEMENT 8 4 to 35 4
+way CELLAR 8 4 to 35 4
   say the squad climbs back up into the yard.
+way CELLAR 19 4 to TUNNELS 3 9
+  say the squad crawls in behind the pipes.
+way TUNNELS 2 9 to CELLAR 19 5
+  say the squad crawls back to the cellar.
+way TUNNELS 36 13 to CORE 11 11
+  say the squad steps through the door.
+way CORE 10 11 to TUNNELS 35 13
+  say the squad goes back into the tunnels.
 
 ; Voss's house, on Market Row, and the town hall: both stand open
 room HOUSE VOSS'S HOUSE
@@ -48,7 +58,7 @@ use VESNA person b
 use DIALS beside VALVE
   learn TAPPED
   say dials: someone tapped the coolant line!
-; the way down to Voss: Pip's word for it, or Dials doesn't know to look
+; the way down: Pip's word for it, or Dials doesn't know to look
 use DIALS beside HATCH needs HATCH
   become HATCH_OPEN
   say dials forces the hatch. stairs go down.
@@ -77,6 +87,17 @@ use MAREN beside DRUM
   learn DRUMS
   say maren: warm drums. it's reactor water.
   again still warm. this week's water.
+; from the cellar on to Voss: the grate behind the pipes, and the door he bolted
+use ROOK beside GRATE
+  become TUNNEL
+  say rook shifts a grate behind the pipes.
+  again the way behind the pipes is open.
+use ANY beside BOLTED needs KNOCK
+  become UNBOLTED
+  set OPENED
+  say two knocks, then three. bolts slide.
+  else something moves inside. then silence.
+  again the door stands open.
 
 ; finds: a word each. Anyone else is told whose it is.
 find GAUGE at 7 16 by DIALS
@@ -102,6 +123,14 @@ find KNOCK in HOUSE at 15 4 by VESNA
   say a note: knock two, then three.
   again two, then three. remember it.
 
+; the banging: someone at a stuck valve. The nearest zone comes first.
+hear in TUNNELS 30 10 36 13 until flag OPENED
+  say clang! it comes from behind that door.
+hear in TUNNELS 20 1 37 16 until flag OPENED
+  say clang. clang. closer now.
+hear in TUNNELS 2 1 19 16 until flag OPENED
+  say a dull clang, somewhere far off.
+
 ; one particular thing
 look at 16 11
   ROOK on the latch. nobody's been home.
@@ -114,6 +143,12 @@ look at 40 40
   DIALS good lock. too good for grain.
   MAREN who locks food from the hungry?
   ROOK fresh wheel marks at the door.
+look in TUNNELS at 15 14
+  ALL caved in. no way through.
+look in TUNNELS at 25 14
+  ALL caved in. no way through.
+look in TUNNELS at 30 3
+  ALL caved in. no way through.
 look at 52 41
   ALL smells of wet earth and beans.
 look at 29 25
@@ -155,6 +190,26 @@ kind BED
   DIALS those springs are shot.
   MAREN not slept in for weeks.
   ROOK nothing under it. i looked.
+kind GRATE
+  VESNA there's a draught here. rook?
+  DIALS pipes go in. so could we. rook?
+  MAREN the air in there is warm. rook?
+  ROOK that's a way through.
+kind BOLTED
+  VESNA they'd want a sign from a friend.
+  DIALS barred inside. i can't force it.
+  MAREN someone in there is scared.
+  ROOK boots go in. none come out.
+kind LAMP
+  VESNA a light down here. at last.
+  DIALS work lamp. reactor issue.
+  MAREN still warm. someone's been here.
+  ROOK trimmed wick. used every night.
+kind TINS
+  VESNA fresh tins. so who's eating?
+  DIALS opened with a wrench. messy.
+  MAREN this week's. someone lives here.
+  ROOK still wet. not a day old.
 kind SHELF
   VESNA somebody took what they wanted.
   DIALS jars of screws, sorted. nice.

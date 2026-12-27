@@ -52,6 +52,9 @@ def broken(why, old, new, word, line=None, also=()):
 def main():
     p = make_place.build('cinderhill')
     t = p['tiles']
+
+    def row(key, y):
+        return make_place.rows_of([r['key'] for r in p['rooms']].index(key) + 1) + y
     got = [(s['member'], s['how'], s['what'], s['needs'], s['once'], s['learn'], s['set'], s['cells'], s['say'], s['again'])
            for s in p['spots']]
     want = [
@@ -66,9 +69,13 @@ def main():
         ('ROOK', 'beside', ['PLANK', 'GAP'], ['TRACKS'], False, None, None, [(43, 40, t['GAP'])],
          'rook pulls a loose board. a way in.', 'the loose board hangs open.'),
         ('DIALS', 'beside', ['DESK', 'DESK_OPEN'], [], False, 'LEDGER', None,
-         [(x, make_place.rows_of([r['key'] for r in p['rooms']].index('HALL') + 1) + 6, t['DESK_OPEN']) for x in (19, 20, 21)],
+         [(x, row('HALL', 6), t['DESK_OPEN']) for x in (19, 20, 21)],
          'dials: a ledger. forty barrels a week!', 'the desk drawer hangs open.'),
         ('MAREN', 'beside', ['DRUM'], [], False, 'DRUMS', None, [], "maren: warm drums. it's reactor water.", "still warm. this week's water."),
+        ('ROOK', 'beside', ['GRATE', 'TUNNEL'], [], False, None, None, [(19, row('CELLAR', 4), t['TUNNEL'])],
+         'rook shifts a grate behind the pipes.', 'the way behind the pipes is open.'),
+        ('ANY', 'beside', ['BOLTED', 'UNBOLTED'], ['KNOCK'], False, None, 'OPENED', [(36, row('TUNNELS', 13), t['UNBOLTED'])],
+         'two knocks, then three. bolts slide.', 'the door stands open.'),
     ]
     for g, w in zip(got, want, strict=True):
         check(g == w, f'spot: {w[0]} {w[1]} {" ".join(w[2])}' + ('' if g == w else f': {g}'))
@@ -76,7 +83,7 @@ def main():
     check(kw[:3] == ['NAME', 'JOB', 'CINDERHILL'] and len(kw) == 16 + 35 and kw[16:18] == ['REACTOR', 'VOSS'],
           'shared words have ids 0-15, Cinderhill\'s own 16 and up')
     check([kw[i] for i in p['known_ids']] == ['NAME', 'JOB', 'REACTOR', 'VOSS'], 'known on arrival: NAME JOB REACTOR VOSS')
-    check(p['flags'] == ['TREATED'], 'one named flag')
+    check(p['flags'] == ['TREATED', 'OPENED'], 'two named flags')
     e = p['ending']
     check((e['who'], e['topic'], e['proofs'], e['need']) == ('v', 'CORWIN', ['CARTS', 'BARRELS', 'TRACKS', 'TAPPED', 'DRUMS', 'LEDGER'], 2), 'the ending')
     check([c['letter'] for c in p['cast']] == list('hbtjopcv') and p['cast'][7]['tiles'] == ['VOSS_BODY', 'VOSS_HEAD'], 'the cast')
@@ -88,7 +95,7 @@ def main():
     broken('someone who is not in the cast', 'person j once', 'person z once', 'person z')
     broken('an unknown squad member', 'use ROOK beside RUTS_H', 'use BROOK beside RUTS_H', 'VESNA')
     broken('a word nobody can find', 'needs HATCH', 'needs HATCHET', 'HATCHET')
-    broken('a flag nobody sets', 'needs HATCH', 'needs flag OPENED', 'OPENED')
+    broken('a flag nobody sets', 'needs HATCH', 'needs flag UNSET', 'UNSET')
     broken('a 41-letter message', 'say rook: cart tracks lead to the storehouse', 'say ' + 'x' * 41, '41')
     broken('an 11-letter title', 'title CINDERHILL', 'title CINDERHILLS', 'CINDERHILLS')
     broken('9 in the cast', 'cast v VOSS', 'cast w WALT colour 1\ncast v VOSS', '8 cast', line=15)
@@ -103,13 +110,13 @@ def main():
     broken('an unknown line', 'learn TRACKS', 'teach TRACKS', 'teach')
 
     # rooms and ways
-    down = 'way 34 4 to BASEMENT 8 5\n'
-    broken('a 15-letter room name', 'room BASEMENT BASEMENT', 'room BASEMENT BASEMENT UNDERNEATH', '14')
-    broken('a room without a map', 'room BASEMENT BASEMENT', 'room BASEMENT BASEMENT\nroom ATTIC ATTIC', 'cinderhill-attic.txt', line=False)
-    broken('nine rooms', 'room BASEMENT BASEMENT', 'room BASEMENT BASEMENT' + ''.join(f'\nroom R{c} ROOM' for c in 'ABCDEFGH'), '8 rooms', line=False)
-    broken('a way from nowhere', down, 'way ATTIC 8 4 to BASEMENT 8 5\n', 'ATTIC')
+    down = 'way 34 4 to CELLAR 9 4\n'
+    broken('a 15-letter room name', 'room CELLAR CELLAR', 'room CELLAR CELLAR UNDERNEATH', '14')
+    broken('a room without a map', 'room CELLAR CELLAR', 'room CELLAR CELLAR\nroom ATTIC ATTIC', 'cinderhill-attic.txt', line=False)
+    broken('nine rooms', 'room CELLAR CELLAR', 'room CELLAR CELLAR' + ''.join(f'\nroom R{c} ROOM' for c in 'ABCDEFGH'), '8 rooms', line=False)
+    broken('a way from nowhere', down, 'way ATTIC 8 4 to CELLAR 9 4\n', 'ATTIC')
     broken('a way to nowhere', down, 'way 34 4 to ATTIC 8 5\n', 'ATTIC')
-    broken('a way out of a wall', down, 'way 40 40 to BASEMENT 8 5\n', 'never opens')
+    broken('a way out of a wall', down, 'way 40 40 to CELLAR 9 4\n', 'never opens')
     for why, to, word in (('a wall', '40 40', 'stand'), ('a hot spot', '7 5', 'hot'), ("Corwin's place", '31 40', 'CORWIN'),
                           ("Pip's round", '10 24', 'PIP'), ('another way', '34 4', 'a way too'), ('off the map', '64 5', 'off the map')):
         broken(f'a way into {why}', down, f'way 21 24 to {to}\n  say x\n' + down, word, line=False)
@@ -118,25 +125,25 @@ def main():
     for why, old, new, word in (('17 rows', '\n', None, '18 rows'), ('an open edge', '\nXXXXXXX#', '\nfXXXXXX#', 'column 0'),
                                 ('a 41st column', '\nXXXXXXX#', '\nXXXXXXXX#', '40')):
         with tempfile.TemporaryDirectory() as td:
-            f = copy_root(td) / 'maps' / 'cinderhill-basement.txt'
+            f = copy_root(td) / 'maps' / 'cinderhill-cellar.txt'
             text = f.read_text()
             f.write_text(text[text.index('\n') + 1:] if new is None else text.replace(old, new, 1))
             try:
                 make_place.load('cinderhill', Path(td))
             except ValueError as e:
-                check(word in str(e) and 'cinderhill-basement' in str(e), f'refused: a room with {why} ({e})')
+                check(word in str(e) and 'cinderhill-cellar' in str(e), f'refused: a room with {why} ({e})')
             else:
                 check(False, f'refused: a room with {why}')
 
     # things in rooms
     rook = 'use ROOK beside RUTS_H RUTS_V\n'
-    hear = 'hear in BASEMENT 7 3 9 5\n  say x\n'
+    hear = 'hear in CELLAR 7 3 9 5\n  say x\n'
     broken('a look in an unknown room', 'look at 52 41', 'look in ATTIC at 5 5', 'ATTIC')
-    broken('a look off its room', 'look at 52 41', 'look in BASEMENT at 40 5', 'off the map')
-    broken('a tile to change in the town and in a room', '  learn TRACKS', '  learn TRACKS\n  become ROAD', 'BASEMENT', line=False,
+    broken('a look off its room', 'look at 52 41', 'look in CELLAR at 40 5', 'off the map')
+    broken('a tile to change in the town and in a room', '  learn TRACKS', '  learn TRACKS\n  become ROAD', 'CELLAR', line=False,
            also=('use ROOK beside RUTS_H RUTS_V', 'use ROOK beside BARREL'))
     broken('else without needs', rook, rook + '  else x\n', 'needs', line=False)
-    broken('a sound outside its room', rook, 'hear in BASEMENT 7 3 40 5\n  say x\n' + rook, 'off the map')
+    broken('a sound outside its room', rook, 'hear in CELLAR 7 3 40 5\n  say x\n' + rook, 'off the map')
     broken('a sound in an unknown room', rook, 'hear in ATTIC 7 3 9 5\n  say x\n' + rook, 'ATTIC')
     broken('a sound until something nobody finds', rook, 'hear 7 3 9 5 until FOREVER\n  say x\n' + rook, 'FOREVER')
     broken('17 sounds', rook, hear * 17 + rook, '16 sounds', line=False)

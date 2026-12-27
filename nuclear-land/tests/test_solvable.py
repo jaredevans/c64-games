@@ -65,8 +65,11 @@ def main():
     broken('the gate stays shut', ['DIALS beside HATCH', 'VOSS'],
            (place, '  open GATE\n', ''))
 
-    broken('no stairs up from the basement', ['BASEMENT 8 5', 'no way back'],
-           (place, 'way BASEMENT 8 4 to 35 4\n  say the squad climbs back up into the yard.\n', ''))
+    broken("nobody finds the note in Voss's house", ['KNOCK'], (place, 'find KNOCK', 'look'), (place, ' by VESNA\n  say a note: knock two, then three.\n  again', '\n  ALL'))
+    broken('the note is behind the door it opens', ['ANY beside BOLTED', 'needs KNOCK', 'VOSS (nobody'], (place, 'find KNOCK in HOUSE at 15 4', 'find KNOCK in CORE at 25 8'))
+    broken('nobody can shift the grate', ['VOSS (nobody'], (place, '  become TUNNEL\n', ''), (place, 'way CELLAR 19 4 to TUNNELS 3 9\n  say the squad crawls in behind the pipes.\n', ''))
+    broken('no stairs up from the cellar', ['CELLAR 9 4', 'no way back'],
+           (place, 'way CELLAR 8 4 to 35 4\n  say the squad climbs back up into the yard.\n', ''))
 
     text = (NL / place).read_text()
     bolt = text[text.index('find BOLT'):text.index('find BISCUIT')]
