@@ -169,7 +169,7 @@ hud_rows
 hud_col_tbl !byte 0, 10, 20, 30
 bar_glyph   !byte G_BAR0, G_BAR1, G_BAR2, G_BAR3, G_BAR4
 hud_sick    !scr "sick    "
-hud_hint    !scr "1-4 leader  t talk  u use skill         "
+hud_hint    !scr "1-4 leader  t talk  u look around       "
 hud_m       !byte 0
 hud_c       !byte 0
 hud_k       !byte 0

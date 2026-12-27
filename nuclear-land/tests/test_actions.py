@@ -24,6 +24,7 @@ def main():
     vice.check(lead[0] == 1, f'leader = Dials: {lead[0]}')
     vice.check(a == b, 'squad strip identical in both screen buffers')
     vice.check(a[80:120] == vice.scr('DIALS: NOTHING TO SEE HERE.'.ljust(40)), f'message line: {a[80:120]!r}')
+    vice.check(a[120:160] == vice.scr('1-4 LEADER  T TALK  U LOOK AROUND'.ljust(40)), 'the key line')
     bars = [a[40 + 10 * m + 1:40 + 10 * m + 9] for m in range(4)]
     vice.check(all(bar == bytes([lab['G_BAR4']] * 8) for bar in bars), 'all four health bars full')
     vice.check(a[0:40] == vice.scr(' VESNA    >DIALS     MAREN     ROOK     '), f'names row, Dials marked: {a[0:40]!r}')
