@@ -130,7 +130,7 @@ answer and, for a secret, the find it `needs` and what the person says until the
 `tests/talksim.py` holds the same conversation rules in Python, and the talking-screen tests compare
 the game against it.
 
-**Dead ends.** `python3 tools/solve_place.py` plays every location on paper and lists what can be found, in
+**Dead ends.** `python3 tools/solve_place.py` plays all the locations on paper and lists what can be found, in
 an order that works. If something can never be reached, it says what. The tests run it too.
 
 ## Tests

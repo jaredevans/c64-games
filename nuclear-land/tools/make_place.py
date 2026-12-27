@@ -15,7 +15,8 @@ places/<name>.txt (';' starts a comment):
   use ROOK on RUTS_H RUTS_V           what U does for this leader: on a tile, beside a tile (up to
   use DIALS beside HATCH needs HATCH    three) or next to 'person <letter>'. 'needs' as in a dialogue
   use MAREN person j once               script. 'once': no spot any more after the first use
-    learn TRACKS                        a word joins the Known list
+    learn TRACKS                        a word joins the Known list (of several uses in one spot, U makes
+                                        the first new one that is open)
     set TREATED                         a flag is set
     open GATE                           every such tile becomes the (passable) tile below it
     become HATCH_OPEN                   the tile used becomes this one, everywhere on the map
@@ -45,6 +46,7 @@ HOWS = ['person', 'beside', 'on']
 SHARED_N = 16                   # word ids 0-15 are shared
 MAX_LOCAL, MAX_FLAGS, MAX_SPOTS, MAX_CAST, MAX_PLACES = 48, 64, 16, 8, 8
 MAX_KNOWN, MAX_PROOFS = 16, 8
+MAX_CELLS = 85                  # map cells one spot changes (spots.asm: 3 bytes each, one-byte index)
 TITLE_W, MSG_W = 10, 40
 MAP_LINES = ('person', 'wander', 'place', 'exit')
 
@@ -282,6 +284,8 @@ def load(name, root=NL, extra_meta=()):
                 s['cells'].append((x, y, codes[s['become']]))
         if (s['open'] or s['become']) and not s['cells']:
             bad(s['line'], 'nothing on the map to change')
+        if len(s['cells']) > MAX_CELLS:
+            bad(s['line'], f"changes {len(s['cells'])} cells of the map, at most {MAX_CELLS}")
         if s['become'] and s['become'] not in s['what']:
             s['what'].append(s['become'])       # still the same spot once it is done
 

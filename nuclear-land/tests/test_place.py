@@ -34,6 +34,9 @@ def broken(why, old, new, word, line=None, also=()):
         text = f.read_text()
         assert text.count(old) == 1, (why, old)
         text = text.replace(old, new)
+        if also:
+            assert text.count(also[0]) == 1, (why, also)
+            text = text.replace(*also)
         f.write_text(text)
         if line is None:            # the line that changed
             line = text[:text.index(new)].count('\n') + 1 + new[:len(new) - len(new.lstrip('\n'))].count('\n')
@@ -89,6 +92,8 @@ def main():
     broken('an ending on a topic that does not exist', 'after v CORWIN', 'after v MONEY', 'MONEY')
     broken('something to open that is not on the map', 'open GATE', 'open HATCH_OPEN', 'nothing on the map',
            line=next(s['line'] for s in p['spots']))
+    broken('a spot that changes 86 cells or more', 'learn TRACKS', 'learn TRACKS\n  become ROAD_CRACK', '85', line=False,
+           also=('use ROOK on RUTS_H RUTS_V', 'use ROOK on ROAD'))
     broken('an unknown line', 'learn TRACKS', 'teach TRACKS', 'teach')
 
     # exits are checked with every location at hand

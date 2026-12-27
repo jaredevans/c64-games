@@ -6,19 +6,27 @@
 ; spot has a flag of its own that says it is done: from then on it only says so, or, if it works
 ; 'once', it is no spot any more.
 
-; spot_use: the leader uses the first spot here that is theirs and open, in the file's order. C=1 if
-; there was one (its message is on the message line), C=0 if not.
+; spot_use: the leader uses the first spot here that is theirs, open and not done yet, in the file's
+; order; without one, the first that is done says so again. C=1 if there was one (its message is on the
+; message line), C=0 if not.
 !zone spot_use
 spot_use
-        ldx #0
+        lda #0
+        sta sp_old
+.pass   ldx #0
 .spot   cpx spot_n
-        bcs .none
+        bcs .end
         stx sp_i
         lda spot_member,x
         cmp leader
         bne .next
         jsr spot_is_done
-        bcc +
+        lda #0
+        rol
+        cmp sp_old              ; new spots in the first pass, done ones in the second
+        bne .next
+        tax
+        beq +
         ldx sp_i
         lda spot_once,x
         bne .next
@@ -27,9 +35,8 @@ spot_use
         jsr spot_here
         bcc .next
         ldx sp_i
-        jsr spot_is_done
-        ldx sp_i
-        bcs .again
+        lda sp_old
+        bne .again
         jsr spot_apply
         ldx sp_i
         lda spot_say_lo,x
@@ -47,6 +54,10 @@ spot_use
 .next   ldx sp_i
         inx
         bne .spot
+.end    lda sp_old
+        bne .none
+        inc sp_old
+        bne .pass
 .none   clc
         rts
 
@@ -194,5 +205,6 @@ spots_reapply
 .out    rts
 
 sp_i    !byte 0
+sp_old  !byte 0                 ; spot_use's pass: 0 new spots, 1 done ones
 sp_y    !byte 0
 sp_cast !byte 0

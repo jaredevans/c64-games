@@ -695,6 +695,16 @@ walk_script
         +idle 1
 }
 }
+!if AUTOWALK >= 53 & AUTOWALK <= 55 {   ; tests/test_skills.py: U one, two or three times where the squad starts
+        +idle 4
+        +use
+!if AUTOWALK >= 54 {
+        +use
+}
+!if AUTOWALK = 55 {
+        +use
+}
+}
 !if AUTOWALK = 21 {             ; tests/test_talk_leave.py: AUTOWALK=18 without the T
         +to_hesper
         +press 2, 7, K7_2

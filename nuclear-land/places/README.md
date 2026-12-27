@@ -31,9 +31,10 @@ Say the new location is called `reservoir`.
 6. Add the name to **`places/list.txt`**.
 7. `python3 tools/build_game.py` builds the game and its disk. Mistakes are reported with the file and, in a
    place file, the line.
-8. `python3 tools/solve_place.py reservoir` plays the location on paper: it lists what can be found, in an
-   order that works, or says which topic, skill spot or person can never be reached. The tests do this for
-   every location in `list.txt`.
+8. `python3 tools/solve_place.py` plays all the locations in `list.txt` on paper, starting in the first and
+   going through the exits. It lists what can be found, in an order that works, or says which location,
+   topic, skill spot or person can never be reached, or which exit has no way back. The tests do this too.
+   With a name (`solve_place.py reservoir`) it plays that location alone.
 
 ## What the squad takes along
 
@@ -51,6 +52,7 @@ have something learned in one place matter in another.
 | People with a sprite | 7 |
 | Cast, figures on the map included | 8 |
 | Skill spots | 16 |
+| Map cells that one skill spot changes | 85 |
 | Exits | 8 |
 | Named areas | 16 |
 | Words of its own | 48 |

@@ -8,8 +8,10 @@
   the hatch is forced open on the map and the screen. U again: it stands open.
 - Maren next to Jory: the fever is treated (the TREATED flag) and Jory answers;
   Maren's squad treatment is untouched, and U next to a treated Jory treats the squad as before.
+- Two finds in one spot: U makes the second once the first is made, and then repeats itself.
 Each script ends idle, so the state read after it is settled."""
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -131,6 +133,21 @@ def main():
     vice.check(heals[0] == 1, f'U again next to a treated Jory treats the squad (heals {heals[0]})')
     vice.check(mode[0] == 1 and who[0] == 3 and asked[0] & 1 and not any(held),
                f'talking to Jory: NAME answered (asked {asked[0]:#04x}), nothing held back')
+
+    # two finds in one spot (the test road's): each U makes the next one, then only the old news is left
+    road = make_place.load('testroad')
+    def u(n):
+        prg = vice.build({'AUTOWALK': 52 + n, 'START_PLACE': 1}, extra_places=('testroad',))
+        lab = vice.labels(prg)
+        msg, flags = vice.memread(prg, MSG, 40, wait_s=WAIT, extra_reads=[(WAIT, lab['loc_flags'], 1)])
+        return msg, flags[0]
+    with ThreadPoolExecutor(3) as pool:
+        got = list(pool.map(u, (1, 2, 3)))
+    first, second = 1 << len(road['flags']), 2 << len(road['flags'])
+    want = [('vesna finds an old tollgate.', first), ('vesna finds a coin under it.', first | second | 1),
+            ('just the old tollgate.', first | second | 1)]
+    for n, (g, (text, flags)) in enumerate(zip(got, want), 1):
+        vice.check(g == (line(text), flags), f'two finds in one spot, U number {n}: {g}')
 
 
 if __name__ == '__main__':

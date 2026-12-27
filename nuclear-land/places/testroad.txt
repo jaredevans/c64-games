@@ -9,5 +9,13 @@ cast x NOBODY colour 1
 cast y NOBODY colour 1
 cast z NOBODY colour 1
 cast k KEEPER colour 7 shape adult portrait Pip
+; two finds in one spot, the second open once the first is made (tests/test_skills.py)
+use VESNA on ROAD
+  learn TOLLGATE
+  say vesna finds an old tollgate.
+  again just the old tollgate.
+use VESNA on ROAD needs TOLLGATE
+  set PAID
+  say vesna finds a coin under it.
 person k 30 18
 exit 25 19 25 19 cinderhill 6 41

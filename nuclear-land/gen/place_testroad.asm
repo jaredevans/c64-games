@@ -11,7 +11,7 @@
 * = loc_words
         !word t_words
 * = loc_word_n
-        !byte 2
+        !byte 3
 * = loc_title_len
         !byte 8, 20, 5, 19, 20, 18, 15, 1, 4
 * = loc_arrive
@@ -89,7 +89,43 @@
 * = exit_ay
         !byte 41
 * = spot_n
-        !byte 0
+        !byte 2
+* = spot_member
+        !byte 0, 0
+* = spot_how
+        !byte 2, 2
+* = spot_what0
+        !byte 67, 67
+* = spot_need0
+        !byte 255, 18
+* = spot_what1
+        !byte 255, 255
+* = spot_need1
+        !byte 255, 255
+* = spot_what2
+        !byte 255, 255
+* = spot_need2
+        !byte 255, 255
+* = spot_once
+        !byte 0, 0
+* = spot_done
+        !byte 1, 2
+* = spot_learn
+        !byte 18, 255
+* = spot_set
+        !byte 255, 0
+* = spot_cells_lo
+        !byte <t_cells0, <t_cells1
+* = spot_cells_hi
+        !byte >t_cells0, >t_cells1
+* = spot_say_lo
+        !byte <t_say0, <t_say1
+* = spot_say_hi
+        !byte >t_say0, >t_say1
+* = spot_again_lo
+        !byte <t_again0, <t_again1
+* = spot_again_hi
+        !byte >t_again0, >t_again1
 * = end_cast
         !byte 255
 * = loc_data
@@ -101,9 +137,16 @@ t_cast0 !byte 14, 15, 2, 15, 4, 25, 0
 t_cast1 !byte 14, 15, 2, 15, 4, 25, 0
 t_cast2 !byte 14, 15, 2, 15, 4, 25, 0
 t_cast3 !byte 11, 5, 5, 16, 5, 18, 0
+t_cells0 !byte 255
+t_cells1 !byte 255
+t_say0 !byte 22, 5, 19, 14, 1, 32, 6, 9, 14, 4, 19, 32, 1, 14, 32, 15, 12, 4, 32, 20, 15, 12, 12, 7, 1, 20, 5, 46, 0
+t_say1 !byte 22, 5, 19, 14, 1, 32, 6, 9, 14, 4, 19, 32, 1, 32, 3, 15, 9, 14, 32, 21, 14, 4, 5, 18, 32, 9, 20, 46, 0
+t_again0 !byte 10, 21, 19, 20, 32, 20, 8, 5, 32, 15, 12, 4, 32, 20, 15, 12, 12, 7, 1, 20, 5, 46, 0
+t_again1 !byte 22, 5, 19, 14, 1, 32, 6, 9, 14, 4, 19, 32, 1, 32, 3, 15, 9, 14, 32, 21, 14, 4, 5, 18, 32, 9, 20, 46, 0
 t_words
         !byte 19, 9, 7, 14, 16, 15, 19, 20, 0, 0, 0, 0
         !byte 20, 15, 12, 12, 0, 0, 0, 0, 0, 0, 0, 0
+        !byte 20, 15, 12, 12, 7, 1, 20, 5, 0, 0, 0, 0
 !if * > LOC_END {
         !error "this location is too big for memory (LOC_END)"
 }

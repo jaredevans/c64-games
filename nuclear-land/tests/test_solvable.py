@@ -1,6 +1,7 @@
 """No location on the disk has a dead end (tools/solve_place.py): from what the squad knows on arriving, every
 topic can be answered, every skill spot used, everybody reached and the good ending got. And the solver
-notices when that isn't so: four broken copies of Cinderhill, each blamed on the right thing."""
+notices when that isn't so: broken copies, each blamed on the right thing. Locations are
+played together, since a word all of them share can be found in one and needed in another."""
 import shutil
 import sys
 import tempfile
@@ -18,18 +19,24 @@ def check(cond, msg):
         sys.exit(1)
 
 
-def broken(why, culprits, *changes):
-    """Cinderhill with these (file, old, new) changes can't be solved, and the solver names the culprits."""
+def copy(td, changes):
+    """The data files in a folder of their own, with these (file, old, new) changes."""
+    root = Path(td)
+    for d in ('places', 'maps', 'dialogue'):
+        shutil.copytree(NL / d, root / d)
+    for f, old, new in changes:
+        text = (root / f).read_text()
+        assert old in text, (f, old)
+        (root / f).write_text(text.replace(old, new))
+    return root
+
+
+def broken(why, culprits, *changes, names=('cinderhill',)):
+    """With these changes the locations can't be solved, and the solver names the culprits."""
     with tempfile.TemporaryDirectory() as td:
-        root = Path(td)
-        for d in ('places', 'maps', 'dialogue'):
-            shutil.copytree(NL / d, root / d)
-        for f, old, new in changes:
-            text = (root / f).read_text()
-            assert old in text, (why, old)
-            (root / f).write_text(text.replace(old, new))
+        root = copy(td, changes)
         try:
-            solve_place.solve('cinderhill', root)
+            solve_place.solve(names, root)
         except solve_place.Unsolvable as e:
             check(all(c in str(e) for c in culprits), f'{why}: {e}')
         else:
@@ -37,10 +44,9 @@ def broken(why, culprits, *changes):
 
 
 def main():
-    for name in make_place.place_list():
-        steps = solve_place.solve(name)
-        check(len(steps) > 0, f'{name}: solved in {len(steps)} finds')
-    steps = solve_place.solve('cinderhill')
+    steps = solve_place.solve()
+    check(len(steps) > 0, f"{' '.join(make_place.place_list())}: solved in {len(steps)} finds")
+    steps = solve_place.solve(['cinderhill'])
     text = '\n'.join(steps)
     for want in ('-> CARTS', '-> BARRELS', '-> TRACKS', '-> TAPPED', 'VOSS: CORWIN', 'the good ending'):
         check(want in text, f'cinderhill: {next(s for s in steps if want in s) if want in text else want}')
@@ -57,6 +63,19 @@ def main():
     broken('nobody says HATCH', ['HATCH'], (pip, 'HATCH', 'hatch'))
     broken('the gate stays shut', ['DIALS beside HATCH', 'VOSS'],
            (place, '  open GATE\n', ''))
+
+    # two locations: Pip's ROAD needs CINDERHILL, a shared word that only the keeper of the test road says
+    both = ('cinderhill', 'testroad')
+    there = (place, 'known REACTOR VOSS\n', 'known REACTOR VOSS\nexit 31 24 31 24 testroad 29 18\n')
+    road = (pip, 'topic GHOST', 'topic ROAD\n  needs CINDERHILL\n  say You came by the road, then.\ntopic GHOST')
+    with tempfile.TemporaryDirectory() as td:
+        steps = solve_place.solve(both, copy(td, (there, road)))
+        said, used = 'testroad: KEEPER: TOWN -> CINDERHILL', 'cinderhill: PIP: ROAD'
+        check(said in steps and used in steps[steps.index(said):], 'a shared word found on the road opens a topic in Cinderhill')
+    broken('without the road nobody says CINDERHILL', ['PIP: ROAD (needs CINDERHILL)'], road)
+    broken('nothing leads to the road', ['testroad (nobody can get there)'], names=both)
+    broken('no way back from the road', ['testroad 29 18', 'no way back'], there,
+           ('places/testroad.txt', 'exit 25 19 25 19 cinderhill 6 41\n', ''), names=both)
 
 
 if __name__ == '__main__':
