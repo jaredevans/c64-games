@@ -1,13 +1,12 @@
 ; Nuclear Land - talking-screen text: the C64's upper/lower-case font drawn into the bitmap
 ;
-; talk_font holds the 128 glyphs of the character ROM's upper/lower-case set (copied at boot) plus a
-; solid block (code BM_BLOCK) for the trust meter. Text is screen codes of that set: a-z 1-26,
+; talk_font holds the 128 glyphs of the character ROM's upper/lower-case set (copied at boot).
+; Text is screen codes of that set: a-z 1-26,
 ; A-Z 65-90, space and punctuation as-is (tools/make_dialogue.py writes the dialogue that way).
 ;
-; The panel right of the portrait: header rows 0-2 (name, role, trust meter), conversation rows
+; The panel right of the portrait: header rows 0-2 (name, role, holding back), conversation rows
 ; 4-18 (CONV_LINES lines, columns 16-39). When the conversation is full, each new line scrolls it up.
 
-BM_BLOCK   = 128
 PANEL_COL  = 16
 CONV_ROW   = 4
 CONV_LINES = 15
@@ -26,11 +25,6 @@ font_init
         bne -
         lda #$36
         sta $01
-        lda #$ff
-        ldx #7
--       sta talk_font + BM_BLOCK*8,x
-        dex
-        bpl -
         rts
 
 ; bm_at: point bm_ptr/bm_cptr at cell (bm_col, bm_row)
@@ -129,7 +123,7 @@ bm_pad
         jmp -
 +       rts
 
-; talk_header: name, role and the trust meter (rows 0-2 from column 16)
+; talk_header: name, role and whether the person holds something back (rows 0-2 from column 16)
 !zone talk_header
 talk_header
         ldy #DLG_NAME
@@ -148,44 +142,24 @@ talk_header
         sta bm_fg
         jsr bm_puts
         jsr bm_pad
-        lda #2                  ; "Trust " + meter + " " + tier word
+        lda #2                  ; "holding something back", or nothing
         jsr panel_row
         jsr bm_at
-        lda #<txt_trust
-        sta txt_ptr
-        lda #>txt_trust
-        sta txt_ptr+1
-        jsr bm_puts_here
-        lda #COL_YELLOW
-        sta bm_fg
-        ldx talk_person
-        lda trust,x
-        sta zp_row              ; tiers reached = trust + 1
-        ldx #0
--       lda #BM_BLOCK
-        cpx zp_row
-        beq +
-        bcc +
-        lda #'.'
-+       stx kd_i                ; meter cell index (bm_putc clobbers A, Y and zp_tmp)
-        jsr bm_putc
-        ldx kd_i
-        inx
-        cpx #4
-        bne -
-        lda #COL_LGREY
-        sta bm_fg
-        lda #' '
-        jsr bm_putc
-        ldx talk_person
-        lda trust,x
+        lda talk_person
+        asl
+        asl
         tax
-        lda tier_lo,x
+        lda held,x
+        ora held+1,x
+        ora held+2,x
+        ora held+3,x
+        beq +
+        lda #<txt_holding
         sta txt_ptr
-        lda tier_hi,x
+        lda #>txt_holding
         sta txt_ptr+1
         jsr bm_puts_here
-        jmp bm_pad
++       jmp bm_pad
 
 ; panel_row: bm_row = A, bm_col = PANEL_COL
 panel_row
@@ -438,13 +412,7 @@ talk_key
 ; ---- data ----
 bmrow_lo !for r, 0, 19 { !byte <(TALK_BITMAP + r*320) }
 bmrow_hi !for r, 0, 19 { !byte >(TALK_BITMAP + r*320) }
-txt_trust !byte 84, 18, 21, 19, 20, 32, 0                         ; "Trust "
-tier_lo  !byte <tier_0, <tier_1, <tier_2, <tier_3
-tier_hi  !byte >tier_0, >tier_1, >tier_2, >tier_3
-tier_0   !byte 87, 65, 82, 89, 0                                  ; WARY
-tier_1   !byte 71, 85, 65, 82, 68, 69, 68, 0                      ; GUARDED
-tier_2   !byte 79, 80, 69, 78, 0                                  ; OPEN
-tier_3   !byte 70, 82, 73, 69, 78, 68, 76, 89, 0                  ; FRIENDLY
+txt_holding !byte 8,15,12,4,9,14,7,32,19,15,13,5,20,8,9,14,7,32,2,1,3,11,0       ; "holding something back"
 conv_buf !fill 16, 0
 conv_lo  !for i, 0, CONV_LINES-1 { !byte <(conv_text + i*24) }
 conv_hi  !for i, 0, CONV_LINES-1 { !byte >(conv_text + i*24) }
@@ -455,4 +423,4 @@ conv_dirty !byte 0
 conv_j   !byte 0
 conv_col !fill CONV_LINES, 0
 conv_text !fill CONV_LINES*24, ' '
-talk_font !fill 128*8 + 8, 0
+talk_font !fill 128*8, 0

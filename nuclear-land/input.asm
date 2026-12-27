@@ -600,6 +600,11 @@ walk_script
         +press 2, 2, K2_T
         +idle 1
 }
+!if AUTOWALK = 49 {             ; tests/test_talk_rules.py: talk to Jory, untreated
+        +to_jory
+        +press 2, 2, K2_T
+        +idle 1
+}
 !if AUTOWALK = 36 {             ; Maren treats Jory
         +to_jory
         +use
@@ -650,18 +655,6 @@ walk_script
         +press 2, 2, K2_T
         +idle 1
         +steps 2, K4_I, K_NONE
-        +idle 1
-}
-!if AUTOWALK = 19 {             ; Maren leads
-        +to_hesper
-        +press 2, 1, K1_3
-        +idle 4
-        +press 2, 2, K2_T
-        +idle 1
-}
-!if AUTOWALK = 20 {             ; Vesna leads (first-meeting bonus)
-        +to_hesper
-        +press 2, 2, K2_T
         +idle 1
 }
 !if AUTOWALK = 21 {             ; tests/test_talk_leave.py: AUTOWALK=18 without the T

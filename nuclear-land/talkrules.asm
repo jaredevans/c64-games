@@ -1,33 +1,20 @@
-; Nuclear Land - conversation rules: keyword matching, trust tiers, the Known list
+; Nuclear Land - conversation rules: keyword matching, answers that need a find, the Known list
 ;
 ; Matching: a typed word hits a keyword if they are equal, or if both have 4+ letters and their
 ; first 4 agree (gen/dialogue.inc stores each keyword as its first 4 letters + its length).
-; Trust (0 Wary .. 3 Friendly, per person): below a topic's tier the person deflects and nothing
-; changes; the first real answer to a topic adds 1, plus 1 if a favoured member leads (max 3).
-; Vesna leading at the first meeting starts the person one tier higher. Answers reveal keywords,
-; which join the squad's Known list once.
+; A topic either answers at once or needs a find: up to three needs codes, any one of them met is
+; enough. Until then the person brushes the question off and is "holding something back" (held bit),
+; until it is asked again and answered (asked bit). Answers reveal keywords, which join the squad's
+; Known list once.
 
 KNOWN_MAX = 32
 
-; talk_meet: on entering - the first meeting sets the person's starting trust
-!zone talk_meet
+; talk_meet: on entering - this person has been met
 talk_meet
         ldx talk_person
-        lda met,x
-        bne .out
         lda #1
         sta met,x
-        ldy #DLG_START
-        lda (dlg_ptr),y
-        ldy leader              ; Vesna (0) leads: one tier higher
-        bne +
-        clc
-        adc #1
-+       cmp #4
-        bcc +
-        lda #3
-+       sta trust,x
-.out    rts
+        rts
 
 ; talk_ask: answer the word in input_buf/input_len
 !zone talk_ask
@@ -93,19 +80,19 @@ talk_ask
         inc zp_src+1
 ++      dex
         bne -
-+       ldy #TOPIC_TIER
-        lda (zp_src),y
-        ldx talk_person
-        cmp trust,x
-        beq .answer
-        bcc .answer
-        ldy #TOPIC_ELSE         ; not trusted enough: deflect
++       jsr topic_open
+        bcs .answer
+        ldy #TOPIC_ELSE         ; the find is missing: brush it off
         lda (zp_src),y
         sta txt_ptr
         iny
         lda (zp_src),y
         sta txt_ptr+1
-        jmp .print
+        jsr asked_bit
+        ora held,x
+        sta held,x
+        jsr .print
+        jmp talk_header
 .answer ldy #TOPIC_REVEAL       ; keep the reveal list; conv_lines doesn't touch zp_src, but be safe
         lda (zp_src),y
         sta tr_rev
@@ -121,30 +108,14 @@ talk_ask
         lda #COL_LGREY
         sta bm_fg
         jsr conv_lines
-        jsr asked_bit           ; first time: trust grows
-        and asked,x
-        bne .reveal
-        lda tr_bit
+        jsr asked_bit
         ora asked,x
         sta asked,x
-        ldx talk_person
-        lda trust,x
-        clc
-        adc #1
-        sta trust,x
-        ldy #DLG_FAVOUR
-        lda (dlg_ptr),y
-        ldy leader
-        and member_bit,y
-        beq +
-        inc trust,x
-+       lda trust,x
-        cmp #4
-        bcc +
-        lda #3
-        sta trust,x
-+
-.reveal ldy #0                  ; keywords the answer reveals join the Known list
+        lda tr_bit              ; no longer held back
+        eor #$ff
+        and held,x
+        sta held,x
+        ldy #0                  ; keywords the answer reveals join the Known list
 -       lda (tr_rev),y
         cmp #$ff
         beq .done
@@ -163,7 +134,64 @@ talk_ask
         sta bm_fg
         jmp conv_lines
 
-; asked_bit: X = byte of person/topic tr_t in 'asked', A = tr_bit = its bit
+; topic_open: C=1 if the topic at zp_src needs nothing or has a need that is met. Clobbers A, X, Y.
+!zone topic_open
+topic_open
+        ldy #TOPIC_NEED
+        lda (zp_src),y          ; no need at all (NEED_NONE is met)
+        jsr need_met
+        bcs .out
+        ldy #TOPIC_NEED + 1
+-       lda (zp_src),y
+        cmp #NEED_NONE          ; no more needs
+        beq .no
+        jsr need_met
+        bcs .out
+        iny
+        cpy #TOPIC_NEED + TOPIC_NEEDS
+        bne -
+.no     clc
+.out    rts
+
+; need_met: C=1 if the need with code A is met: NEED_NONE, a word on the Known list, or NEED_FLAG + a
+; flag that is set. Clobbers A, X.
+!zone need_met
+need_met
+        cmp #NEED_NONE
+        beq .yes
+        cmp #NEED_FLAG
+        bcc known_has
+        and #NEED_FLAG - 1
+        jsr flag_bit
+        and loc_flags,x
+        beq .no
+.yes    sec
+        rts
+.no     clc
+        rts
+
+; flag_set: set flag A. Clobbers A, X.
+flag_set
+        jsr flag_bit
+        ora loc_flags,x
+        sta loc_flags,x
+        rts
+
+; flag_bit: flag A -> X = its byte in loc_flags, A = its bit
+flag_bit
+        pha
+        lsr
+        lsr
+        lsr
+        sta tr_n
+        pla
+        and #7
+        tax
+        lda member_bit,x
+        ldx tr_n
+        rts
+
+; asked_bit: X = byte of person/topic tr_t in 'asked' and 'held', A = tr_bit = its bit
 asked_bit
         lda talk_person
         asl
@@ -237,4 +265,6 @@ tr_n    !byte 0
 tr_t    !byte 0
 tr_bit  !byte 0
 met     !fill 8, 0
-asked   !fill 8*4, 0
+asked   !fill 8*4, 0            ; by cast index, a bit per topic: answered
+held    !fill 8*4, 0            ; ... brushed off, not answered since
+loc_flags !fill 8, 0            ; what the squad has done (FLAG_...), a bit each

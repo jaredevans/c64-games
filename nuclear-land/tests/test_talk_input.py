@@ -7,7 +7,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import vice  # noqa: E402
 import talkview  # noqa: E402
-from talksim import Talk, StubTalk, DIALS  # noqa: E402
+from talksim import Talk  # noqa: E402
 
 
 def main():
@@ -25,10 +25,10 @@ def main():
     mode, conv, n = vice.memread(prg, lab['game_mode'], 1, wait_s=8.0, extra_reads=[
         (8.0, lab['conv_text'], 15 * 24), (8.0, lab['conv_n'], 1)])
     vice.check(mode[0] == 0, 'RETURN on an empty line left the conversation')
-    t = Talk('h') if 'talk_meet' in lab else StubTalk('h')     # Task 4: answers are a stub
-    lines = list(t.enter(DIALS))
+    t = Talk('h')
+    lines = list(t.enter())
     for w in ('X', 'ABCDEFGHI'):
-        lines += ['> ' + w] + t.ask(w, DIALS)
+        lines += ['> ' + w] + t.ask(w)
     got = [talkview.text(conv[i * 24:i * 24 + 24]) for i in range(n[0])]
     vice.check(got == lines, f'conversation: {got}')
 

@@ -51,14 +51,14 @@ def main():
                b.crop((x0, y0 + 24, x0 + 320, y0 + 160)).tobytes(),
                'two scrolling steps after leaving: map band as without the talk')
 
-    # TYPESCRIPT 7: ask NAME (Dials: trust 0 -> 1), leave; step away and back, T again (nothing typed)
+    # TYPESCRIPT 7: ask NAME, leave; step away and back, T again (nothing typed)
     prg = vice.build({'AUTOWALK': 22, 'TYPESCRIPT': 7})
     lab = vice.labels(prg)
-    mode, steps, trust = vice.memread(prg, lab['game_mode'], 1, wait_s=8.0, extra_reads=[
-        (8.0, lab['steps_done'], 2), (8.0, lab['trust'], 1)])
+    mode, steps, asked = vice.memread(prg, lab['game_mode'], 1, wait_s=8.0, extra_reads=[
+        (8.0, lab['steps_done'], 2), (8.0, lab['asked'], 1)])
     vice.check(steps[0] | steps[1] << 8 == 36, f'walked 2 more steps after talking ({steps[0] | steps[1] << 8} of 36)')
     vice.check(mode[0] == 1, 'talking to Hesper again re-enters the talking screen')
-    vice.check(trust[0] == 1, f'Hesper remembers: trust {trust[0]} after the second meeting (not reset)')
+    vice.check(asked[0] == 1, f'Hesper remembers: NAME still counts as asked ({asked[0]:#04x}) at the second meeting')
 
 
 if __name__ == '__main__':

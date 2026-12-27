@@ -36,6 +36,12 @@ squad_init
         lda #KW_HATCH
         jsr known_add
 }
+!ifdef KNOW_TRACKS {            ; tests/test_talk_rules.py: Brandt held back on VOSS, then Rook found the tracks
+        lda #KW_TRACKS
+        jsr known_add
+        lda #1 << (TOPIC_B_VOSS & 7)
+        sta held + CAST_BRANDT*4 + (TOPIC_B_VOSS >> 3)
+}
 !ifdef PROOFS {                 ; tests/test_ending.py: the first PROOFS proofs are already known
         ldy #0
 -       cpy #PROOFS
@@ -151,15 +157,14 @@ adjacent_person
 ; act_use: the leader's skill (U). Each skill works at its own spots and says so on the message
 ; line; anywhere else it reports that there is nothing here for it. Every spot can be used again:
 ; the Known list holds a word once, and an open gate or hatch says it stands open.
-;   Vesna next to Brandt     the gate opens, Brandt is met at Open
+;   Vesna next to Brandt     the gate opens
 ;   Dials beside the valve   TAPPED joins Known
 ;   Dials beside the hatch   with HATCH known: forced open (the way down, next)
-;   Maren next to Jory       his fever is treated once, he is met at Open; otherwise the squad heal
+;   Maren next to Jory       his fever is treated once (TREATED); otherwise the squad heal
 ;   Rook on the cart tracks  TRACKS joins Known
 CAST_BRANDT = 1                 ; cast indexes (tools/make_map.py CAST)
 CAST_JORY   = 3
 CAST_VOSS   = 7
-OPEN        = 2                 ; trust tier
 
 !zone act_use
 act_use
@@ -202,8 +207,6 @@ vesna_use
         jmp msg_set
 +       lda #1
         sta gate_opened
-        ldx #CAST_BRANDT
-        jsr meet_open
         jsr open_gate
         lda #<msg_persuade
         ldx #>msg_persuade
@@ -244,17 +247,6 @@ dials_use
 .none   lda #<msg_skill_d
         ldx #>msg_skill_d
         jmp msg_set
-
-; meet_open: cast member X counts as met, at Open trust or better (talk_meet then leaves them be)
-meet_open
-        lda #1
-        sta met,x
-        lda trust,x
-        cmp #OPEN
-        bcs +
-        lda #OPEN
-        sta trust,x
-+       rts
 
 ; open_gate: every gate cell becomes the passable tile below it (gen/<map>.inc gate table)
 !zone open_gate
@@ -375,17 +367,16 @@ maren_use
         lda #<msg_maren_sick
         ldx #>msg_maren_sick
         jmp msg_set
-+       lda jory_treated        ; next to an untreated Jory: treat his fever
-        bne .squad
++       lda #NEED_FLAG + FLAG_TREATED   ; next to an untreated Jory: treat his fever
+        jsr need_met
+        bcs .squad
         jsr adjacent_person
         bcc .squad
         lda people_cast,x
         cmp #CAST_JORY
         bne .squad
-        lda #1
-        sta jory_treated
-        ldx #CAST_JORY
-        jsr meet_open
+        lda #FLAG_TREATED
+        jsr flag_set
         lda #<msg_jory
         ldx #>msg_jory
         jmp msg_set
@@ -418,18 +409,19 @@ maren_use
         jmp msg_set
 
 ; game_reset: everything a game changes that the start-up routines don't set themselves - the
-; Known list, who has been met and what they were asked, trust, the skill spots' flags, the level,
+; Known list, who has been met, what they were asked and held back, the flags, the level,
 ; and the map's gate and hatch. Called by start, so the first game and every new one begin alike.
 !zone game_reset
 game_reset
         lda #0
         ldx #8*4-1
 -       sta asked,x
+        sta held,x
         dex
         bpl -
         ldx #7
--       sta trust,x
-        sta met,x
+-       sta met,x
+        sta loc_flags,x
         dex
         bpl -
         ldx #KNOWN_MAX-1
@@ -446,7 +438,6 @@ game_reset
         lda #0
         sta gate_opened
         sta hatch_opened
-        sta jory_treated
         sta game_over
         sta underground
         sta cam_lo_x            ; the town's camera limits
@@ -770,7 +761,6 @@ hot_steps    !byte 0
 heals_done   !byte 0
 gate_opened  !byte 0
 hatch_opened !byte 0
-jory_treated !byte 0
 nt_code      !byte 0
 nt_dir       !byte 0
 cs_code      !byte 0

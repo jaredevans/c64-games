@@ -1,12 +1,12 @@
 """Milestone 5: the squad's skills at the skill spots (U with the right leader in the right place).
 
 - Rook on the cart tracks outside the back fence: TRACKS joins Known (once, however often U is used).
-- Vesna next to Brandt: the gate opens (map and the screen on show, colours too), Brandt is met at
-  Open, and the squad can walk through. U again: the gate already stands open.
+- Vesna next to Brandt: the gate opens (map and the screen on show, colours too) and the
+  squad can walk through. What Brandt will say doesn't change. U again: the gate already stands open.
 - Dials beside the valve behind the dome: TAPPED joins Known (once).
 - Dials beside the hatch: without HATCH known, nothing to fix; with it (KNOW_HATCH seeds the word),
   the hatch is forced open on the map and the screen. U again: it stands open.
-- Maren next to Jory: the fever is treated, Jory is at Open (the M4 lock is lifted) and answers;
+- Maren next to Jory: the fever is treated (the TREATED flag) and Jory answers;
   Maren's squad treatment is untouched, and U next to a treated Jory treats the squad as before.
 Each script ends idle, so the state read after it is settled."""
 import sys
@@ -68,12 +68,12 @@ def main():
     vice.check(ink > 0, f'the 40th letter of the message shows on screen ({ink} px)')
 
     # Vesna: up to Brandt, bump the shut gate, U, walk through to (32,12)
-    _, lab, msg, (ly, bumps, tr, met, gopen, gmap) = run(30, [
-        ('leader_y', 0, 1), ('bumps', 0, 1), ('trust', 1, 1), ('met', 1, 1), ('gate_opened', 0, 1),
+    _, lab, msg, (ly, bumps, flags, asked, held, gopen, gmap) = run(30, [
+        ('leader_y', 0, 1), ('bumps', 0, 1), ('loc_flags', 0, 8), ('asked', 4, 4), ('held', 4, 4), ('gate_opened', 0, 1),
         ('map_data', 13 * 64 + 31, 3)])
     vice.check(msg == line('vesna talks brandt into opening up.'), f'Vesna next to Brandt: {msg!r}')
     vice.check(bumps[0] > 0 and ly[0] == 12, f'the shut gate blocked ({bumps[0]} bumps), the open one lets the squad in (y {ly[0]})')
-    vice.check(tr[0] == 2 and met[0] == 1, f'Brandt met, at Open (trust {tr[0]}, met {met[0]})')
+    vice.check(not any(flags) and not any(asked) and not any(held), 'opening the gate changes nothing Brandt will say')
     vice.check(gopen[0] == 1 and list(gmap) == [t['T_ROAD'], t['T_ROAD_LANE_V'], t['T_ROAD']],
                f'gate cells are road on the map: {list(gmap)}')
 
@@ -112,17 +112,17 @@ def main():
     vice.check(msg == line('the hatch stands open.'), f'U again at the hatch: {msg!r}')
 
     # Maren next to Jory (at (5,39)): U treats Jory, not the squad
-    _, lab, msg, (heals, tr, met, jt) = run(36, [('heals_done', 0, 1), ('trust', 3, 1), ('met', 3, 1), ('jory_treated', 0, 1)])
+    _, lab, msg, (heals, flags) = run(36, [('heals_done', 0, 1), ('loc_flags', 0, 8)])
     vice.check(msg == line("maren treats jory's fever."), f'Maren next to Jory: {msg!r}')
-    vice.check(heals[0] == 0 and tr[0] == 2 and met[0] == 1 and jt[0] == 1,
-               f'Jory at Open (trust {tr[0]}, met {met[0]}), squad not treated (heals {heals[0]})')
-    # ...U again treats the squad; then T and NAME: Jory answers (trust 2 +1 +1 favoured, capped 3)
-    _, lab, msg, (heals, tr, mode, who, asked) = run(35, [
-        ('heals_done', 0, 1), ('trust', 3, 1), ('game_mode', 0, 1), ('talk_person', 0, 1), ('asked', 3 * 4, 4)],
+    vice.check(heals[0] == 0 and list(flags) == [1 << make_dialogue.FLAGS.index('TREATED')] + [0] * 7,
+               f'TREATED is set ({list(flags)}), squad not treated (heals {heals[0]})')
+    # ...U again treats the squad; then T and NAME: Jory answers
+    _, lab, msg, (heals, held, mode, who, asked) = run(35, [
+        ('heals_done', 0, 1), ('held', 3 * 4, 4), ('game_mode', 0, 1), ('talk_person', 0, 1), ('asked', 3 * 4, 4)],
         {'TYPESCRIPT': 11})
     vice.check(heals[0] == 1, f'U again next to a treated Jory treats the squad (heals {heals[0]})')
-    vice.check(mode[0] == 1 and who[0] == 3 and asked[0] & 1 and tr[0] == 3,
-               f'talking to Jory: NAME answered (asked {asked[0]:#04x}), trust {tr[0]}')
+    vice.check(mode[0] == 1 and who[0] == 3 and asked[0] & 1 and not any(held),
+               f'talking to Jory: NAME answered (asked {asked[0]:#04x}), nothing held back')
 
 
 if __name__ == '__main__':

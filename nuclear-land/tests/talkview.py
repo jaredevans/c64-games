@@ -9,16 +9,12 @@ import make_dialogue  # noqa: E402
 WHITE, YELLOW, LGREY = 1, 7, 15
 PANEL_COL, PANEL_W = 16, 24
 CONV_ROW, CONV_LINES = 4, 15
-TIERS = ['WARY', 'GUARDED', 'OPEN', 'FRIENDLY']
-BLOCK = 128                     # solid block glyph appended after the 128 font glyphs
 
 
-def header(name, role, trust):
-    """[(codes, colour)] for screen rows 0-2: name, role, 'Trust' + meter + tier word."""
+def header(name, role, holding):
+    """[(codes, colour)] for screen rows 0-2: name, role, and whether they are holding something back."""
     m = make_dialogue.mixed
-    meter = [BLOCK] * (trust + 1) + m('.') * (3 - trust)
-    return [[(m(name), WHITE)], [(m(role), LGREY)],
-            [(m('Trust '), LGREY), (meter, YELLOW), (m(' ' + TIERS[trust]), LGREY)]]
+    return [[(m(name), WHITE)], [(m(role), LGREY)], [(m('holding something back' if holding else ''), LGREY)]]
 
 
 def conversation(entries):
@@ -42,8 +38,8 @@ def render_panel(font, rows):
     return out
 
 
-def panel_rows(name, role, trust, entries):
-    rows = dict(enumerate(header(name, role, trust)))
+def panel_rows(name, role, holding, entries):
+    rows = dict(enumerate(header(name, role, holding)))
     for i, line in enumerate(conversation(entries)):
         rows[CONV_ROW + i] = line
     return rows

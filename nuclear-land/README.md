@@ -15,8 +15,8 @@ that powers its lights, water pump and greenhouse. Lately the reactor has been s
 everyone. Rumour says outsiders sabotaged it — and your squad has just walked in.
 
 You explore the ruined town as a four-person squad and talk to the people who live there by
-typing keywords. Townspeople are wary of strangers and open up as their trust in you grows; each
-conversation gives up a piece of the mystery. The squad:
+typing keywords. The town is a place to find things out: most questions get an answer, but some
+people hold something back until you have found the right thing somewhere else. The squad:
 
 | Member | Skill |
 |--------|-------|
@@ -119,8 +119,8 @@ Both PNGs are made from the painted sources in `assets/original/` by
 previews of the finished faces, eyes included, to `assets/original/c64_preview/`.
 
 **Dialogue.** Each person's conversation is a plain text file in `dialogue/`, for example
-`dialogue/hesper.txt`. It sets their name, role, starting trust and favourite squad member, and
-lists topics, each with a keyword, a minimum trust tier, the answer, and an optional deflection.
+`dialogue/hesper.txt`. It sets their name and role, and lists topics, each with a keyword, the answer
+and, for a secret, the find it `needs` and what the person says until then.
 The format is described at the top of `tools/make_dialogue.py`. Rebuild with:
 
 ```sh
@@ -208,8 +208,8 @@ add load so every frame of a glide can be checked.
 | `hud.asm` | Squad strip: names, health bars, message line |
 | `charset.asm` | Builds the character set (ROM font + tiles) |
 | `talk.asm` | Talking screen: entering, the portrait, the raster split, leaving |
-| `talktext.asm` | Bitmap text: the font, header, trust meter, scrolling conversation, typing |
-| `talkrules.asm` | Keyword matching, trust tiers, the Known list |
+| `talktext.asm` | Bitmap text: the font, header, scrolling conversation, typing |
+| `talkrules.asm` | Keyword matching, answers that need a find, flags, the Known list |
 | `hw.inc` | Hardware registers and memory map |
 
 - **Memory:** VIC bank 3 — two screen buffers at `$C000` / `$C400`, the character set at

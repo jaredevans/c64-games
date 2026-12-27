@@ -4,15 +4,15 @@ Script format (';' starts a comment):
   person h                     cast letter (h b t j o p c, v = Voss)
   name HESPER
   role WATER-KEEPER
-  start WARY                   WARY | GUARDED | OPEN | FRIENDLY
-  favours MAREN                VESNA | DIALS | MAREN | ROOK, any number
   greet <text>                 shown on entering
-  deflect <text>               default answer below a topic's tier
+  deflect <text>               default answer to a topic whose need isn't met
   unknown <text>               answer to a word the person has no topic for
+  needs flag TREATED           optional: the need of every topic that names none itself
   topic WATER[,ALIAS...]       then indented lines:
-    tier WARY                    minimum trust tier for the real answer
+    needs WORD [WORD [WORD]]     optional: a find that opens the topic, any one of them is enough
+    needs flag NAME              ... or a flag (FLAGS)
     say <text>                   the answer (several say lines join into one paragraph)
-    else <text>                  optional deflection for this topic
+    else <text>                  optional: said instead of 'deflect' until the need is met
 CAPITALISED words (3+ letters) in 'say' text join the Known list when that answer is given.
 All text is word-wrapped to 24 columns. Matching (asm and tests/talksim.py): a typed word hits a
 keyword if equal, or if both have 4+ letters and the first 4 agree; one person's keywords may not
@@ -25,8 +25,10 @@ from pathlib import Path
 import genfile
 
 NL = Path(__file__).resolve().parent.parent
-TIERS = ['WARY', 'GUARDED', 'OPEN', 'FRIENDLY']
-MEMBERS = ['VESNA', 'DIALS', 'MAREN', 'ROOK']
+FLAGS = ['TREATED']                     # what the squad has done (loc_flags): Maren treated Jory
+MAX_NEEDS = 3
+NEED_FLAG = 0x40                        # needs codes: a word id, NEED_FLAG + a flag, or NEED_NONE
+NEED_NONE = 0xff
 CAST = 'hbtjopcv'                       # cast index order (make_map CAST, then Voss)
 INITIAL_KNOWN = ['NAME', 'JOB', 'REACTOR', 'VOSS']
 SKILL_KNOWN = ['TRACKS', 'TAPPED']      # found by the squad's skills (squad.asm), not in any answer
@@ -53,8 +55,25 @@ def matches(typed, keyword):
     return t == k or (len(t) >= 4 and len(k) >= 4 and t[:4] == k[:4])
 
 
+def parse_needs(path, text):
+    """'WORD [WORD [WORD]]' or 'flag NAME' -> ['WORD', ...] or ['flag NAME']."""
+    words = text.upper().split()
+    if words[:1] == ['FLAG']:
+        if len(words) != 2 or words[1] not in FLAGS:
+            raise ValueError(f'{path}: needs {text}: the flags are {", ".join(FLAGS)}')
+        return [f'flag {words[1]}']
+    if not 1 <= len(words) <= MAX_NEEDS:
+        raise ValueError(f'{path}: needs {text}: 1 to {MAX_NEEDS} words')
+    return words
+
+
+def need_code(need, keywords):
+    """One need -> its byte (talkrules.asm need_met)."""
+    return NEED_FLAG + FLAGS.index(need[5:]) if need.startswith('flag ') else keywords.index(need)
+
+
 def parse(path):
-    p = {'topics': {}, 'order': [], 'favours': [], 'else_default': None}
+    p = {'topics': {}, 'order': [], 'needs': []}
     cur = None
     for raw in path.read_text().splitlines():
         line = raw.split(';', 1)[0].rstrip()
@@ -66,8 +85,8 @@ def parse(path):
         if indented:
             if cur is None:
                 raise ValueError(f'{path}: indented line outside a topic: {raw!r}')
-            if word == 'tier':
-                cur['tier'] = TIERS.index(rest)
+            if word == 'needs':
+                cur['needs'] = parse_needs(path, rest)
             elif word == 'say':
                 cur['say_text'] = (cur.get('say_text', '') + ' ' + rest).strip()
             elif word == 'else':
@@ -80,10 +99,10 @@ def parse(path):
             p['letter'] = rest
         elif word in ('name', 'role'):
             p[word] = rest
-        elif word == 'start':
-            p['start'] = TIERS.index(rest)
-        elif word == 'favours':
-            p['favours'] = [MEMBERS.index(m) for m in rest.split()]
+        elif word == 'needs':
+            if p['order']:
+                raise ValueError(f'{path}: a need for everything goes before the first topic: {raw!r}')
+            p['needs'] = parse_needs(path, rest)
         elif word in ('greet', 'deflect', 'unknown'):
             p[word] = wrap(rest)
         elif word == 'topic':
@@ -94,8 +113,11 @@ def parse(path):
         else:
             raise ValueError(f'{path}: unknown line {raw!r}')
     for name, t in p['topics'].items():
-        if 'tier' not in t or 'say_text' not in t:
-            raise ValueError(f'{path}: topic {name} needs tier and say')
+        if 'say_text' not in t:
+            raise ValueError(f'{path}: topic {name} has no say')
+        t.setdefault('needs', p['needs'])
+        if 'else_text' in t and not t['needs']:
+            raise ValueError(f'{path}: topic {name} has an else but needs nothing')
         t['say'] = wrap(t['say_text'])
         t['else'] = wrap(t['else_text']) if 'else_text' in t else p['deflect']
         t['reveals'] = list(dict.fromkeys(CAPS.findall(t['say_text'])))
@@ -143,6 +165,11 @@ def parse_all(src=None):
     for w in SKILL_KNOWN:
         assert w not in keywords, f'{w} is a skill-spot word: no answer may reveal it'
         keywords.append(w)
+    for p in people.values():
+        for name, t in p['topics'].items():
+            for n in t['needs']:
+                if not n.startswith('flag ') and n not in keywords:
+                    raise ValueError(f"{p['name']}: topic {name} needs {n}, a word nobody can find")
     return people, keywords
 
 
@@ -212,10 +239,11 @@ def build(src=None, out=None):
     out = Path(out or NL / 'gen' / 'dialogue.inc')
     a = ['; generated by tools/make_dialogue.py from dialogue/*.txt - do not edit',
          f'KW_N = {len(keywords)}', 'KW_LEN = 12',
-         'DLG_NAME = 0', 'DLG_ROLE = 2', 'DLG_START = 4', 'DLG_FAVOUR = 5', 'DLG_NKEYS = 6',
-         'DLG_NTOPICS = 7', 'DLG_GREET = 8', 'DLG_DEFLECT = 10', 'DLG_UNKNOWN = 12', 'DLG_KEYS = 14',
-         'DLG_TOPICS = 16', 'KEY_SIZE = 6', 'TOPIC_SIZE = 7', 'TOPIC_TIER = 0', 'TOPIC_SAY = 1',
-         'TOPIC_ELSE = 3', 'TOPIC_REVEAL = 5']
+         'DLG_NAME = 0', 'DLG_ROLE = 2', 'DLG_NKEYS = 4', 'DLG_NTOPICS = 5', 'DLG_GREET = 6',
+         'DLG_DEFLECT = 8', 'DLG_UNKNOWN = 10', 'DLG_KEYS = 12', 'DLG_TOPICS = 14', 'KEY_SIZE = 6',
+         'TOPIC_NEED = 0', f'TOPIC_NEEDS = {MAX_NEEDS}', 'TOPIC_SAY = 3', 'TOPIC_ELSE = 5', 'TOPIC_REVEAL = 7',
+         'TOPIC_SIZE = 9', f'NEED_FLAG = {NEED_FLAG}', f'NEED_NONE = {NEED_NONE}']
+    a += [f'FLAG_{f} = {i}' for i, f in enumerate(FLAGS)]
     a += [f'KW_{w} = {i}' for i, w in enumerate(keywords)]
     a += [f'TOPIC_{c.upper()}_{name} = {i}' for c, p in people.items() for i, name in enumerate(p['order'])]
     a.append('kw_text')
@@ -232,10 +260,9 @@ def build(src=None, out=None):
         a.append('        !byte 0')
     for c, p in people.items():
         pre = f'dlg_{c}'
-        mask = sum(1 << m for m in p['favours'])
         keys = [(k, i) for i, name in enumerate(p['order']) for k in p['topics'][name]['keys']]
         a += [pre, f'        !word {pre}_name, {pre}_role',
-              f'        !byte {p["start"]}, {mask}, {len(keys)}, {len(p["order"])}',
+              f'        !byte {len(keys)}, {len(p["order"])}',
               f'        !word {pre}_greet, {pre}_deflect, {pre}_unknown, {pre}_keys, {pre}_topics',
               f'{pre}_name   !byte ' + ', '.join(str(x) for x in mixed(p['name']) + [0]),
               f'{pre}_role   !byte ' + ', '.join(str(x) for x in mixed(p['role']) + [0])]
@@ -251,7 +278,8 @@ def build(src=None, out=None):
         for i, name in enumerate(p['order']):
             t = p['topics'][name]
             els = f'{pre}_t{i}_else' if t['else'] is not p['deflect'] else f'{pre}_deflect'
-            a.append(f'        !byte {t["tier"]}')
+            codes = [need_code(n, keywords) for n in t['needs']]
+            a.append('        !byte ' + ', '.join(str(c) for c in codes + [NEED_NONE] * (MAX_NEEDS - len(codes))))
             a.append(f'        !word {pre}_t{i}_say, {els}, {pre}_t{i}_rev')
         for i, name in enumerate(p['order']):
             t = p['topics'][name]

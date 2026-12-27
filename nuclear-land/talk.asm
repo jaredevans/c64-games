@@ -915,6 +915,9 @@ ts_text
 !if TYPESCRIPT = 13 {           ; tests/test_ending.py: Voss names Corwin, leave
         !pet "corwin", 13, 13
 }
+!if TYPESCRIPT = 14 {           ; tests/test_talk_rules.py: Brandt, locked without TRACKS
+        !pet "voss", 13, "gate", 13, "job", 13, "tamsin", 13
+}
 !if TYPESCRIPT = 3 {            ; tests/test_talk_input.py: junk, 14 letters, 3 DEL, RETURN, DEL, RETURN
         !pet "12!x", 13, "abcdefghijklmn", 20, 20, 20, 13, 20, 13
 }
@@ -957,7 +960,6 @@ talk_person   !byte 0
 input_len     !byte 0
 input_buf     !fill 12, ' '
 kd_col        !byte 0
-trust         !fill 8, 0          ; by cast index (Task 5: the rules)
 kd_i          !byte 0
 kd_w          !byte 0
 kd_row        !byte 0

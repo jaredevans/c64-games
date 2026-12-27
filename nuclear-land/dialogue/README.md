@@ -9,13 +9,18 @@ squad.asm, the way down the hatch to Voss in walk.asm, and the ending texts in e
 
 Each file is one person, in the same format as the built `dialogue/hesper.txt`:
 
-- `start` is the trust tier the person starts at: Wary, Guarded, Open or Friendly.
-- `favours` names the squad member who earns extra trust.
 - `greet` is the opening line.
-- `deflect` is the default brush-off when trust is too low.
 - `unknown` is the reply to a word the person knows nothing about.
-- Each `topic` lists a keyword and any aliases. Under it, `tier` is the trust needed, `say` is the
-  real answer, and an optional `else` is that topic's own brush-off.
+- Each `topic` lists a keyword and any aliases. `say` under it is the answer. Most topics have
+  nothing else: ask, and you're told.
+- `needs WORD` under a topic makes it a secret: it's only answered once that word is on the squad's
+  Known list. Up to three words, any one of them is enough. `needs flag TREATED` waits for something
+  the squad has done instead. `needs` before the first topic counts for all of them.
+- `else` is what the person says to a secret until then. Without one they say their `deflect` line.
+  After being asked, the header shows `holding something back` until the secret is out.
+
+An `else` line behind `;` isn't used yet. `; stage 1: needs GAUGE - ...` names the find it's waiting
+for; `; spare: ...` waits for nothing.
 
 Words in CAPITALS in a `say` line join the squad's Known list when the answer is given. Nothing
 else is capitalised, so no word gets added by accident. All text wraps to 24 columns in the game.
@@ -25,16 +30,18 @@ The new topics answer words the squad learns from other people.
 
 ## The clue chain
 
-| Who | Where | Starts | Favours | What they give up |
-|---|---|---|---|---|
-| Hesper | pump house | Wary | Maren | TANKS at Open: the tanks drain too fast, which points to CORWIN and the CARAVAN |
-| Brandt | reactor gate | Wary | Rook | VOSS at Open: Voss went into the compound that night and the Keepers sealed it. Also names PIP, who climbs the back fence |
-| Tamsin | greenhouse | Guarded | Dials | REACTOR at Guarded: the runoff kills the plants. VOSS at Open: LIGHTS in the reactor at night, so Voss is alive |
-| Jory | west-edge shack | Wary, locked | Maren | Only after Maren's treatment: the mayor's men filling tanker CARTS at the COOLANT VALVE |
-| Odalys | caravan camp | Guarded | Vesna | WATER at Open: it's bought by the barrel from the back of the reactor, so BARRELS. Asked about the barrels, Odalys adds that they're stamped with the town hall's mark |
-| Pip | Market Row | Open | Rook | JOB gives the GHOST. GHOST at Friendly gives the HATCH behind the dome. Also names JORY and ODALYS |
-| Corwin | town hall | Friendly (fake) | none | Answers everything warmly and lies. Blames OUTSIDERS. Never confesses |
-| Voss | basement | Open | none | The tapped coolant line, and names Corwin. PROOF says what the town would need |
+| Who | Where | What they give up |
+|---|---|---|
+| Hesper | pump house | TANKS: the tanks drain too fast, which points to CORWIN and the CARAVAN |
+| Brandt | reactor gate | VOSS, once the squad has found the TRACKS: Voss went into the compound that night and the Keepers sealed it. Also names PIP, who climbs the back fence |
+| Tamsin | greenhouse | REACTOR: the runoff kills the plants. VOSS: there are LIGHTS in the reactor at night |
+| Jory | west-edge shack | Only after Maren's treatment: the mayor's men filling tanker CARTS at the COOLANT VALVE |
+| Odalys | caravan camp | WATER: it's bought by the barrel from the back of the reactor, so BARRELS. Asked about the barrels, Odalys adds that they're stamped with the town hall's mark |
+| Pip | Market Row | JOB gives the GHOST. GHOST gives the HATCH behind the dome. Also names JORY and ODALYS |
+| Corwin | town hall | Answers everything warmly and lies. Blames OUTSIDERS. Never confesses |
+| Voss | basement | The tapped coolant line, and names Corwin. PROOF says what the town would need |
+
+Nobody in town knows where Voss is, and no line may say so outright.
 
 The four proofs each come from exactly one place, and the check script enforces this:
 
@@ -67,12 +74,10 @@ The script format doesn't express these. They're written here so the review cove
    | Dials, the coolant valve (inside the grounds) | `dials: someone tapped the coolant line!` | TAPPED joins Known |
    | Dials, the hatch, HATCH known | `dials forces the hatch. stairs go down.` | The hatch opens to the basement |
    | Dials, the hatch, HATCH not known | `dials finds nothing to fix.` (as now) | Nothing |
-   | Vesna, next to Brandt | `vesna talks brandt into opening up.` | The gate opens and Brandt goes to Open |
-   | Maren, next to Jory | `maren treats jory's fever.` | Jory goes to Open |
+   | Vesna, next to Brandt | `vesna talks brandt into opening up.` | The gate opens |
+   | Maren, next to Jory | `maren treats jory's fever.` | The TREATED flag is set, and Jory talks |
 
-2. **Jory is locked.** Every real topic is at Open, and trust only grows from real answers, so
-   talking can't unlock Jory. Vesna's first-meeting bonus only reaches Guarded. This works with
-   the current rules; no new code is needed for the lock itself.
+2. **Jory is locked.** Every topic needs the TREATED flag, which only Maren's treatment sets.
 3. **The ending.** Once Voss has answered CORWIN, leaving the conversation runs the ending. It
    counts how many of CARTS, BARRELS, TRACKS and TAPPED are on the Known list.
 
@@ -113,9 +118,6 @@ The script format doesn't express these. They're written here so the review cove
   - no two keywords sharing their first 4 letters within one person;
   - only characters the font has.
 
-  A simulation of the trust rules also confirms every topic can be reached by talking, except
-  Jory's, by design.
-
 ## My calls (please check)
 
 - Brandt, Tamsin, Odalys, Pip and Hesper never get a he or she. Voss and Corwin are "he", as in
@@ -125,6 +127,6 @@ The script format doesn't express these. They're written here so the review cove
   persuasion.
 - The Keepers watch the front gate, and the carts used the back fence. That's how the theft
   happened under their noses.
-- Brandt's gate opens only to Vesna's skill. Talking Brandt up to Open gets the story, not the key.
+- Brandt's gate opens only to Vesna's skill. The tracks get the story out of Brandt, not the key.
 - Small inventions: six Keepers, forty barrels a week, Corwin's twelve years as mayor, the
   caravan dog Biscuit, about three hundred people in town.
