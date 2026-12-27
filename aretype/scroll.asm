@@ -69,7 +69,11 @@ PS_INVULN       = 2
 GS_TITLE = 0
 GS_PLAY  = 1
 GS_OVER  = 2
+GS_SCORES = 3               ; title screen, high-score page (states >= GS_OVER freeze the scroll)
 OVER_FRAMES = 250          ; ~5s GAME OVER + TOP SCORES screen (one byte; FIRE skips)
+ATTRACT_FRAMES = 250       ; ~5s: how long the logo (once it is complete) and the scores each stay
+HS_COLOR = 3               ; cyan. Must be 0-7: 8-15 turn text into striped multicolor
+SKY_COLOR = 14             ; color RAM of the empty sky (see floor_color_tbl)
 
 ; --- charge beam ---
 CHARGE_THRESHOLD  = 40         ; frames held before release fires the beam
@@ -219,7 +223,14 @@ ml_not_play
         jsr sound_update
         jmp main_loop
 ml_over
+        cmp #GS_SCORES
+        beq ml_scores
         jsr over_update
+        jsr sound_update
+        jmp main_loop
+
+ml_scores
+        jsr scores_update
         jsr sound_update
         jmp main_loop
 
@@ -322,6 +333,8 @@ ss_w2   cmp RASTER
 
 ; enter_title: set up the 8 logo sprites and enter GS_TITLE.
 enter_title
+        jsr rebuild_playfield    ; wipe the frozen GAME OVER table; fresh starfield
+title_show                      ; same, but keep the starfield (coming from the score page)
         lda #0
         sta titleFrame
         sta titlePhase           ; 0 = slide-in entrance
@@ -343,7 +356,6 @@ et_ptr  lda logoPtrs,x
         sta SPBGPR               ; sprites in front of background
         lda #%11111111
         sta YXPAND
-        sta SPENA
         ; seed slide-in: all letters at X=0, hidden behind the left border;
         ; they enter one at a time (slideIdx counts 7 -> 0, last E first)
         ldx #7
@@ -352,11 +364,22 @@ et_seed lda #0
         sta logoCurX,x
         dex
         bpl et_seed
-        jsr rebuild_playfield    ; wipe the frozen GAME OVER table; fresh starfield
         ; clear HUD rows 0-1 in both buffers so title shows only the prompt
         jsr clear_hud_rows
         lda #0
         sta BORDER               ; ensure border is always black on title entry
+        ; put the letters behind the border now: old X positions would show for a frame
+        ldx #14
+        lda #0
+et_x    sta VIC,x
+        dex
+        dex
+        bpl et_x
+        lda #%11111111
+        sta SPENA
+        lda #ATTRACT_FRAMES
+        sta attractTimer
+        jsr draw_title_hud
         lda #GS_TITLE
         sta gameState
         rts
@@ -369,7 +392,7 @@ title_update
         ; home; on arrival the next letter to the left takes its turn.
         ; letters not yet started sit at X=0, hidden by the border.
         lda titlePhase
-        bne tu_pos_setup         ; steady phase: all letters home
+        bne tu_hold
         ldx slideIdx
         lda logoCurX,x
         clc
@@ -383,6 +406,10 @@ title_update
         lda #1                   ; letter 0 (A) arrived: entrance done
         sta titlePhase
         bne tu_pos_setup
+tu_hold
+        dec attractTimer
+        bne tu_pos_setup
+        jmp scores_show
 tu_sl_store
         sta logoCurX,x
 tu_pos_setup
@@ -433,6 +460,7 @@ tu_pos  txa
 tu_nopulse
         dex
         bpl tu_pos
+tu_prompt
         jsr draw_title_hud
         ; --- scan the Space row ourselves (player_update doesn't run in TITLE) ---
         lda #$7f
@@ -459,6 +487,24 @@ tu_nofire
         lda #0
         sta prevSpace
         rts
+
+; scores_show: switch the title screen to the high-score page. The starfield
+; freezes (the table is part of the scrolling picture). scores_update: one
+; frame of that page; when its time is up, erase the table and show the logo.
+scores_show
+        lda #GS_SCORES           ; first: the scroll IRQ must not move the table
+        sta gameState
+        lda #0
+        sta SPENA
+        lda #ATTRACT_FRAMES
+        sta attractTimer
+        jmp draw_score_table
+scores_update
+        inc titleFrame
+        dec attractTimer
+        bne tu_prompt
+        jsr erase_score_table
+        jmp title_show
 
 ; draw_title_hud: blink "PRESS FIRE TO START" in the static HUD band.
 ; label_press terminates with $ff (interior spaces are screen code 0 = blank tile).
@@ -584,6 +630,8 @@ doh_cret
 ; (both buffers + color RAM). Called once, on the first over_update frame.
 ; Uses zp_dst (main-line only) — never zp_fsrc/zp_bdst (IRQ-shared).
 draw_score_table
+        lda #HS_COLOR
+        sta hsColor
         ; --- heading: "TOP SCORES" white at row 8 col 15 ---
         ldx #0
 dst_head
@@ -597,7 +645,7 @@ dst_head
         inx
         bne dst_head
 dst_entries
-        ; --- 5 entry rows: "<rank>  <6 digits>" light gray ---
+        ; --- 5 entry rows: "<rank>  <6 digits>" in HS_COLOR ---
         lda #0
         sta hsEntry              ; entry index 0..4
 dst_row
@@ -669,7 +717,7 @@ dst_done
 
 ; hs_put: write char A at column Y of the current entry row (zp_dst holds
 ; the row's BUF_A address). Writes to BUF_A, BUF_B (+$34 page), and
-; COLORRAM (+$D4 page) with light gray (15). Preserves Y; restores zp_dst
+; COLORRAM (+$D4 page, color hsColor). Preserves Y; restores zp_dst
 ; to the BUF_A page.
 hs_put
         sta hsChar
@@ -687,10 +735,34 @@ hs_put
         clc
         adc #$d4
         sta zp_dst+1
-        lda #15                  ; light gray
+        lda hsColor
         sta (zp_dst),y           ; COLORRAM
         lda hsHi
         sta zp_dst+1             ; restore BUF_A high byte
+        rts
+
+; erase_score_table: blank the heading and the 5 entries in both buffers.
+erase_score_table
+        lda #SKY_COLOR
+        sta hsColor
+        lda #<(BUF_A+HS_HEAD_OFF)
+        sta zp_dst
+        lda #>(BUF_A+HS_HEAD_OFF)
+        sta zp_dst+1
+        ldx #HS_COUNT+1
+est_row ldy #9
+est_col lda #0
+        jsr hs_put
+        dey
+        bpl est_col
+        lda zp_dst
+        clc
+        adc #80
+        sta zp_dst
+        bcc est_nc
+        inc zp_dst+1
+est_nc  dex
+        bne est_row
         rts
 
 ; hs_flash: flash the newly-inserted row's color cells (yellow/white) on
@@ -730,9 +802,9 @@ hf_ret  rts
 scroll_irq
         lda VICIRQ
         sta VICIRQ
-        lda gameState            ; GS_OVER: freeze the world — no fine scroll,
+        lda gameState            ; GS_OVER, GS_SCORES: freeze — no fine scroll,
         cmp #GS_OVER             ; no row rebuild, no flip. frame_ready and the
-        beq scr_frozen           ; IRQ chain still run so over_update keeps ticking.
+        bcs scr_frozen           ; IRQ chain still run so over_update keeps ticking.
         jsr scroll_step
 scr_frozen
         inc frame_ready
@@ -3238,7 +3310,7 @@ logoPalette !byte 1,7,8,2,4,3,5,14                ; rainbow cycle colors (Task 4
 cphW        !byte 0        ; cph_overlap: hit box half-width
 cphH        !byte 0        ; cph_overlap: hit box half-height
 playerState !byte 0        ; 0 alive, 1 exploding, 2 invulnerable
-gameState   !byte GS_TITLE     ; GS_TITLE / GS_PLAY / GS_OVER
+gameState   !byte GS_TITLE     ; GS_TITLE / GS_PLAY / GS_OVER / GS_SCORES
 playerTimer !byte 0
 lives       !byte 3
 flashTimer  !byte 0        ; border flash countdown (game over)
@@ -3248,6 +3320,8 @@ newRank     !byte $ff      ; rank (0-4) the last run entered at; $ff = didn't pl
 hsEntry     !byte 0        ; draw_score_table: current entry 0..4
 hsChar      !byte 0        ; hs_put scratch: char being written
 hsHi        !byte 0        ; hs_put scratch: saved BUF_A page
+hsColor     !byte HS_COLOR ; hs_put: color of the cell
+attractTimer !byte 0       ; title screen: frames until logo and scores swap
 siStop      !byte 0        ; score_insert scratch: byte offset of the insertion slot
 score       !byte 0,0,0   ; 3-byte BCD, low byte first (6 digits)
 bossState   !byte 0

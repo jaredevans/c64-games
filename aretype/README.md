@@ -16,9 +16,7 @@ and beat it for a score bonus and a harder stage. Lose your last ship and it's *
 score table** with your new entry flashing, then it's back to the animated title screen, ready for
 another run.
 
-### Demo Video
-
-![Gameplay](shmup.gif)
+<img src="aretype-boss.png" alt="The player's ship firing at the stage 1 boss" width="640" height="400" />
 
 ### Controls
 
@@ -43,8 +41,9 @@ another run.
   rolling rainbow color cycle and a beat pulse, over the still-scrolling starfield. A blinking
   `PRESS FIRE TO START` prompt sits in the status bar.
 - **Game states & attract loop** — a TITLE → PLAY → GAME OVER state machine: lose the last ship and
-  a flashing `GAME OVER` (plus a red border blip) shows before the game returns to the title, ready
-  to start again.
+  a flashing `GAME OVER` (plus a red border blip) shows before the game returns to the title. Left
+  alone, the title screen alternates between the logo and the high scores; Space starts a game from
+  either one.
 - **High-score table** — the world freezes on GAME OVER and a `TOP SCORES` table of the session's
   five best runs appears over the halted starfield, with the score you just earned flashing. Held
   ~5 seconds, or press Space to skip back to the title. Scores live in RAM: they persist across
