@@ -31,16 +31,12 @@ MUX_LEAD = 16               ; raster lead before sprite Y: must be big enough to
                             ; missing their turn-on line, not short of hw slots.
 SPRSPAN  = 37               ; min Y gap to safely reuse a hw sprite (21 tall + MUX_LEAD)
 
-ENEMY_SPEED   = 2
-SPAWN_INTERVAL = 45
-EXPLODE_FRAMES = 8
-ENEMY_COLOR   = 2          ; red
+EXPLODE_FRAMES = 12             ; enemy explosion: 3 shapes, 4 frames each
 EXPLODE_COLOR = 1          ; white
 HITW          = 12         ; hit box half-width (pixels)
 HITH          = 12         ; hit box half-height (pixels)
-ENEMY_FIRE_INTERVAL = 30
-EBULLET_SPEED = 3
 EBULLET_COLOR = 3          ; cyan
+SHOT_SPEED    = 8          ; player shots (px/frame). Slower = more in flight = more flicker
 
 D016_HUD      = $18        ; MCM=1, 40-col, fine=0  (HUD rows)
 D016_PLAY_BASE = $10       ; MCM=1, 38-col          (| fine_x for playfield)
@@ -49,13 +45,11 @@ HUD_COLOR     = 1          ; HUD band color (white)
 DIGIT_BASE    = 16         ; screen codes for digit 0..9 (16-25)
 SCORE_PER_KILL = $10       ; 10 points per kill (BCD)
 
-BOSS_KILL_THRESHOLD = 5
-BOSS_HP       = 5
-BOSS_COLOR    = 4          ; purple
+BOSS_COLOR    = 4          ; purple armor
+CORE_COLOR    = 13         ; light green weak point
 BOSS_ENTER_SPEED = 2
-BOSS_FIRE_INTERVAL = 50
-BOSS_DEATH_FRAMES = 30
-BOSS_FLASH_FRAMES = 4
+BOSS_DEATH_FRAMES = 60          ; frames the boss death animation runs
+BOSS_FLASH_FRAMES = 4           ; frames the boss flashes white when hurt
 BS_INACTIVE = 0
 BS_ENTER    = 1
 BS_FIGHT    = 2
@@ -64,8 +58,10 @@ BS_DYING    = 3
 PLAYER_LIVES    = 3
 PEXPLODE_FRAMES = 24
 INVULN_FRAMES   = 100
-PHITW           = 14
-PHITH           = 16
+PHITW           = 16            ; player vs enemy bodies: half-width (pixels)
+PHITH           = 12            ; player vs enemy bodies: half-height
+BHITW           = 13            ; player vs enemy bullets: half-width
+BHITH           = 8             ; player vs enemy bullets: half-height
 PS_ALIVE        = 0
 PS_EXPLODE      = 1
 PS_INVULN       = 2
@@ -73,7 +69,11 @@ PS_INVULN       = 2
 GS_TITLE = 0
 GS_PLAY  = 1
 GS_OVER  = 2
+GS_SCORES = 3               ; title screen, high-score page (states >= GS_OVER freeze the scroll)
 OVER_FRAMES = 250          ; ~5s GAME OVER + TOP SCORES screen (one byte; FIRE skips)
+ATTRACT_FRAMES = 250       ; ~5s: how long the logo (once it is complete) and the scores each stay
+HS_COLOR = 3               ; cyan. Must be 0-7: 8-15 turn text into striped multicolor
+SKY_COLOR = 14             ; color RAM of the empty sky (see floor_color_tbl)
 
 ; --- charge beam ---
 CHARGE_THRESHOLD  = 40         ; frames held before release fires the beam
@@ -211,6 +211,7 @@ main_loop
         jsr check_player_hit
         jsr sound_update
         jsr draw_hud
+        jsr stage_hud
         jsr sort_sprites
         jsr build_schedule
         jmp main_loop
@@ -222,7 +223,14 @@ ml_not_play
         jsr sound_update
         jmp main_loop
 ml_over
+        cmp #GS_SCORES
+        beq ml_scores
         jsr over_update
+        jsr sound_update
+        jmp main_loop
+
+ml_scores
+        jsr scores_update
         jsr sound_update
         jmp main_loop
 
@@ -233,21 +241,13 @@ start_game
         sta score+1
         sta score+2
         sta bossState
-        sta killCount
         sta chargeTimer          ; reset charge so a leftover charge can't fire on first release
         jsr rebuild_playfield    ; sei-guarded (see helper); boot uses raw calls
         jsr init_hud_bar         ; rows 0-1 only, absolute writes — no guard needed
         jsr init_sprites
         lda #PLAYER_LIVES
         sta lives
-        lda #30
-        sta spawnTimer
-        lda #0
-        sta spawnIndex
-        lda #ENEMY_FIRE_INTERVAL
-        sta enemyFireTimer
-        lda #6
-        sta enemyFireIndex
+        jsr stage_reset
         lda #PS_ALIVE
         sta playerState
         lda #60
@@ -333,6 +333,8 @@ ss_w2   cmp RASTER
 
 ; enter_title: set up the 8 logo sprites and enter GS_TITLE.
 enter_title
+        jsr rebuild_playfield    ; wipe the frozen GAME OVER table; fresh starfield
+title_show                      ; same, but keep the starfield (coming from the score page)
         lda #0
         sta titleFrame
         sta titlePhase           ; 0 = slide-in entrance
@@ -354,7 +356,6 @@ et_ptr  lda logoPtrs,x
         sta SPBGPR               ; sprites in front of background
         lda #%11111111
         sta YXPAND
-        sta SPENA
         ; seed slide-in: all letters at X=0, hidden behind the left border;
         ; they enter one at a time (slideIdx counts 7 -> 0, last E first)
         ldx #7
@@ -363,11 +364,22 @@ et_seed lda #0
         sta logoCurX,x
         dex
         bpl et_seed
-        jsr rebuild_playfield    ; wipe the frozen GAME OVER table; fresh starfield
         ; clear HUD rows 0-1 in both buffers so title shows only the prompt
         jsr clear_hud_rows
         lda #0
         sta BORDER               ; ensure border is always black on title entry
+        ; put the letters behind the border now: old X positions would show for a frame
+        ldx #14
+        lda #0
+et_x    sta VIC,x
+        dex
+        dex
+        bpl et_x
+        lda #%11111111
+        sta SPENA
+        lda #ATTRACT_FRAMES
+        sta attractTimer
+        jsr draw_title_hud
         lda #GS_TITLE
         sta gameState
         rts
@@ -380,7 +392,7 @@ title_update
         ; home; on arrival the next letter to the left takes its turn.
         ; letters not yet started sit at X=0, hidden by the border.
         lda titlePhase
-        bne tu_pos_setup         ; steady phase: all letters home
+        bne tu_hold
         ldx slideIdx
         lda logoCurX,x
         clc
@@ -394,6 +406,10 @@ title_update
         lda #1                   ; letter 0 (A) arrived: entrance done
         sta titlePhase
         bne tu_pos_setup
+tu_hold
+        dec attractTimer
+        bne tu_pos_setup
+        jmp scores_show
 tu_sl_store
         sta logoCurX,x
 tu_pos_setup
@@ -444,6 +460,7 @@ tu_pos  txa
 tu_nopulse
         dex
         bpl tu_pos
+tu_prompt
         jsr draw_title_hud
         ; --- scan the Space row ourselves (player_update doesn't run in TITLE) ---
         lda #$7f
@@ -470,6 +487,24 @@ tu_nofire
         lda #0
         sta prevSpace
         rts
+
+; scores_show: switch the title screen to the high-score page. The starfield
+; freezes (the table is part of the scrolling picture). scores_update: one
+; frame of that page; when its time is up, erase the table and show the logo.
+scores_show
+        lda #GS_SCORES           ; first: the scroll IRQ must not move the table
+        sta gameState
+        lda #0
+        sta SPENA
+        lda #ATTRACT_FRAMES
+        sta attractTimer
+        jmp draw_score_table
+scores_update
+        inc titleFrame
+        dec attractTimer
+        bne tu_prompt
+        jsr erase_score_table
+        jmp title_show
 
 ; draw_title_hud: blink "PRESS FIRE TO START" in the static HUD band.
 ; label_press terminates with $ff (interior spaces are screen code 0 = blank tile).
@@ -595,6 +630,8 @@ doh_cret
 ; (both buffers + color RAM). Called once, on the first over_update frame.
 ; Uses zp_dst (main-line only) — never zp_fsrc/zp_bdst (IRQ-shared).
 draw_score_table
+        lda #HS_COLOR
+        sta hsColor
         ; --- heading: "TOP SCORES" white at row 8 col 15 ---
         ldx #0
 dst_head
@@ -608,7 +645,7 @@ dst_head
         inx
         bne dst_head
 dst_entries
-        ; --- 5 entry rows: "<rank>  <6 digits>" light gray ---
+        ; --- 5 entry rows: "<rank>  <6 digits>" in HS_COLOR ---
         lda #0
         sta hsEntry              ; entry index 0..4
 dst_row
@@ -680,7 +717,7 @@ dst_done
 
 ; hs_put: write char A at column Y of the current entry row (zp_dst holds
 ; the row's BUF_A address). Writes to BUF_A, BUF_B (+$34 page), and
-; COLORRAM (+$D4 page) with light gray (15). Preserves Y; restores zp_dst
+; COLORRAM (+$D4 page, color hsColor). Preserves Y; restores zp_dst
 ; to the BUF_A page.
 hs_put
         sta hsChar
@@ -698,10 +735,34 @@ hs_put
         clc
         adc #$d4
         sta zp_dst+1
-        lda #15                  ; light gray
+        lda hsColor
         sta (zp_dst),y           ; COLORRAM
         lda hsHi
         sta zp_dst+1             ; restore BUF_A high byte
+        rts
+
+; erase_score_table: blank the heading and the 5 entries in both buffers.
+erase_score_table
+        lda #SKY_COLOR
+        sta hsColor
+        lda #<(BUF_A+HS_HEAD_OFF)
+        sta zp_dst
+        lda #>(BUF_A+HS_HEAD_OFF)
+        sta zp_dst+1
+        ldx #HS_COUNT+1
+est_row ldy #9
+est_col lda #0
+        jsr hs_put
+        dey
+        bpl est_col
+        lda zp_dst
+        clc
+        adc #80
+        sta zp_dst
+        bcc est_nc
+        inc zp_dst+1
+est_nc  dex
+        bne est_row
         rts
 
 ; hs_flash: flash the newly-inserted row's color cells (yellow/white) on
@@ -741,9 +802,9 @@ hf_ret  rts
 scroll_irq
         lda VICIRQ
         sta VICIRQ
-        lda gameState            ; GS_OVER: freeze the world — no fine scroll,
+        lda gameState            ; GS_OVER, GS_SCORES: freeze — no fine scroll,
         cmp #GS_OVER             ; no row rebuild, no flip. frame_ready and the
-        beq scr_frozen           ; IRQ chain still run so over_update keeps ticking.
+        bcs scr_frozen           ; IRQ chain still run so over_update keeps ticking.
         jsr scroll_step
 scr_frozen
         inc frame_ready
@@ -863,19 +924,10 @@ mx_col
         ldy muxHW
         lda schColor,x
         sta $d027,y
-        ; per-sprite X-expand: set bit for this hw sprite if beam, else clear
-        ; (Y still = muxHW from color write above)
-        lda schExpand,x
-        beq mx_noexp
-        lda $d01d
-        ora msbset,y
-        sta $d01d
-        jmp mx_expdone
-mx_noexp
-        lda $d01d
-        and msbclr,y
-        sta $d01d
-mx_expdone
+        ; shape: same pointer into both screens, so buffer flips do not matter
+        lda schPtr,x
+        sta BUF_A+$3f8,y
+        sta BUF_B+$3f8,y
         ; advance schedule index + round-robin hw 1..7
         inc muxIdx
         ldy muxHW
@@ -899,8 +951,8 @@ mx_hwok
                                 ; ON would not fire until NEXT frame -> program now
         sta RASTER              ; arm next IRQ
         cmp RASTER              ; re-read current raster (race check)
-        bcc mux_ltramp          ; still behind -> loop
-        beq mux_ltramp          ; raster reached the armed line as we wrote it ->
+        bcc mux_lstale          ; still behind -> loop
+        beq mux_lstale          ; raster reached the armed line as we wrote it ->
                                 ; its compare already passed -> program now
         jmp mux_exit
 mux_done
@@ -918,8 +970,12 @@ mux_exit
         tax
         pla
         rti
-mux_ltramp                      ; trampoline: mux_loop out of short-branch range after expand insert
+mux_ltramp                      ; trampoline: mux_loop is out of short-branch range
         jmp mux_loop
+mux_lstale                      ; the beam reached the line we just armed, so its IRQ is already
+        lda #1                  ; latched. Drop it: we program that sprite now, and left
+        sta VICIRQ              ; pending it would fire as scroll_irq in mid-screen.
+        jmp mux_loop            ; (kept off the path above: a full band has no cycles to spare)
 
 ; --- init_hud_bar: fill rows 0-1 of BOTH buffers with char 2 + HUD color ---
 ; (temporary HUD marker; Task 2 replaces with score/lives digits)
@@ -1039,7 +1095,7 @@ dhLo !byte 0
 
 ; ---------------------------------------------------------------------
 ; player_update: state dispatcher. ALIVE -> normal play; EXPLODE ->
-; frozen+blink+countdown then respawn/game-over; INVULN -> play+blink.
+; frozen+explosion+countdown then respawn/game-over; INVULN -> play+blink.
 ; ---------------------------------------------------------------------
 player_update
         ; border flash countdown (game over feedback)
@@ -1056,10 +1112,10 @@ pu_disp
 pu_not_alive
         cmp #PS_INVULN
         beq pu_invuln
-        ; PS_EXPLODE: frozen, blink, count down
+        ; PS_EXPLODE: frozen, explode, count down
         lda #$ff
         sta keyrow7             ; freeze firing during explosion (update_bullets reads keyrow7)
-        jsr pu_blink
+        jsr player_blast
         dec playerTimer
         beq pu_explode_end
         rts
@@ -1173,8 +1229,22 @@ pb_show
         sta SPENA
         rts
 
+; player_blast: explosion shape for the ship, from playerTimer (24..1).
+player_blast
+        lda playerTimer
+        lsr
+        bne pbl_ok
+        lda #1
+pbl_ok  jsr blast_shape
+        sta BUF_A+$3f8
+        sta BUF_B+$3f8
+        rts
+
 ; respawn player at start, become invulnerable
 player_respawn
+        lda #PLAYER_PTR
+        sta BUF_A+$3f8
+        sta BUF_B+$3f8
         lda #60
         sta player_x
         lda #0
@@ -1226,7 +1296,7 @@ co_xpos
         lda chDhi
         bne co_no
         lda chDlo
-        cmp #PHITW
+        cmp cphW
         bcs co_no
         lda vsY,x               ; 8-bit |dY|
         sec
@@ -1236,7 +1306,7 @@ co_xpos
         clc
         adc #1
 co_ypos
-        cmp #PHITH
+        cmp cphH
         bcs co_no
         sec                     ; overlap
         rts
@@ -1252,6 +1322,10 @@ co_no
 check_player_hit
         lda playerState
         bne cph_ret             ; only when ALIVE (0)
+        lda #BHITW
+        sta cphW
+        lda #BHITH
+        sta cphH
         ldx #11                 ; (a) enemy bullets
 cph_eb
         cpx #15
@@ -1267,6 +1341,10 @@ cph_eb_next
         inx
         jmp cph_eb
 cph_enemies
+        lda #PHITW
+        sta cphW
+        lda #PHITH
+        sta cphH
         ldx #6                  ; (b) enemy bodies
 cph_en
         cpx #11
@@ -1433,9 +1511,9 @@ wps_done
         cli
         rts
 
-; park hardware sprites 1-7 below the screen (Y=$f8) so unused ones don't show stale data
+; park hardware sprites 1-7 below the screen (Y=$ff) so unused ones don't show stale data
 park_mux_sprites
-        lda #$f8
+        lda #$ff                ; $f8 would show the top 2 rows of a tall shape
         sta $d003
         sta $d005
         sta $d007
@@ -1539,6 +1617,7 @@ bs_loop
         ;     visible sprite. Cleanly DROP the overflow instead. Once >7
         ;     active fall in one SPRSPAN-line band, the surplus is skipped; the
         ;     per-frame sortIdx rotation cycles which one, so it blinks. ---
+bs_room
         lda schBackBase
         sec
         sbc bsBase              ; emitted so far this frame
@@ -1552,7 +1631,7 @@ bs_loop
         sec
         sbc schY,y
         cmp #SPRSPAN
-        bcc bs_skip             ; gap too small -> hw still busy -> DROP
+        bcc bs_full             ; gap too small -> hw still busy -> make room or DROP
 bs_emit
         ; src slot = X (tmpSlot); dst = schBackBase
         ldy schBackBase
@@ -1564,8 +1643,8 @@ bs_emit
         sta schXhi,y
         lda vsColor,x
         sta schColor,y
-        lda vsExpand,x
-        sta schExpand,y
+        lda vsPtr,x
+        sta schPtr,y
         inc schBackBase
 bs_skip
         ldy sortJ
@@ -1586,473 +1665,53 @@ bs_cnt0
         sta schFront
         rts
 
-; ---------------------------------------------------------------------
-; spawn_enemies: countdown; on 0, spawn one enemy into a free slot 6..10
-; from the wave tables, then reset the timer.
-; ---------------------------------------------------------------------
-spawn_enemies
-        lda bossState
-        beq se_go
-        rts
-se_go
-        dec spawnTimer
-        beq se_fire
-        rts
-se_fire
-        ldx #6                  ; find free enemy slot
-se_find
-        cpx #11
-        bcs se_reset            ; none free -> just reset timer
-        lda vsActive,x
-        beq se_spawn
-        inx
-        jmp se_find
-se_spawn
-        ldy spawnIndex
-        lda #$54                ; X = 340 ($154): lo=$54, hi=1 (right edge)
-        sta vsXlo,x
-        lda #1
-        sta vsXhi,x
-        lda waveY,y
-        sta vsY,x
-        sta vsBaseY,x
-        lda wavePattern,y
-        sta vsPattern,x
-        lda #0
-        sta vsPhase,x
-        sta vsState,x
-        lda #ENEMY_COLOR
-        sta vsColor,x
-        lda #1
-        sta vsActive,x
-        sta vsVY,x              ; default zigzag velocity = +1
-        iny                     ; advance wave index (wrap at waveN)
-        cpy #waveN
-        bcc se_idxok
-        ldy #0
-se_idxok
-        sty spawnIndex
-se_reset
-        lda #SPAWN_INTERVAL
-        sta spawnTimer
-        rts
-
-; ---------------------------------------------------------------------
-; update_enemies: slots 6..10. Exploding -> count down & despawn.
-; Alive -> move left by ENEMY_SPEED, despawn off left edge. Vertical
-; movement by pattern is added in Task 2 (ue_vert is straight/no-op here).
-; ---------------------------------------------------------------------
-update_enemies
-        lda bossState
-        beq ue_go
-        rts
-ue_go
-        ldx #6
-ue_loop
-        cpx #11
-        bcc ue_notdone
-        jmp ue_done
-ue_notdone
-        lda vsActive,x
-        bne ue_isactive
-        jmp ue_next
-ue_isactive
-        lda vsState,x
-        beq ue_alive
-        ; exploding: count down, despawn at 0
-        dec vsExplodeTimer,x
-        bne ue_next
-        jsr ue_despawn
-        jmp ue_next
-ue_alive
-        ; X -= ENEMY_SPEED (16-bit, move left)
-        lda vsXlo,x
-        sec
-        sbc #ENEMY_SPEED
-        sta vsXlo,x
-        lda vsXhi,x
-        sbc #0
-        sta vsXhi,x
-        ; off-left despawn: hi==0 and lo<20, or hi==$ff (underflow)
-        lda vsXhi,x
-        bne ue_xhi
-        lda vsXlo,x
-        cmp #20
-        bcs ue_vert             ; still on screen -> vertical move
-        jsr ue_despawn
-        jmp ue_next
-ue_xhi
-        cmp #$ff                ; A = vsXhi
-        bne ue_vert             ; hi==1 -> on right of screen
-        jsr ue_despawn
-        jmp ue_next
-ue_vert
-        lda vsPattern,x
-        beq ue_next             ; 0 = straight -> no vertical
-        cmp #1
-        beq ue_sine
-        ; --- pattern 2: zigzag (Y += vsVY, bounce [54,210]) ---
-        lda vsY,x
-        clc
-        adc vsVY,x
-        sta vsY,x
-        cmp #70
-        bcs ue_zz_top
-        lda #70
-        sta vsY,x
-        jsr ue_negVY
-        jmp ue_next
-ue_zz_top
-        cmp #211
-        bcc ue_next
-        lda #210
-        sta vsY,x
-        jsr ue_negVY
-        jmp ue_next
-ue_sine
-        ; phase = (phase+1)&63; Y = vsBaseY + sineTable[phase]
-        lda vsPhase,x
-        clc
-        adc #1
-        and #63
-        sta vsPhase,x
+; no hw sprite left for slot X. Hide a plain player shot rather than an enemy,
+; a boss piece or an enemy bullet: drop one of the last 7 entries and retry.
+; Which shot goes alternates every frame, so shots flicker instead of vanishing.
+bs_full
+        lda #7
+        sta bsTry
+        lda schBack
+        beq bs_newer
+        lda schBackBase
+        sec                     ; even to make room for another shot
+        sbc #7
         tay
-        lda sineTable,y
-        clc
-        adc vsBaseY,x
-        sta vsY,x
-        jmp ue_next
-ue_next
-        inx
-        jmp ue_loop
-ue_done
-        rts
-
-; despawn enemy in X: inactive + park Y off-screen
-ue_despawn
-        lda #0
-        sta vsActive,x
-        lda #255
-        sta vsY,x
-        rts
-
-; negate vsVY[x] (zigzag bounce)
-ue_negVY
-        lda #0
-        sec
-        sbc vsVY,x
-        sta vsVY,x
-        rts
-
-; ---------------------------------------------------------------------
-; enemy_fire: countdown; on 0, fire a straight-left bullet from a live
-; enemy (cycling via enemyFireIndex 6..10) into a free enemy-bullet slot
-; (11..14). X = enemy-bullet slot, Y = enemy slot.
-; ---------------------------------------------------------------------
-enemy_fire
-        lda bossState
-        beq ef_go
-        rts
-ef_go
-        dec enemyFireTimer
-        beq ef_fire
-        rts
-ef_fire
-        ldx #11                 ; find free enemy-bullet slot 11..14
-ef_findbul
-        cpx #15
-        bcs ef_reset            ; none free
-        lda vsActive,x
-        beq ef_havebul
-        inx
-        jmp ef_findbul
-ef_havebul
-        ; scan up to 5 enemies starting at enemyFireIndex for a live one
-        ldy enemyFireIndex
-        lda #5
-        sta ef_scan
-ef_findenemy
-        cpy #11                 ; wrap y into 6..10
-        bcc ef_yok
-        ldy #6
-ef_yok
-        lda vsActive,y
-        beq ef_skipenemy
-        lda vsState,y
-        beq ef_spawn            ; live enemy at y
-ef_skipenemy
+bs_old  lda schPtr,y
+        cmp #SPR_SHOT
+        beq bs_shift
         iny
-        dec ef_scan
-        bne ef_findenemy
-        jmp ef_reset            ; no live enemy
-ef_spawn
-        lda vsXlo,y             ; spawn enemy bullet at enemy position
-        sta vsXlo,x
-        lda vsXhi,y
-        sta vsXhi,x
-        lda vsY,y
-        sta vsY,x
-        lda #EBULLET_COLOR
-        sta vsColor,x
-        lda #1
-        sta vsActive,x
-        iny                     ; advance fire index past this enemy (wrap)
-        cpy #11
-        bcc ef_idxok
-        ldy #6
-ef_idxok
-        sty enemyFireIndex
-ef_reset
-        lda #ENEMY_FIRE_INTERVAL
-        sta enemyFireTimer
-        rts
-
-; place the 5 boss pieces (slots 6..10) at the anchor: same X, Y spread by bossOffY.
-; color = white while bossFlash>0, else BOSS_COLOR.
-boss_place_pieces
-        ldx #0                  ; piece index 0..4
-bpp_loop
-        cpx #5
-        bcs bpp_done
-        txa
-        clc
-        adc #6
-        tay                     ; y = slot 6..10
-        lda bossXlo
-        sta vsXlo,y
-        lda bossXhi
-        sta vsXhi,y
-        lda bossY
-        clc
-        adc bossOffY,x          ; signed Y offset
-        sta vsY,y
-        lda bossFlash
-        beq bpp_normalcol
-        lda #1                  ; white (flash)
-        jmp bpp_setcol
-bpp_normalcol
-        lda #BOSS_COLOR
-bpp_setcol
-        sta vsColor,y
-        lda #1
-        sta vsActive,y
-        lda #0
-        sta vsState,y
-        inx
-        jmp bpp_loop
-bpp_done
-        rts
-
-; bob the anchor Y around bossYCenter via the sine table
-boss_bob
-        inc bossPhase
-        lda bossPhase
-        and #63
-        sta bossPhase
-        tay
-        lda sineTable,y
-        clc
-        adc bossYCenter
-        sta bossY
-        rts
-
-; boss_fire: on timer, spawn straight-left bullets into free slots 11..14
-; from successive boss-piece Y positions (a vertical volley).
-boss_fire
-        dec bossFireTimer
-        beq bf_fire
-        rts
-bf_fire
-        ldx #11                 ; enemy-bullet slot
-        ldy #6                  ; boss piece slot
-bf_loop
-        cpx #15
-        bcs bf_done
-        lda vsActive,x
-        bne bf_nextbul          ; bullet slot occupied
-        lda vsXlo,y             ; spawn from piece y
-        sta vsXlo,x
-        lda vsXhi,y
-        sta vsXhi,x
-        lda vsY,y
-        sta vsY,x
-        lda #EBULLET_COLOR
-        sta vsColor,x
-        lda #1
-        sta vsActive,x
-        iny                     ; next piece (wrap 6..10)
-        cpy #11
-        bcc bf_nextbul
-        ldy #6
-bf_nextbul
-        inx
-        jmp bf_loop
-bf_done
-        lda #BOSS_FIRE_INTERVAL
-        sta bossFireTimer
-        rts
-
-; boss_take_hit: despawn the player bullet (slot X), drain HP, flash;
-; HP 0 -> dying. Only counts while fighting.
-boss_take_hit
-        lda #0
-        sta vsActive,x
-        lda #255
-        sta vsY,x
-        ; fall through: drain HP without another despawn
-boss_drain_hp
-        lda bossState
-        cmp #BS_FIGHT
-        bne bth_ret
-        dec bossHP
-        lda #BOSS_FLASH_FRAMES
-        sta bossFlash
-        lda bossHP
-        bne bth_ret
-        lda #BS_DYING
-        sta bossState
-        lda #BOSS_DEATH_FRAMES
-        sta bossDeathTimer
-bth_ret
-        rts
-
-; boss_spawn: initialise an entering boss
-boss_spawn
-        lda #BS_ENTER
-        sta bossState
-        lda #BOSS_HP
-        sta bossHP
-        lda #$54                ; X = 340 (hi=1, lo=$54)
-        sta bossXlo
-        lda #1
-        sta bossXhi
-        lda #130
-        sta bossY
-        sta bossYCenter
-        lda #0
-        sta bossPhase
-        sta bossFlash
-        lda #BOSS_FIRE_INTERVAL
-        sta bossFireTimer
-        jsr sfx_boss
-        jsr boss_place_pieces
-        rts
-
-; boss_update: state machine, called each frame from main_loop.
-boss_update
-        lda bossState
-        bne bu_active
-        ; inactive: trigger after enough kills
-        lda killCount
-        cmp #BOSS_KILL_THRESHOLD
-        bcc bu_ret
-        jsr boss_spawn
-bu_ret
-        rts
-bu_active
-        cmp #BS_ENTER
-        beq bu_enter
-        cmp #BS_FIGHT
-        beq bu_fight
-        jmp bu_dying            ; BS_DYING
-bu_enter
-        lda bossXlo             ; slide left (hi stays 1 from 340->300)
-        sec
-        sbc #BOSS_ENTER_SPEED
-        sta bossXlo
-        lda bossXhi
-        sbc #0
-        sta bossXhi
-        lda bossXlo
-        cmp #$2d                ; lo < $2d -> reached fight X (300=$12c)
-        bcs bu_enter_place
-        lda #BS_FIGHT
-        sta bossState
-bu_enter_place
-        jsr boss_place_pieces
-        rts
-bu_fight
-        jsr boss_bob
-        jsr boss_fire
-        lda bossFlash
-        beq bu_fight_place
-        dec bossFlash
-bu_fight_place
-        jsr boss_place_pieces
-        rts
-
-bu_dying
-        dec bossDeathTimer
-        beq bd_done
-        ; keep pieces flashing white during the explosion
-        lda #BOSS_FLASH_FRAMES
-        sta bossFlash
-        jsr boss_place_pieces
-        rts
-bd_done
-        ; despawn boss pieces
-        ldx #6
-bd_clear
-        cpx #11
-        bcs bd_cleared
-        lda #0
-        sta vsActive,x
-        lda #255
-        sta vsY,x
-        inx
-        jmp bd_clear
-bd_cleared
-        lda #0
-        sta bossState
-        sta killCount
-        jsr sfx_explosion
-        ; +1000 score bonus (BCD, IRQ-safe)
-        php
-        sei
-        sed
-        clc
-        lda score+1
-        adc #$10
-        sta score+1
-        lda score+2
-        adc #0
-        sta score+2
-        plp
-        rts
-
-; ---------------------------------------------------------------------
-; update_enemy_bullets: slots 11..14 move LEFT; despawn off the left edge.
-; ---------------------------------------------------------------------
-update_enemy_bullets
-        ldx #11
-ueb_loop
-        cpx #15
-        bcs ueb_done
-        lda vsActive,x
-        beq ueb_next
-        lda vsXlo,x             ; X -= EBULLET_SPEED (16-bit, move left)
-        sec
-        sbc #EBULLET_SPEED
-        sta vsXlo,x
-        lda vsXhi,x
-        sbc #0
-        sta vsXhi,x
-        lda vsXhi,x             ; off-left despawn
-        bne ueb_hi
-        lda vsXlo,x
-        cmp #8
-        bcs ueb_next            ; lo>=8 -> on screen
-        jsr ue_despawn
-        jmp ueb_next
-ueb_hi
-        cmp #$ff                ; A = vsXhi; $ff = underflow -> despawn; 1 = on right
-        bne ueb_next
-        jsr ue_despawn
-ueb_next
-        inx
-        jmp ueb_loop
-ueb_done
-        rts
+        dec bsTry
+        bne bs_old
+        beq bs_drop
+bs_newer
+        cpx #6
+        bcc bs_drop
+        ldy schBackBase
+bs_find dey
+        lda schPtr,y
+        cmp #SPR_SHOT
+        beq bs_shift
+        dec bsTry
+        bne bs_find
+bs_drop jmp bs_skip
+bs_shift
+        iny
+        cpy schBackBase
+        bcs bs_shut
+        lda schY,y
+        sta schY-1,y
+        lda schXlo,y
+        sta schXlo-1,y
+        lda schXhi,y
+        sta schXhi-1,y
+        lda schColor,y
+        sta schColor-1,y
+        lda schPtr,y
+        sta schPtr-1,y
+        jmp bs_shift
+bs_shut dec schBackBase
+        jmp bs_room
 
 ; update_bullets: edge-based firing with charge state; move live bullets
 ; right; despawn past the right edge (X > 344 = $158).
@@ -2102,7 +1761,7 @@ ub_upclear
         jsr restore_ship_color
         jmp ub_move
 ub_move
-        ; move all live bullets (slots 0..5) right by 4; despawn past $158
+        ; move all live bullets (slots 0..5) right by SHOT_SPEED; despawn past $158
         ldx #0
 ub_mloop
         cpx #6
@@ -2111,7 +1770,7 @@ ub_mloop
         beq ub_mnext
         lda vsXlo,x
         clc
-        adc #4
+        adc #SHOT_SPEED
         sta vsXlo,x
         lda vsXhi,x
         adc #0
@@ -2165,6 +1824,9 @@ spb_do
         sta vsColor,x
         lda bulExpand
         sta vsExpand,x
+        clc
+        adc #SPR_SHOT           ; SPR_BEAM is the next block
+        sta vsPtr,x
         lda #1
         sta vsActive,x
         jsr sfx_fire
@@ -2277,29 +1939,18 @@ ch_ypos
         cmp #HITH
         bcs ch_enext            ; |dY| >= HITH -> no hit
         ; --- HIT ---
-        lda vsExpand,x
-        bne ch_beamhit          ; piercing beam
-        ; ---- normal shot ----
         lda bossState
-        beq ch_normalkill
-        jsr boss_take_hit       ; despawn bullet + drain 1 HP
+        beq ch_enemy
+        jsr boss_hit            ; damage by weak point; uses up the bullet
         jmp ch_bnext
-ch_normalkill
-        jsr kill_enemy_y        ; explode enemy Y + score + killCount
-        lda #0
-        sta vsActive,x          ; despawn this bullet
+ch_enemy
+        jsr kill_enemy_y        ; explode enemy Y + score
+        lda vsExpand,x
+        bne ch_enext            ; beam survives -> test next enemy
+        sta vsActive,x
         lda #255
         sta vsY,x
         jmp ch_bnext            ; this bullet consumed -> next bullet
-ch_beamhit
-        lda bossState
-        beq ch_beam_enemy
-        ; beam vs boss: drain once, DO NOT despawn beam, move to next bullet
-        jsr boss_drain_hp
-        jmp ch_bnext
-ch_beam_enemy
-        jsr kill_enemy_y        ; explode enemy Y + score
-        jmp ch_enext            ; beam survives -> test next enemy
 ch_enext
         iny
         jmp ch_eloop
@@ -2309,7 +1960,7 @@ ch_bnext
 ch_done
         rts
 
-; kill_enemy_y: Y = enemy slot. Explode + SFX + BCD score + killCount.
+; kill_enemy_y: Y = enemy slot. Explode + SFX + BCD score.
 ; Preserves X and Y.
 kill_enemy_y
         lda #1
@@ -2333,7 +1984,6 @@ kill_enemy_y
         adc #0
         sta score+2
         plp
-        inc killCount
         rts
 
 ; =====================================================================
@@ -2623,7 +2273,7 @@ cab_loop
 
 ; =====================================================================
 ;  SPRITE INIT  (one-time)
-;   sprite 0 = player ship (multicolor), sprites 1-7 share mux_shape (hi-res)
+;   sprite 0 = player ship (multicolor), sprites 1-7 = the multiplexer (multicolor)
 ;   pointers MUST be set in BOTH screen buffers.
 ; =====================================================================
 SPENA   = $d015              ; sprite enable
@@ -2637,14 +2287,37 @@ SP0COL  = $d027              ; sprite 0 color
 SP1COL  = $d028              ; sprite 1 color
 
 PLAYER_PTR = 208             ; $3400 / 64
+; shapes of the multiplexed sprites: blocks from spr_shot on, in this order
+SPR_SHOT   = spr_shot/64
+SPR_BEAM   = SPR_SHOT+1
+SPR_EBUL   = SPR_SHOT+2
+SPR_DART   = SPR_SHOT+3
+SPR_DART2  = SPR_SHOT+4
+SPR_WEAV   = SPR_SHOT+5
+SPR_WEAV2  = SPR_SHOT+6
+SPR_SPIN   = SPR_SHOT+7
+SPR_SPIN2  = SPR_SHOT+8
+SPR_SEEK   = SPR_SHOT+9
+SPR_SEEK2  = SPR_SHOT+10
+SPR_RAM    = SPR_SHOT+11
+SPR_RAM2   = SPR_SHOT+12
+SPR_EXP    = SPR_SHOT+13
+SPR_EXP2   = SPR_SHOT+14
+SPR_EXP3   = SPR_SHOT+15
+SPR_BTOP   = SPR_SHOT+16
+SPR_BRUP   = SPR_SHOT+17
+SPR_BCORE  = SPR_SHOT+18
+SPR_BCORE2 = SPR_SHOT+19
+SPR_BRLO   = SPR_SHOT+20
+SPR_BBOT   = SPR_SHOT+21
 
 init_sprites
         ; --- sprite 0 (player) pointer in both buffers ---
         lda #PLAYER_PTR             ; 208 = $3400/64
         sta BUF_A+$3f8
         sta BUF_B+$3f8
-        ; --- sprites 1..7 all point at the shared mux shape, both buffers ---
-        lda #209                    ; $3440/64
+        ; --- sprites 1..7 start on a valid shape, both buffers ---
+        lda #SPR_SHOT
         ldx #1
 ip_loop
         sta BUF_A+$3f8,x
@@ -2655,7 +2328,7 @@ ip_loop
 
         lda #%11111111              ; enable all 8 sprites
         sta SPENA
-        lda #%00000001              ; sprite 0 multicolor; sprites 1-7 hi-res
+        lda #%11111111              ; all sprites multicolor
         sta SPMC
         ; --- no expansion, sprites in front of background ---
         lda #0
@@ -2752,13 +2425,13 @@ bc_let
         inx
         cpx #104
         bne bc_let
-        ; --- uppercase glyphs at codes 39..50 (A E F G I M O P R T V C) ---
+        ; --- uppercase glyphs at codes 39..52 (A E F G I M O P R T V C B, bar) ---
         ldx #0
 bc_upper
         lda upper_glyphs,x
         sta CHARSET + 39*8, x
         inx
-        cpx #96
+        cpx #112
         bne bc_upper
         rts
 
@@ -2963,7 +2636,7 @@ letter_glyphs
         !byte %00110000,%00110000,%01111100,%00110000,%00110000,%00110110,%00011100,%00000000  ; 37 t
         !byte %00000000,%00011000,%00011000,%00000000,%00000000,%00011000,%00011000,%00000000  ; 38 :
 
-; uppercase glyphs at codes 39..50 : A E F G I M O P R T V C
+; uppercase glyphs at codes 39..52 : A E F G I M O P R T V C B, bar
 upper_glyphs
         !byte %00111100,%01100110,%01100110,%01111110,%01100110,%01100110,%01100110,%00000000  ; 39 A
         !byte %01111110,%01100000,%01100000,%01111100,%01100000,%01100000,%01111110,%00000000  ; 40 E
@@ -2977,6 +2650,8 @@ upper_glyphs
         !byte %01111110,%00011000,%00011000,%00011000,%00011000,%00011000,%00011000,%00000000  ; 48 T
         !byte %01100110,%01100110,%01100110,%01100110,%01100110,%00111100,%00011000,%00000000  ; 49 V
         !byte %00111100,%01100110,%01100000,%01100000,%01100000,%01100110,%00111100,%00000000  ; 50 C
+        !byte %01111100,%01100110,%01100110,%01111100,%01100110,%01100110,%01111100,%00000000  ; 51 B
+        !byte %00000000,%11111111,%11111111,%11111111,%11111111,%11111111,%11111111,%00000000  ; 52 health bar
 
 ; HUD label strings (screen codes; space = code 0)
 label_score !byte 26,27,28,29,30,38,0              ; "Score: "
@@ -2997,7 +2672,7 @@ HS_HEAD_OFF = 8*40 + 15    ; heading "TOP SCORES" at row 8, col 15
 ; =====================================================================
 * = $2800
 map_data
-        !for col, 0, 119 {
+        !for col, 0, 63 {
             !for r, 0, 21 {
                 !if (((col*7 + r*13) & 31) = 0) { !byte 1 } else { !byte 0 }
             }
@@ -3006,6 +2681,523 @@ map_data
             !byte 3
         }
 map_end
+
+; =====================================================================
+;  SPRITE SHAPES of the multiplexed sprites (22 blocks, $2e40-$33bf)
+;  24x21 multicolor, drawn on the right:  . clear   y yellow (shared)
+;  r red (shared)   # the sprite's own color
+;  They fit here because the star map repeats every 32 columns anyway, so
+;  64 columns are enough. Animated shapes keep their frames side by side.
+; =====================================================================
+* = $2e40
+spr_shot    ; player shot
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$aa,$00   ; ....####....
+        !byte $0f,$aa,$80   ; ..rr#####...
+        !byte $00,$aa,$00   ; ....####....
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte 0
+spr_beam    ; charge beam
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$0a,$a0   ; ......####..
+        !byte $01,$6a,$a0   ; ...yy#####..
+        !byte $35,$aa,$a8   ; .ryy#######.
+        !byte $f5,$aa,$aa   ; rryy########
+        !byte $35,$aa,$a8   ; .ryy#######.
+        !byte $01,$6a,$a0   ; ...yy#####..
+        !byte $00,$0a,$a0   ; ......####..
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte 0
+spr_ebul    ; enemy bullet
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$28,$00   ; .....##.....
+        !byte $00,$aa,$00   ; ....####....
+        !byte $00,$96,$00   ; ....#yy#....
+        !byte $00,$aa,$00   ; ....####....
+        !byte $00,$28,$00   ; .....##.....
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte 0
+spr_dart    ; straight: delta fighter, engine on
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$28   ; .........##.
+        !byte $00,$02,$a8   ; .......####.
+        !byte $00,$2a,$80   ; .....####...
+        !byte $00,$aa,$00   ; ....####....
+        !byte $0a,$a9,$40   ; ..#####yy...
+        !byte $2a,$96,$a5   ; .####yy###yy
+        !byte $a9,$56,$a5   ; ###yyyy###yy
+        !byte $2a,$96,$a5   ; .####yy###yy
+        !byte $0a,$a9,$40   ; ..#####yy...
+        !byte $00,$aa,$00   ; ....####....
+        !byte $00,$2a,$80   ; .....####...
+        !byte $00,$02,$a8   ; .......####.
+        !byte $00,$00,$28   ; .........##.
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte 0
+spr_dart2   ; engine flicker
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$28   ; .........##.
+        !byte $00,$02,$a8   ; .......####.
+        !byte $00,$2a,$80   ; .....####...
+        !byte $00,$aa,$00   ; ....####....
+        !byte $0a,$a9,$40   ; ..#####yy...
+        !byte $2a,$96,$ac   ; .####yy###r.
+        !byte $a9,$56,$ac   ; ###yyyy###r.
+        !byte $2a,$96,$ac   ; .####yy###r.
+        !byte $0a,$a9,$40   ; ..#####yy...
+        !byte $00,$aa,$00   ; ....####....
+        !byte $00,$2a,$80   ; .....####...
+        !byte $00,$02,$a8   ; .......####.
+        !byte $00,$00,$28   ; .........##.
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte 0
+spr_weav    ; sine: finned swimmer, fin up
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$a0,$00   ; ....##......
+        !byte $02,$a0,$00   ; ...###......
+        !byte $02,$a8,$00   ; ...####.....
+        !byte $00,$aa,$00   ; ....####....
+        !byte $0a,$aa,$a0   ; ..########..
+        !byte $29,$6a,$a8   ; .##yy######.
+        !byte $a5,$da,$ab   ; ##yyry#####r
+        !byte $29,$6a,$a8   ; .##yy######.
+        !byte $0a,$aa,$a0   ; ..########..
+        !byte $03,$33,$00   ; ...r.r.r....
+        !byte $0c,$30,$c0   ; ..r..r..r...
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte 0
+spr_weav2   ; fin down
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $0c,$30,$c0   ; ..r..r..r...
+        !byte $03,$33,$00   ; ...r.r.r....
+        !byte $0a,$aa,$a0   ; ..########..
+        !byte $29,$6a,$a8   ; .##yy######.
+        !byte $a5,$da,$ab   ; ##yyry#####r
+        !byte $29,$6a,$a8   ; .##yy######.
+        !byte $0a,$aa,$a0   ; ..########..
+        !byte $00,$aa,$00   ; ....####....
+        !byte $02,$a8,$00   ; ...####.....
+        !byte $02,$a0,$00   ; ...###......
+        !byte $00,$a0,$00   ; ....##......
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte 0
+spr_spin    ; zigzag: spinner, upright
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$28,$00   ; .....##.....
+        !byte $00,$28,$00   ; .....##.....
+        !byte $00,$28,$00   ; .....##.....
+        !byte $00,$aa,$00   ; ....####....
+        !byte $02,$96,$80   ; ...##yy##...
+        !byte $2a,$7d,$a8   ; .###yrry###.
+        !byte $aa,$7d,$aa   ; ####yrry####
+        !byte $2a,$7d,$a8   ; .###yrry###.
+        !byte $02,$96,$80   ; ...##yy##...
+        !byte $00,$aa,$00   ; ....####....
+        !byte $00,$28,$00   ; .....##.....
+        !byte $00,$28,$00   ; .....##.....
+        !byte $00,$28,$00   ; .....##.....
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte 0
+spr_spin2   ; turned 45 degrees
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $20,$00,$08   ; .#........#.
+        !byte $28,$00,$28   ; .##......##.
+        !byte $0a,$00,$a0   ; ..##....##..
+        !byte $02,$aa,$80   ; ...######...
+        !byte $02,$96,$80   ; ...##yy##...
+        !byte $02,$7d,$80   ; ...#yrry#...
+        !byte $02,$7d,$80   ; ...#yrry#...
+        !byte $02,$7d,$80   ; ...#yrry#...
+        !byte $02,$96,$80   ; ...##yy##...
+        !byte $02,$aa,$80   ; ...######...
+        !byte $0a,$00,$a0   ; ..##....##..
+        !byte $28,$00,$28   ; .##......##.
+        !byte $20,$00,$08   ; .#........#.
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte 0
+spr_seek    ; homing: hunting eye
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$aa,$00   ; ....####....
+        !byte $0a,$aa,$a0   ; ..########..
+        !byte $2a,$aa,$a8   ; .##########.
+        !byte $29,$56,$a8   ; .##yyyy####.
+        !byte $a5,$55,$aa   ; ##yyyyyy####
+        !byte $a7,$d5,$aa   ; ##yrryyy####
+        !byte $a7,$d5,$ab   ; ##yrryyy###r
+        !byte $a7,$d5,$aa   ; ##yrryyy####
+        !byte $a5,$55,$aa   ; ##yyyyyy####
+        !byte $29,$56,$a8   ; .##yyyy####.
+        !byte $2a,$aa,$a8   ; .##########.
+        !byte $0a,$aa,$a0   ; ..########..
+        !byte $00,$aa,$00   ; ....####....
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte 0
+spr_seek2   ; pupil wide
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$aa,$00   ; ....####....
+        !byte $0a,$aa,$a0   ; ..########..
+        !byte $2a,$aa,$a8   ; .##########.
+        !byte $29,$56,$a8   ; .##yyyy####.
+        !byte $a5,$55,$aa   ; ##yyyyyy####
+        !byte $af,$f5,$aa   ; ##rrrryy####
+        !byte $af,$f5,$ab   ; ##rrrryy###r
+        !byte $af,$f5,$aa   ; ##rrrryy####
+        !byte $a5,$55,$aa   ; ##yyyyyy####
+        !byte $29,$56,$a8   ; .##yyyy####.
+        !byte $2a,$aa,$a8   ; .##########.
+        !byte $0a,$aa,$a0   ; ..########..
+        !byte $00,$aa,$00   ; ....####....
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte 0
+spr_ram     ; charger: horned ram
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$a0   ; ........##..
+        !byte $00,$02,$a0   ; .......###..
+        !byte $00,$aa,$a0   ; ....######..
+        !byte $0a,$aa,$a8   ; ..#########.
+        !byte $0a,$a5,$a8   ; ..####yy###.
+        !byte $1a,$9f,$6b   ; .y###yrry##r
+        !byte $56,$9f,$6b   ; yyy##yrry##r
+        !byte $55,$aa,$aa   ; yyyy########
+        !byte $56,$9f,$6b   ; yyy##yrry##r
+        !byte $1a,$9f,$6b   ; .y###yrry##r
+        !byte $0a,$a5,$a8   ; ..####yy###.
+        !byte $0a,$aa,$a8   ; ..#########.
+        !byte $00,$aa,$a0   ; ....######..
+        !byte $00,$02,$a0   ; .......###..
+        !byte $00,$00,$a0   ; ........##..
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte 0
+spr_ram2    ; engine flicker
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$a0   ; ........##..
+        !byte $00,$02,$a0   ; .......###..
+        !byte $00,$aa,$a0   ; ....######..
+        !byte $0a,$aa,$a8   ; ..#########.
+        !byte $0a,$a5,$a8   ; ..####yy###.
+        !byte $1a,$9f,$69   ; .y###yrry##y
+        !byte $56,$9f,$69   ; yyy##yrry##y
+        !byte $55,$aa,$aa   ; yyyy########
+        !byte $56,$9f,$69   ; yyy##yrry##y
+        !byte $1a,$9f,$69   ; .y###yrry##y
+        !byte $0a,$a5,$a8   ; ..####yy###.
+        !byte $0a,$aa,$a8   ; ..#########.
+        !byte $00,$aa,$a0   ; ....######..
+        !byte $00,$02,$a0   ; .......###..
+        !byte $00,$00,$a0   ; ........##..
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte 0
+spr_exp     ; explosion: flash
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$10,$00   ; .....y......
+        !byte $01,$28,$40   ; ...y.##.y...
+        !byte $00,$aa,$00   ; ....####....
+        !byte $02,$aa,$80   ; ...######...
+        !byte $06,$aa,$90   ; ..y######y..
+        !byte $02,$aa,$80   ; ...######...
+        !byte $00,$aa,$00   ; ....####....
+        !byte $01,$28,$40   ; ...y.##.y...
+        !byte $00,$10,$00   ; .....y......
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte 0
+spr_exp2    ; fireball
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$43,$00   ; ....y..r....
+        !byte $0c,$14,$30   ; ..r..yy..r..
+        !byte $01,$69,$40   ; ...yy##yy...
+        !byte $11,$aa,$44   ; .y.y####y.y.
+        !byte $06,$96,$90   ; ..y##yy##y..
+        !byte $1a,$55,$a4   ; .y##yyyy##y.
+        !byte $c9,$7d,$63   ; r.#yyrryy#.r
+        !byte $69,$ff,$69   ; y##yrrrry##y
+        !byte $c9,$7d,$63   ; r.#yyrryy#.r
+        !byte $1a,$55,$a4   ; .y##yyyy##y.
+        !byte $06,$96,$90   ; ..y##yy##y..
+        !byte $11,$aa,$44   ; .y.y####y.y.
+        !byte $01,$69,$40   ; ...yy##yy...
+        !byte $0c,$14,$30   ; ..r..yy..r..
+        !byte $00,$c1,$00   ; ....r..y....
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte 0
+spr_exp3    ; sparks
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte $0c,$00,$30   ; ..r......r..
+        !byte $00,$10,$00   ; .....y......
+        !byte $10,$c3,$04   ; .y..r..r..y.
+        !byte $03,$00,$c0   ; ...r....r...
+        !byte $c0,$14,$03   ; r....yy....r
+        !byte $04,$00,$10   ; ..y......y..
+        !byte $03,$00,$c0   ; ...r....r...
+        !byte $10,$00,$04   ; .y........y.
+        !byte $c3,$00,$c3   ; r..r....r..r
+        !byte $10,$00,$04   ; .y........y.
+        !byte $03,$00,$c0   ; ...r....r...
+        !byte $04,$00,$10   ; ..y......y..
+        !byte $c0,$14,$03   ; r....yy....r
+        !byte $03,$00,$c0   ; ...r....r...
+        !byte $10,$c3,$04   ; .y..r..r..y.
+        !byte $00,$04,$00   ; ......y.....
+        !byte $0c,$00,$30   ; ..r......r..
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$00   ; ............
+        !byte 0
+spr_btop    ; boss: upper claw
+        !byte $00,$00,$00   ; ............
+        !byte $00,$00,$2a   ; .........###
+        !byte $00,$02,$aa   ; .......#####
+        !byte $00,$2a,$aa   ; .....#######
+        !byte $02,$a9,$6a   ; ...####yy###
+        !byte $0a,$a7,$da   ; ..####yrry##
+        !byte $2a,$a7,$da   ; .#####yrry##
+        !byte $aa,$29,$6a   ; ####.##yy###
+        !byte $a8,$0a,$aa   ; ###...######
+        !byte $a0,$02,$aa   ; ##.....#####
+        !byte $80,$00,$aa   ; #.......####
+        !byte $00,$00,$aa   ; ........####
+        !byte $00,$02,$aa   ; .......#####
+        !byte $00,$0a,$aa   ; ......######
+        !byte $00,$2a,$aa   ; .....#######
+        !byte $00,$2a,$ea   ; .....###r###
+        !byte $00,$aa,$ea   ; ....####r###
+        !byte $00,$ab,$ea   ; ....###rr###
+        !byte $02,$ab,$ea   ; ...####rr###
+        !byte $02,$af,$ea   ; ...###rrr###
+        !byte $02,$af,$ea   ; ...###rrr###
+        !byte 0
+spr_brup    ; boss: upper engine
+        !byte $a0,$00,$00   ; ##..........
+        !byte $aa,$00,$00   ; ####........
+        !byte $aa,$a0,$00   ; ######......
+        !byte $aa,$a8,$00   ; #######.....
+        !byte $aa,$aa,$00   ; ########....
+        !byte $aa,$aa,$94   ; #########yy.
+        !byte $aa,$aa,$97   ; #########yyr
+        !byte $aa,$aa,$94   ; #########yy.
+        !byte $aa,$aa,$00   ; ########....
+        !byte $aa,$aa,$a0   ; ##########..
+        !byte $ab,$fa,$a8   ; ###rrr#####.
+        !byte $ad,$5e,$a8   ; ##ryyyr####.
+        !byte $ad,$5e,$aa   ; ##ryyyr#####
+        !byte $ab,$fa,$aa   ; ###rrr######
+        !byte $aa,$aa,$aa   ; ############
+        !byte $aa,$aa,$95   ; #########yyy
+        !byte $aa,$aa,$97   ; #########yyr
+        !byte $aa,$aa,$95   ; #########yyy
+        !byte $aa,$aa,$aa   ; ############
+        !byte $aa,$aa,$a8   ; ###########.
+        !byte $aa,$aa,$a8   ; ###########.
+        !byte 0
+spr_bcore   ; boss: core
+        !byte $00,$ff,$ff   ; ....rrrrrrrr
+        !byte $03,$ff,$ff   ; ...rrrrrrrrr
+        !byte $0f,$d5,$7f   ; ..rrryyyyrrr
+        !byte $0f,$5a,$5f   ; ..rryy##yyrr
+        !byte $3d,$6a,$97   ; .rryy####yyr
+        !byte $3d,$aa,$a7   ; .rry######yr
+        !byte $f6,$aa,$a9   ; rry########y
+        !byte $f6,$96,$a9   ; rry##yy####y
+        !byte $da,$56,$a9   ; ry##yyy####y
+        !byte $da,$5a,$a9   ; ry##yy#####y
+        !byte $da,$aa,$a9   ; ry#########y
+        !byte $da,$aa,$a9   ; ry#########y
+        !byte $da,$aa,$a9   ; ry#########y
+        !byte $f6,$aa,$a9   ; rry########y
+        !byte $f6,$aa,$a9   ; rry########y
+        !byte $3d,$aa,$a7   ; .rry######yr
+        !byte $3d,$6a,$97   ; .rryy####yyr
+        !byte $0f,$5a,$5f   ; ..rryy##yyrr
+        !byte $0f,$d5,$7f   ; ..rrryyyyrrr
+        !byte $03,$ff,$ff   ; ...rrrrrrrrr
+        !byte $00,$ff,$ff   ; ....rrrrrrrr
+        !byte 0
+spr_bcore2  ; boss: core, pulsing
+        !byte $00,$ff,$ff   ; ....rrrrrrrr
+        !byte $03,$ff,$ff   ; ...rrrrrrrrr
+        !byte $0f,$d5,$7f   ; ..rrryyyyrrr
+        !byte $0f,$55,$5f   ; ..rryyyyyyrr
+        !byte $3d,$5a,$57   ; .rryyy##yyyr
+        !byte $3d,$6a,$97   ; .rryy####yyr
+        !byte $f5,$aa,$a5   ; rryy######yy
+        !byte $f6,$96,$a9   ; rry##yy####y
+        !byte $d6,$55,$a5   ; ryy#yyyy##yy
+        !byte $da,$55,$a9   ; ry##yyyy###y
+        !byte $da,$56,$a9   ; ry##yyy####y
+        !byte $da,$9a,$a9   ; ry###y#####y
+        !byte $d6,$aa,$a5   ; ryy#######yy
+        !byte $f6,$aa,$a9   ; rry########y
+        !byte $f5,$aa,$a5   ; rryy######yy
+        !byte $3d,$6a,$97   ; .rryy####yyr
+        !byte $3d,$5a,$57   ; .rryyy##yyyr
+        !byte $0f,$55,$5f   ; ..rryyyyyyrr
+        !byte $0f,$d5,$7f   ; ..rrryyyyrrr
+        !byte $03,$ff,$ff   ; ...rrrrrrrrr
+        !byte $00,$ff,$ff   ; ....rrrrrrrr
+        !byte 0
+spr_brlo    ; boss: lower engine
+        !byte $aa,$aa,$a8   ; ###########.
+        !byte $aa,$aa,$a8   ; ###########.
+        !byte $aa,$aa,$aa   ; ############
+        !byte $aa,$aa,$95   ; #########yyy
+        !byte $aa,$aa,$97   ; #########yyr
+        !byte $aa,$aa,$95   ; #########yyy
+        !byte $aa,$aa,$aa   ; ############
+        !byte $ab,$fa,$aa   ; ###rrr######
+        !byte $ad,$5e,$aa   ; ##ryyyr#####
+        !byte $ad,$5e,$a8   ; ##ryyyr####.
+        !byte $ab,$fa,$a8   ; ###rrr#####.
+        !byte $aa,$aa,$a0   ; ##########..
+        !byte $aa,$aa,$00   ; ########....
+        !byte $aa,$aa,$94   ; #########yy.
+        !byte $aa,$aa,$97   ; #########yyr
+        !byte $aa,$aa,$94   ; #########yy.
+        !byte $aa,$aa,$00   ; ########....
+        !byte $aa,$a8,$00   ; #######.....
+        !byte $aa,$a0,$00   ; ######......
+        !byte $aa,$00,$00   ; ####........
+        !byte $a0,$00,$00   ; ##..........
+        !byte 0
+spr_bbot    ; boss: lower claw
+        !byte $02,$af,$ea   ; ...###rrr###
+        !byte $02,$af,$ea   ; ...###rrr###
+        !byte $02,$ab,$ea   ; ...####rr###
+        !byte $00,$ab,$ea   ; ....###rr###
+        !byte $00,$aa,$ea   ; ....####r###
+        !byte $00,$2a,$ea   ; .....###r###
+        !byte $00,$2a,$aa   ; .....#######
+        !byte $00,$0a,$aa   ; ......######
+        !byte $00,$02,$aa   ; .......#####
+        !byte $00,$00,$aa   ; ........####
+        !byte $80,$00,$aa   ; #.......####
+        !byte $a0,$02,$aa   ; ##.....#####
+        !byte $a8,$0a,$aa   ; ###...######
+        !byte $aa,$29,$6a   ; ####.##yy###
+        !byte $2a,$a7,$da   ; .#####yrry##
+        !byte $0a,$a7,$da   ; ..####yrry##
+        !byte $02,$a9,$6a   ; ...####yy###
+        !byte $00,$2a,$aa   ; .....#######
+        !byte $00,$02,$aa   ; .......#####
+        !byte $00,$00,$2a   ; .........###
+        !byte $00,$00,$00   ; ............
+        !byte 0
+!if * > $33c0 { !error "sprite shapes too long" }
+* = $33c0
 
 ; ---- player movement state ----
 keyrow4     !byte $ff        ; cached $DC01 for row $EF (I,J,K)
@@ -3045,17 +3237,6 @@ player_sprite
         !byte $00,$00,$00   ; row 20
         !byte $00           ; pad to 64 bytes
 
-* = $3440
-mux_shape                    ; shared shape for all multiplexed sprites (ptr 209)
-        !fill 8*3, 0         ; rows 0-7 blank
-        !byte $00,$7e,$00    ; row 8   (0111 1110)
-        !byte $00,$ff,$00    ; row 9
-        !byte $00,$ff,$00    ; row 10
-        !byte $00,$ff,$00    ; row 11
-        !byte $00,$7e,$00    ; row 12
-        !fill 8*3, 0         ; rows 13-20 blank
-        !byte $00            ; pad to 64
-
 ; =====================================================================
 ;  VIRTUAL SPRITE TABLE + MUX STATE  (free space $3480-$37FF, below BUF_B $3800)
 ; =====================================================================
@@ -3063,7 +3244,7 @@ mux_shape                    ; shared shape for all multiplexed sprites (ptr 209
 vsXlo    !fill 15,0       ; virtual sprite X low (9-bit X = vsXhi:vsXlo)
 vsXhi    !fill 15,0       ; virtual sprite X bit8 (0/1)
 vsY      !fill 15,255     ; virtual sprite Y (255 = parked/inactive sorts last)
-vsColor  !fill 15,0       ; per-slot hi-res color
+vsColor  !fill 15,0       ; per-slot color (the one that is not shared)
 vsActive !fill 15,0       ; 0=free, 1=live
 vsVY     !fill 15,0       ; signed vertical velocity
 vsPattern !fill 15,0       ; 0=straight 1=sine 2=zigzag
@@ -3071,17 +3252,14 @@ vsPhase   !fill 15,0       ; sine table index
 vsState   !fill 15,0       ; 0=alive 1=exploding
 vsExplodeTimer !fill 15,0  ; frames left in explosion
 vsBaseY   !fill 15,0       ; sine vertical center
-vsExpand !fill 15,0        ; 1 = X-expanded piercing beam; 0 = normal
+vsExpand !fill 15,0        ; 1 = piercing charge beam; 0 = normal
+vsPtr    !fill 15,SPR_SHOT ; shape (sprite block number)
 spawnTimer !byte 30
-spawnIndex !byte 0
 enemyFireTimer !byte 30
 enemyFireIndex !byte 6
 ef_scan        !byte 0
 chDlo      !byte 0        ; check_hits scratch: dX low byte
 chDhi      !byte 0        ; check_hits scratch: dX high byte
-waveY       !byte 90,120,150,100,140,95,170,110
-wavePattern !byte 0,1,2,1,0,2,1,0    ; straight/sine/zigzag mix
-waveN = 8
 sineTable
         !byte $00,$02,$03,$05,$06,$08,$09,$0a,$0b,$0c,$0d,$0e,$0f,$0f,$10,$10
         !byte $10,$10,$10,$0f,$0f,$0e,$0d,$0c,$0b,$0a,$09,$08,$06,$05,$03,$02
@@ -3093,7 +3271,7 @@ schY     !fill 30,0
 schXlo   !fill 30,0
 schXhi   !fill 30,0
 schColor !fill 30,0
-schExpand !fill 30,0       ; per-schedule-entry X-expand flag (parallels schColor)
+schPtr   !fill 30,SPR_SHOT       ; per-schedule-entry shape (parallels schColor)
 schCount !byte 0,0        ; [buffer] live count
 schFront !byte 0          ; buffer the IRQ reads (0/1)
 ; multiplex IRQ state
@@ -3112,7 +3290,7 @@ titleFrame  !byte 0        ; per-frame counter for title animations
 logoShift   !byte 0        ; titleFrame>>2, precomputed each frame before tu_pos
 logoCurX    !fill 8,0      ; current X per logo letter (for slide-in easing)
 bulColor    !byte 0        ; scratch: color for spawn_player_bullet
-bulExpand   !byte 0        ; scratch: expand flag for spawn_player_bullet
+bulExpand   !byte 0        ; scratch: 1 = beam, for spawn_player_bullet
 ; sort/build scratch
 sortKey  !byte 0
 sortJ    !byte 0
@@ -3120,6 +3298,7 @@ tmpSlot  !byte 0
 schBack  !byte 0
 schBackBase !byte 0
 bsBase   !byte 0
+bsTry    !byte 0          ; build_schedule scratch: entries left to look at
 ss_x     !byte 1
 ; bit masks indexed by hardware sprite number 0..7
 msbset   !byte $01,$02,$04,$08,$10,$20,$40,$80
@@ -3128,8 +3307,10 @@ msbclr   !byte $fe,$fd,$fb,$f7,$ef,$df,$bf,$7f
 logoHomeX   !byte 104,124,144,164,184,204,224,244  ; home X per letter (A R E - T Y P E)
 logoPtrs    !byte 240,241,242,243,244,245,246,242  ; sprite block numbers (A R E - T Y P E)
 logoPalette !byte 1,7,8,2,4,3,5,14                ; rainbow cycle colors (Task 4)
+cphW        !byte 0        ; cph_overlap: hit box half-width
+cphH        !byte 0        ; cph_overlap: hit box half-height
 playerState !byte 0        ; 0 alive, 1 exploding, 2 invulnerable
-gameState   !byte GS_TITLE     ; GS_TITLE / GS_PLAY / GS_OVER
+gameState   !byte GS_TITLE     ; GS_TITLE / GS_PLAY / GS_OVER / GS_SCORES
 playerTimer !byte 0
 lives       !byte 3
 flashTimer  !byte 0        ; border flash countdown (game over)
@@ -3139,9 +3320,10 @@ newRank     !byte $ff      ; rank (0-4) the last run entered at; $ff = didn't pl
 hsEntry     !byte 0        ; draw_score_table: current entry 0..4
 hsChar      !byte 0        ; hs_put scratch: char being written
 hsHi        !byte 0        ; hs_put scratch: saved BUF_A page
+hsColor     !byte HS_COLOR ; hs_put: color of the cell
+attractTimer !byte 0       ; title screen: frames until logo and scores swap
 siStop      !byte 0        ; score_insert scratch: byte offset of the insertion slot
 score       !byte 0,0,0   ; 3-byte BCD, low byte first (6 digits)
-killCount   !byte 0
 bossState   !byte 0
 bossHP      !byte 0
 bossXlo     !byte 0
@@ -3152,7 +3334,6 @@ bossPhase   !byte 0
 bossFireTimer !byte 0
 bossFlash   !byte 0
 bossDeathTimer !byte 0
-bossOffY    !byte $e8,$f4,$00,$0c,$18   ; -24,-12,0,12,24 (signed)
 sfxTimer    !fill 3,0          ; frames remaining per voice (0 = idle)
 sfxFreqLo   !fill 3,0
 sfxFreqHi   !fill 3,0
@@ -3474,6 +3655,1187 @@ mus_drum_data
          !byte 1,5,0,5,3,5,0,5,2,5,0,5,1,5,0,5
          !byte 1,5,0,5,3,5,0,5,2,5,2,5,2,5,2,5
          !byte 255
+
+; =====================================================================
+;  STAGES, FORMATIONS, AIMED FIRE & BOSS
+;  Lives after the music (~$45d5): outside VIC bank 0, so it uses none
+;  of the scarce space below the $2000 charset. Must end before the
+;  splash data at $5800 (checked at the end of this block).
+;
+;  A STAGE is lvWaves formations, then the boss. Beating the boss starts
+;  the next stage. Every difficulty knob is one row of the lv* tables
+;  below, indexed by `level` (0..7; stage 9+ stays on the last column).
+; =====================================================================
+;                stage:  1   2   3   4   5   6   7   8+
+lvSpeed     !byte   4,  4,  4,  5,  5,  6,  7,  8   ; enemy speed in HALF pixels/frame
+lvGap       !byte 110,95, 80, 70, 60, 52, 45, 40   ; frames between formations
+lvWaves     !byte   5,  6,  6,  7,  7,  8,  8,  9   ; formations before the boss
+lvWaveLo    !byte   0,  1,  2,  4,  6,  8,  8,  8   ; first of the 8 waves this stage picks from
+lvFire      !byte  70, 58, 48, 40, 34, 28, 22, 18   ; frames between enemy shots
+lvAimMask   !byte   3,  1,  1,  0,  0,  0,  0,  0   ; shotCount AND this = 0 -> aimed (3 = every 4th shot, 0 = all)
+lvBulSpd    !byte   3,  3,  3,  4,  4,  4,  5,  5   ; enemy bullet speed (keep above enemy speed)
+lvBossHP    !byte  10, 13, 16, 18, 20, 22, 25, 28   ; boss hit points (max 28 = full HUD bar)
+lvBossRate  !byte  75, 66, 58, 50, 44, 38, 32, 28   ; frames between boss attacks
+LV_MAX = 7
+
+; --- formation shapes: 5 members each, Y offset and frames until the NEXT member ---
+SH_LINE = 0                     ; one behind the other
+SH_VEE  = 5                     ; arrowhead, tip first
+SH_WALL = 10                    ; column of 4 with a gap in the middle
+SH_DOWN = 15                    ; staircase, falling
+SH_UP   = 20                    ; staircase, rising
+SH_PINC = 25                    ; pairs, top and bottom
+shDY        !byte   0,  0,  0,  0,  0               ; line
+            !byte   0,-18, 18,-36, 36               ; vee
+            !byte -60,-30, 30, 60,  0               ; wall
+            !byte -44,-22,  0, 22, 44               ; stairs down
+            !byte  44, 22,  0,-22,-44               ; stairs up
+            !byte -50, 50,-50, 50,  0               ; pincer
+shDelay     !byte  15, 15, 15, 15, 15
+            !byte   9,  1,  9,  1,  1
+            !byte   1,  1,  1,  1,  1
+            !byte  10, 10, 10, 10, 10
+            !byte  10, 10, 10, 10, 10
+            !byte   1, 16,  1, 16,  1
+
+; --- movement patterns and their colors ---
+PAT_STRAIGHT = 0
+PAT_SINE     = 1
+PAT_ZIGZAG   = 2
+PAT_HOMING   = 3                ; drifts toward the player's height
+PAT_CHARGER  = 4                ; stops, blinks while lining up, then rushes
+patColor    !byte 2,5,8,10,4    ; red, green, orange, light red, purple
+patShape    !byte SPR_DART,SPR_WEAV,SPR_SPIN,SPR_SEEK,SPR_RAM ; each has 2 frames
+
+; --- the 16 waves (easy -> hard); a stage draws from 8 in a row ---
+;                       0       1       2       3       4       5       6       7
+wvShape     !byte SH_LINE,SH_VEE ,SH_LINE,SH_DOWN,SH_PINC,SH_LINE,SH_VEE ,SH_UP
+            !byte SH_WALL,SH_PINC,SH_DOWN,SH_VEE ,SH_WALL,SH_PINC,SH_LINE,SH_UP
+wvCount     !byte 5,3,4,5,4,5,5,5
+            !byte 4,4,3,5,4,4,5,5
+wvY         !byte 120,140,100,135,140,160,140,140
+            !byte 140,140,120,140,140,140,120,140
+wvPattern   !byte PAT_SINE    ,PAT_STRAIGHT,PAT_STRAIGHT,PAT_STRAIGHT
+            !byte PAT_STRAIGHT,PAT_ZIGZAG  ,PAT_STRAIGHT,PAT_SINE
+            !byte PAT_STRAIGHT,PAT_HOMING  ,PAT_CHARGER ,PAT_SINE
+            !byte PAT_ZIGZAG  ,PAT_CHARGER ,PAT_HOMING  ,PAT_ZIGZAG
+
+CHG_PAUSE   = 40                ; frames a charger blinks before rushing
+CHG_SPEED   = 6                 ; charger rush speed (pixels/frame)
+FIRE_MIN_DX = 48                ; enemies closer than this (or behind you) hold fire
+STAGE_FLASH = 100               ; frames the STAGE label blinks at a stage start
+STAGE_COL   = 31                ; HUD column of "STAGE nn" (row 0)
+
+; --- boss tuning ---
+BOSS_HOME_LO = $1c              ; fighting X = 284 ($11c): the rear sprites fit on screen
+CORE_HALF    = 9                ; a shot this close to the core's Y hits the weak point
+BOSS_TELL    = 36               ; frames of warning blink before a charge
+BOSS_DASH    = 5                ; charge speed (pixels/frame)
+BOSS_DASH_X  = 44               ; charge ends here
+BOSS_BACK    = 3                ; speed going home (pixels/frame)
+BM_HOVER = 0
+BM_TELL  = 1
+BM_DASH  = 2
+BM_BACK  = 3
+BA_VOLLEY = 0                   ; three parallel shots
+BA_AIMED  = 1                   ; one aimed shot
+BA_FAN    = 2                   ; three aimed shots, spread
+BA_CHARGE = 3                   ; ram the player
+baShots     !byte 3,1,3         ; bullets each attack needs (volley, aimed, fan)
+baSeq       !byte BA_VOLLEY,BA_AIMED,BA_FAN,BA_AIMED,BA_VOLLEY,BA_AIMED,BA_CHARGE,BA_AIMED
+            !byte BA_FAN,BA_CHARGE,BA_AIMED,BA_FAN,BA_CHARGE,BA_VOLLEY,BA_AIMED,BA_CHARGE ; enraged
+; the boss is 5 sprites that touch but never overlap (overlapping ones would
+; shimmer, because the multiplexer keeps changing which is in front):
+;     slot 6  claw | slot 7 engine
+;     slot 8  core |
+;     slot 10 claw | slot 9 engine
+bossOffX    !byte 0,24,0,24,0
+bossOffY    !byte 256-21,256-11,0,10,21         ; signed
+bossShape   !byte SPR_BTOP,SPR_BRUP,SPR_BCORE,SPR_BRLO,SPR_BBOT
+baPiece     !byte 8,6,10        ; volley: slots the three shots leave from
+fanLo       !byte $00,$40,$c0   ; fan spread added to the aim: 0, -0.75, +0.75 px/frame
+fanHi       !byte $00,$ff,$00
+bhDamage    !byte 0,1,1,3       ; shot/armor, shot/core, beam/armor, beam/core
+bdOrder     !byte 6,10,7,9,8    ; dying: order the pieces blow up in (core last)
+
+; --- state ---
+level       !byte 0             ; difficulty column 0..LV_MAX
+stageNum    !byte 1             ; stage shown in the HUD (BCD)
+stageFlash  !byte 0             ; frames of STAGE label blink left
+wavesLeft   !byte 0             ; formations still to come before the boss
+waveId      !byte 0             ; current wave (index into wv*)
+waveCount   !byte 0             ; members of the current wave still to spawn
+waveMember  !byte 0             ; members already spawned
+seSlot      !byte 0             ; scratch: free enemy slot
+rngSeed     !byte 1             ; random number state, never 0
+frameCnt    !byte 0             ; frame counter for half-pixel speeds
+enemyStep   !byte 0             ; pixels enemies move this frame
+ueStep      !byte 0             ; scratch for ue_left
+shotCount   !byte 0             ; enemy shots fired, picks aimed vs straight
+bossHalf    !byte 0             ; at or below this HP the boss is enraged
+bossMove    !byte BM_HOVER      ; movement state while fighting
+bossMoveT   !byte 0             ; warning countdown
+bossAtk     !byte 0             ; position in the attack sequence
+baType      !byte 0             ; scratch: attack being fired
+baN         !byte 0             ; scratch: shots left in this attack
+bhDmg       !byte 0             ; scratch: damage of this hit
+bdNext      !byte 0             ; dying: next piece to blow up
+bdTick      !byte 0             ; dying: frames until it does
+vsYf        !fill 15,0          ; Y fraction (enemy bullets)
+vsVYf       !fill 15,0          ; Y velocity fraction (vsVY is the whole part)
+aDxLo       !byte 0             ; aim scratch: distance
+aDxHi       !byte 0
+aDy         !byte 0
+aSign       !byte 0             ; 1 = player is above
+aNumLo      !byte 0
+aNumHi      !byte 0
+aFrac       !byte 0
+aTmp        !byte 0
+
+label_stage !byte 26,48,39,42,40,0      ; "STAGE "
+label_boss  !byte 51,45,26,26           ; "BOSS"
+
+; ---------------------------------------------------------------------
+; stage_reset: first stage of a new run. stage_begin: set up `level`.
+; ---------------------------------------------------------------------
+stage_reset
+        lda #0
+        sta level
+        sta frameCnt
+        sta shotCount
+        lda #1
+        sta stageNum
+        lda titleFrame          ; seed from how long the title was up
+        eor $dc04               ; ...and the free-running CIA timer
+        ora #1                  ; 0 would lock the generator
+        sta rngSeed
+stage_begin
+        ldy level
+        lda lvWaves,y
+        sta wavesLeft
+        lda lvGap,y
+        sta spawnTimer
+        lda lvFire,y
+        sta enemyFireTimer
+        lda #6
+        sta enemyFireIndex
+        lda #0
+        sta waveCount
+        lda #STAGE_FLASH
+        sta stageFlash
+        ldx #5
+sb_txt  lda label_stage,x
+        sta BUF_A+STAGE_COL,x
+        sta BUF_B+STAGE_COL,x
+        dex
+        bpl sb_txt
+        lda stageNum
+        jsr dh_split            ; -> dhHi/dhLo digit codes
+        lda dhHi
+        cmp #DIGIT_BASE         ; blank a leading zero
+        bne sb_tens
+        lda #0
+sb_tens sta BUF_A+STAGE_COL+6
+        sta BUF_B+STAGE_COL+6
+        lda dhLo
+        sta BUF_A+STAGE_COL+7
+        sta BUF_B+STAGE_COL+7
+        rts
+
+; stage_hud: blink the STAGE label for STAGE_FLASH frames, end on white.
+stage_hud
+        lda stageFlash
+        beq sh_ret
+        dec stageFlash
+        lda stageFlash
+        and #8
+        beq sh_white
+        lda #7
+        bne sh_set
+sh_white
+        lda #HUD_COLOR
+sh_set  ldx #7
+sh_lp   sta COLORRAM+STAGE_COL,x
+        dex
+        bpl sh_lp
+sh_ret  rts
+
+; rng: 8-bit Galois LFSR (period 255). Returns A = rngSeed. Keeps X, Y.
+rng     lda rngSeed
+        asl
+        bcc rn_ok
+        eor #$1d
+rn_ok   sta rngSeed
+        rts
+
+; ---------------------------------------------------------------------
+; spawn_enemies: send formations. A new one starts only when there are
+; free slots for all of it, so clearing the screen brings it on sooner.
+; ---------------------------------------------------------------------
+spawn_enemies
+        jsr rng                 ; step every frame: player timing changes the order
+        lda bossState
+        bne se_off
+        dec spawnTimer
+        bne se_off
+        lda waveCount
+        bne se_member
+        lda wavesLeft
+        bne se_pick
+        lda #1                  ; none: boss_update takes over once the screen is clear
+        sta spawnTimer
+se_off  rts
+        ; --- pick a wave from this stage's 8, never the same twice in a row ---
+se_pick ldy level
+        lda rngSeed
+        and #7
+        tax
+        clc
+        adc lvWaveLo,y
+        cmp waveId
+        bne se_new
+        txa
+        eor #1
+        clc
+        adc lvWaveLo,y
+se_new  sta waveId
+        tax
+        lda wvCount,x
+        sta waveCount
+        lda #0
+        sta waveMember
+se_member
+        ; --- count free enemy slots (Y), remember one (seSlot) ---
+        ldy #0
+        ldx #10
+se_cnt  lda vsActive,x
+        bne se_used
+        iny
+        stx seSlot
+se_used dex
+        cpx #6
+        bcs se_cnt
+        cpy #0
+        beq se_wait
+        lda waveMember
+        bne se_spawn
+        cpy waveCount           ; first member: is there room for everyone?
+        bcc se_wait
+se_spawn
+        ldx seSlot
+        ldy waveId
+        lda wvPattern,y
+        sta vsPattern,x
+        tay
+        lda patColor,y
+        sta vsColor,x
+        ldy waveId
+        lda wvShape,y
+        clc
+        adc waveMember
+        tay
+        lda shDelay,y
+        sta spawnTimer
+        lda shDY,y
+        ldy waveId
+        clc
+        adc wvY,y
+        sta vsY,x
+        sta vsBaseY,x
+        lda #$54
+        sta vsXlo,x
+        lda #1
+        sta vsXhi,x
+        sta vsVY,x
+        sta vsActive,x
+        lda #0
+        sta vsPhase,x
+        sta vsState,x
+        inc waveMember
+        dec waveCount
+        bne se_ret
+        dec wavesLeft
+        ldy level
+        lda lvGap,y
+        sta spawnTimer
+        rts
+se_wait lda #1
+        sta spawnTimer
+se_ret  rts
+
+; ---------------------------------------------------------------------
+; update_enemies: slots 6..10. Exploding -> count down & despawn.
+; Alive -> move left at the stage's speed, then steer by pattern.
+; ---------------------------------------------------------------------
+update_enemies
+        lda bossState
+        beq ue_go
+        rts
+ue_go
+        ; step = (lvSpeed + odd/even frame) / 2 -> speeds in half pixels
+        inc frameCnt
+        lda frameCnt
+        and #1
+        ldy level
+        clc
+        adc lvSpeed,y
+        lsr
+        sta enemyStep
+        ldx #6
+ue_loop
+        lda vsActive,x
+        bne ue_used
+        jmp ue_next
+ue_used
+        lda vsState,x
+        beq ue_alive
+        dec vsExplodeTimer,x
+        bne ue_burn
+        jsr ue_despawn
+        jmp ue_next
+ue_burn lda vsExplodeTimer,x
+        jsr blast_shape
+        sta vsPtr,x
+        jmp ue_next
+ue_alive
+        ldy vsPattern,x
+        lda frameCnt
+        lsr
+        lsr
+        lsr
+        and #1
+        clc
+        adc patShape,y
+        sta vsPtr,x
+        tya
+        cmp #PAT_CHARGER
+        beq ue_charger
+        lda enemyStep
+        jsr ue_left
+        bcs ue_next
+        lda vsPattern,x
+        beq ue_next             ; 0 = straight -> no vertical
+        cmp #PAT_SINE
+        beq ue_sine
+        cmp #PAT_HOMING
+        beq ue_homing
+        ; --- zigzag (Y += vsVY, bounce between 70 and 210) ---
+        lda vsY,x
+        clc
+        adc vsVY,x
+        sta vsY,x
+        cmp #70
+        bcs ue_zz_top
+        lda #70
+        sta vsY,x
+        jsr ue_negVY
+        jmp ue_next
+ue_zz_top
+        cmp #211
+        bcc ue_next
+        lda #210
+        sta vsY,x
+        jsr ue_negVY
+        jmp ue_next
+ue_sine
+        ; phase = (phase+1)&63; Y = vsBaseY + sineTable[phase]
+        lda vsPhase,x
+        clc
+        adc #1
+        and #63
+        sta vsPhase,x
+        tay
+        lda sineTable,y
+        clc
+        adc vsBaseY,x
+        sta vsY,x
+        jmp ue_next
+ue_homing
+        jsr ue_seek
+ue_next
+        inx
+        cpx #11
+        bcs ue_end
+        jmp ue_loop
+ue_end  rts
+
+; charger: vsPhase 0 = flying in, 1..CHG_PAUSE = lining up, $ff = rushing
+ue_charger
+        lda vsPhase,x
+        beq uc_in
+        bmi uc_rush
+        dec vsPhase,x
+        beq uc_go
+        jsr ue_seek
+        lda vsPhase,x
+        and #4
+        beq uc_dim
+        lda #1
+        bne uc_col
+uc_dim  lda patColor+PAT_CHARGER
+uc_col  sta vsColor,x
+        jmp ue_next
+uc_go   lda #$ff
+        sta vsPhase,x
+        lda patColor+PAT_CHARGER
+        sta vsColor,x
+        jmp ue_next
+uc_in   lda enemyStep
+        jsr ue_left
+        lda vsXhi,x
+        beq uc_stop
+        lda vsXlo,x
+        cmp #$18                ; reached X = 280?
+        bcs ue_next
+uc_stop lda #CHG_PAUSE
+        sta vsPhase,x
+        bne ue_next
+uc_rush lda #CHG_SPEED
+        jsr ue_left
+        jmp ue_next
+
+; ue_left: move enemy X left by A pixels. C set = left the screen (despawned).
+ue_left sta ueStep
+        lda vsXlo,x
+        sec
+        sbc ueStep
+        sta vsXlo,x
+        bcs ul_edge
+        dec vsXhi,x
+        bmi ul_gone
+ul_edge lda vsXhi,x
+        bne ul_ok
+        lda vsXlo,x
+        cmp #8
+        bcs ul_ok
+ul_gone jsr ue_despawn
+        sec
+        rts
+ul_ok   clc
+        rts
+
+; blast_shape: A = frames left (1..12) -> A = explosion shape. Keeps X, Y.
+blast_shape
+        sec
+        sbc #1
+        lsr
+        lsr
+        eor #$ff
+        sec
+        adc #SPR_EXP+2
+        rts
+
+; ue_seek: move sprite X one pixel toward the player's height.
+ue_seek lda vsY,x
+        cmp player_y
+        beq us_ret
+        bcc us_down
+        dec vsY,x
+        rts
+us_down inc vsY,x
+us_ret  rts
+
+; despawn sprite in X: inactive + park Y off-screen
+ue_despawn
+        lda #0
+        sta vsActive,x
+        lda #255
+        sta vsY,x
+        rts
+
+; negate vsVY[x] (zigzag bounce)
+ue_negVY
+        lda #0
+        sec
+        sbc vsVY,x
+        sta vsVY,x
+        rts
+
+; ---------------------------------------------------------------------
+; enemy_fire: every lvFire frames the next enemy with a clear shot fires.
+; Enemies behind the player or closer than FIRE_MIN_DX hold their fire.
+; ---------------------------------------------------------------------
+enemy_fire
+        lda bossState
+        bne ef_ret
+        dec enemyFireTimer
+        bne ef_ret
+        ldy level
+        lda lvFire,y
+        sta enemyFireTimer
+        jsr eb_alloc            ; X = free bullet slot
+        bcs ef_ret
+        ldy enemyFireIndex
+        lda #5
+        sta ef_scan
+ef_find cpy #11
+        bcc ef_yok
+        ldy #6
+ef_yok  lda vsActive,y
+        beq ef_skip
+        lda vsState,y
+        bne ef_skip
+        lda vsXlo,y             ; 16-bit distance to the player
+        sec
+        sbc player_x
+        sta aTmp
+        lda vsXhi,y
+        sbc player_x_hi
+        bmi ef_skip             ; behind the player
+        bne ef_fire
+        lda aTmp
+        cmp #FIRE_MIN_DX
+        bcs ef_fire
+ef_skip iny
+        dec ef_scan
+        bne ef_find
+ef_ret  rts
+ef_fire jsr eb_spawn
+        iny
+        sty enemyFireIndex
+        inc shotCount
+        lda shotCount
+        ldy level
+        and lvAimMask,y
+        bne ef_ret
+        jmp aim_shot
+
+; eb_alloc: X = first free enemy-bullet slot (11..14), C set = none free.
+eb_alloc
+        ldx #11
+ea_lp   lda vsActive,x
+        beq ea_ok
+        inx
+        cpx #15
+        bcc ea_lp
+        rts                     ; C set from cpx
+ea_ok   clc
+        rts
+
+; eb_spawn: start bullet X at sprite Y's position, flying straight left.
+eb_spawn
+        lda vsXlo,y
+        sta vsXlo,x
+        lda vsXhi,y
+        sta vsXhi,x
+        lda vsY,y
+        sta vsY,x
+        lda #EBULLET_COLOR
+        sta vsColor,x
+        lda #SPR_EBUL
+        sta vsPtr,x
+        lda #1
+        sta vsActive,x
+        lda #0
+        sta vsVY,x
+        sta vsVYf,x
+        sta vsYf,x
+        rts
+
+; ---------------------------------------------------------------------
+; aim_shot: give bullet X the vertical speed that meets the player where
+; it is now: vy = dy * bulletSpeed / dx, as whole.fraction (8.8), capped
+; at 2 px/frame. Keeps X. About 800 cycles, once per shot.
+; ---------------------------------------------------------------------
+aim_shot
+        lda vsXlo,x
+        sec
+        sbc player_x
+        sta aDxLo
+        lda vsXhi,x
+        sbc player_x_hi
+        sta aDxHi
+        bmi as_near
+        bne as_dy
+        lda aDxLo
+        cmp #32                 ; never divide by less than 32
+        bcs as_dy
+as_near lda #32
+        sta aDxLo
+        lda #0
+        sta aDxHi
+as_dy   ldy #0
+        lda player_y
+        sec
+        sbc vsY,x
+        bcs as_abs
+        eor #$ff
+        adc #1                  ; (carry is clear here)
+        iny
+as_abs  sta aDy
+        sty aSign
+        ldy level
+        lda lvBulSpd,y
+        tay
+        lda #0
+        sta aNumLo
+        sta aNumHi
+as_mul  lda aNumLo
+        clc
+        adc aDy
+        sta aNumLo
+        bcc as_mnc
+        inc aNumHi
+as_mnc  dey
+        bne as_mul
+        ; --- whole part: 0, 1 or the cap of 2 ---
+as_int  jsr as_sub              ; Y = 0 from the loop above
+        bcc as_frac
+        iny
+        cpy #2
+        bcc as_int
+        lda #0
+        beq as_put
+        ; --- fraction: 8 rounds of shift-and-subtract ---
+as_frac lda #1                  ; marker bit: falls out after 8 shifts
+        sta aFrac
+as_bit  asl aNumLo
+        rol aNumHi
+        jsr as_sub
+        rol aFrac
+        bcc as_bit
+        lda aFrac
+as_put  sta vsVYf,x
+        tya
+        sta vsVY,x
+        lda aSign
+        beq as_ret
+        lda #0
+        sec
+        sbc vsVYf,x
+        sta vsVYf,x
+        lda #0
+        sbc vsVY,x
+        sta vsVY,x
+as_ret  rts
+
+; as_sub: if aNum >= aDx, subtract it. C set = it fitted.
+as_sub  lda aNumLo
+        sec
+        sbc aDxLo
+        sta aTmp
+        lda aNumHi
+        sbc aDxHi
+        bcc ab_no
+        sta aNumHi
+        lda aTmp
+        sta aNumLo
+ab_no   rts
+
+; ---------------------------------------------------------------------
+; update_enemy_bullets: slots 11..14 fly left at the stage's speed plus
+; their own vertical speed; despawn off the left, top or bottom edge.
+; ---------------------------------------------------------------------
+update_enemy_bullets
+        ldy level
+        lda lvBulSpd,y
+        sta ueStep
+        ldx #11
+ueb_loop
+        lda vsActive,x
+        beq ueb_next
+        lda vsXlo,x
+        sec
+        sbc ueStep
+        sta vsXlo,x
+        lda vsXhi,x
+        sbc #0
+        sta vsXhi,x
+        bmi ueb_kill
+        bne ueb_vert
+        lda vsXlo,x
+        cmp #8
+        bcc ueb_kill
+ueb_vert
+        lda vsYf,x
+        clc
+        adc vsVYf,x
+        sta vsYf,x
+        lda vsY,x
+        adc vsVY,x
+        sta vsY,x
+        cmp #68
+        bcc ueb_kill
+        cmp #238
+        bcc ueb_next
+ueb_kill
+        jsr ue_despawn
+ueb_next
+        inx
+        cpx #15
+        bcc ueb_loop
+        rts
+
+; =====================================================================
+;  BOSS: five pieces in slots 6..10. Only the CORE (slot 8, light green)
+;  takes full damage; the armor stops shots. Below half HP it is enraged:
+;  it follows the player and attacks harder.
+; =====================================================================
+
+; boss_update: state machine, called each frame from main_loop.
+boss_update
+        lda bossState
+        bne bu_active
+        ; inactive: comes in when every wave is sent and the screen is clear
+        lda wavesLeft
+        ora waveCount
+        bne bu_ret
+        ldx #10
+bu_clr  lda vsActive,x
+        bne bu_ret
+        dex
+        cpx #6
+        bcs bu_clr
+        jmp boss_spawn
+bu_ret  rts
+bu_active
+        cmp #BS_FIGHT
+        beq bu_fight
+        cmp #BS_ENTER
+        beq bu_enter
+        jmp bu_dying            ; BS_DYING
+bu_enter
+        lda bossXlo             ; slide left (hi stays 1 from 340->300)
+        sec
+        sbc #BOSS_ENTER_SPEED
+        sta bossXlo
+        cmp #BOSS_HOME_LO+1
+        bcs bu_place
+        lda #BS_FIGHT
+        sta bossState
+bu_place
+        jmp boss_place_pieces
+bu_fight
+        lda bossFlash
+        beq bf_move
+        dec bossFlash
+bf_move ldx bossMove
+        beq bf_hover
+        dex
+        beq bf_tell
+        dex
+        beq bf_dash
+        ; --- going home ---
+        lda bossXlo
+        clc
+        adc #BOSS_BACK
+        sta bossXlo
+        lda bossXhi
+        adc #0
+        sta bossXhi
+        beq bu_place
+        lda bossXlo
+        cmp #BOSS_HOME_LO
+        bcc bu_place
+        lda #BOSS_HOME_LO
+        sta bossXlo
+        lda #BM_HOVER
+        sta bossMove
+        ldy level
+        lda lvBossRate,y
+        sta bossFireTimer
+        bne bu_place
+bf_tell dec bossMoveT
+        bne bu_place
+        inc bossMove
+        bne bu_place
+bf_dash lda bossXlo
+        sec
+        sbc #BOSS_DASH
+        sta bossXlo
+        bcs bf_dlim
+        dec bossXhi
+bf_dlim lda bossXhi
+        bne bu_place
+        lda bossXlo
+        cmp #BOSS_DASH_X
+        bcs bu_place
+        inc bossMove
+        bne bu_place
+bf_hover
+        jsr boss_bob
+        jsr boss_attack
+        jmp boss_place_pieces
+
+; boss_raging: C set = enraged (HP at or below half). Keeps X, Y.
+boss_raging
+        lda bossHalf
+        cmp bossHP
+        rts
+
+; boss_bob: Y = center + sine. Enraged: the center follows the player.
+boss_bob
+        jsr boss_raging
+        bcc bb_sine
+        lda bossPhase
+        lsr
+        bcs bb_sine
+        lda bossYCenter
+        cmp player_y
+        beq bb_sine
+        bcs bb_up
+        cmp #180                ; pieces must stay above the ground
+        bcs bb_sine
+        inc bossYCenter
+        bne bb_sine
+bb_up   cmp #111                ; ...and below the HUD
+        bcc bb_sine
+        dec bossYCenter
+bb_sine inc bossPhase
+        lda bossPhase
+        and #63
+        sta bossPhase
+        tay
+        lda sineTable,y
+        clc
+        adc bossYCenter
+        sta bossY
+        rts
+
+; boss_attack: every lvBossRate frames start the next attack in baSeq.
+; If too few bullet slots are free, wait and retry.
+boss_attack
+        dec bossFireTimer
+        bne ba_ret
+        jsr boss_raging
+        lda bossAtk
+        and #7
+        bcc ba_calm             ; (carry still from boss_raging)
+        ora #8
+ba_calm tay
+        lda baSeq,y
+        cmp #BA_CHARGE
+        beq ba_charge
+        sta baType
+        tay
+        lda baShots,y
+        sta baN
+        ; --- enough free bullet slots? ---
+        ldy #0
+        ldx #14
+ba_cnt  lda vsActive,x
+        bne ba_cn
+        iny
+ba_cn   dex
+        cpx #11
+        bcs ba_cnt
+        cpy baN
+        bcs ba_shoot
+        lda #2
+        sta bossFireTimer
+ba_ret  rts
+ba_shoot
+        dec baN
+        jsr eb_alloc
+        ldy #8
+        lda baType
+        bne ba_src
+        ldy baN
+        lda baPiece,y
+        tay
+ba_src  jsr eb_spawn
+        lda baType
+        beq ba_more
+        jsr aim_shot
+        ldy baN
+        lda vsVYf,x
+        clc
+        adc fanLo,y
+        sta vsVYf,x
+        lda vsVY,x
+        adc fanHi,y
+        sta vsVY,x
+ba_more lda baN
+        bne ba_shoot
+ba_done inc bossAtk
+        ldy level
+        lda lvBossRate,y
+        sta bossFireTimer
+        rts
+ba_charge
+        lda #BM_TELL
+        sta bossMove
+        lda #BOSS_TELL
+        sta bossMoveT
+        jsr sfx_boss
+        jmp ba_done
+
+; boss_place_pieces: write slots 6..10 from the anchor plus bossOffX
+; and bossOffY. White = just hit, yellow blink = about to charge.
+boss_place_pieces
+        lda #BOSS_COLOR
+        sta aTmp
+        jsr boss_raging
+        bcc bp_tell
+        lda #2
+        sta aTmp
+bp_tell lda bossMove
+        cmp #BM_TELL
+        bne bp_go
+        lda bossMoveT
+        and #4
+        beq bp_go
+        lda #7
+        sta aTmp
+bp_go   ldx #4
+bp_loop lda bossXlo
+        clc
+        adc bossOffX,x
+        sta vsXlo+6,x
+        lda bossXhi
+        adc #0
+        sta vsXhi+6,x
+        lda bossShape,x
+        sta vsPtr+6,x
+        lda bossY
+        clc
+        adc bossOffY,x          ; signed Y offset
+        sta vsY+6,x
+        lda bossFlash
+        beq bp_norm
+        lda #1
+        bne bp_col
+bp_norm lda aTmp
+        cpx #2
+        bne bp_col
+        lda #CORE_COLOR
+bp_col  sta vsColor+6,x
+        lda #1
+        sta vsActive+6,x
+        lda #0
+        sta vsState+6,x
+        dex
+        bpl bp_loop
+        lda bossPhase
+        and #8
+        beq bp_ret
+        inc vsPtr+8
+bp_ret  rts
+
+; boss_hit: player bullet X touched the boss. The bullet is always used
+; up, beams too, so one beam can hit only once. Keeps X.
+boss_hit
+        lda vsY,x
+        sec
+        sbc bossY
+        bcs bh_abs
+        eor #$ff
+        adc #1                  ; (carry is clear here)
+bh_abs  ldy #0
+        cmp #CORE_HALF
+        bcs bh_arm
+        iny
+bh_arm  lda vsExpand,x
+        beq bh_look
+        iny
+        iny
+bh_look lda bhDamage,y
+        sta bhDmg
+        lda #0
+        sta vsActive,x
+        sta vsExpand,x
+        lda #255
+        sta vsY,x
+        lda bossState
+        cmp #BS_FIGHT
+        bne bh_ret
+        lda bhDmg
+        bne bh_hurt
+        jmp sfx_clink
+bh_hurt lda #BOSS_FLASH_FRAMES
+        sta bossFlash
+        lda bossHP
+        sec
+        sbc bhDmg
+        beq bh_dead
+        bcc bh_dead
+        sta bossHP
+        jsr sfx_core
+        jmp boss_bar
+bh_dead lda #0
+        sta bossHP
+        sta bdNext
+        lda #BS_DYING
+        sta bossState
+        lda #BOSS_DEATH_FRAMES
+        sta bossDeathTimer
+        lda #11
+        sta bdTick
+        ldy #4
+bh_ex   lda #1
+        sta vsState+6,y
+        dey
+        bpl bh_ex
+        lda #0                  ; its bullets vanish with it
+        sta vsActive+11
+        sta vsActive+12
+        sta vsActive+13
+        sta vsActive+14
+        lda #255
+        sta vsY+11
+        sta vsY+12
+        sta vsY+13
+        sta vsY+14
+        jsr sfx_explosion
+        jmp boss_bar
+bh_ret  rts
+
+; boss_spawn: initialise an entering boss
+boss_spawn
+        lda #BS_ENTER
+        sta bossState
+        ldy level
+        lda lvBossHP,y
+        sta bossHP
+        lsr
+        sta bossHalf
+        lda lvBossRate,y
+        sta bossFireTimer
+        lda #$54                ; X = 340 (hi=1, lo=$54)
+        sta bossXlo
+        lda #1
+        sta bossXhi
+        lda #130
+        sta bossY
+        sta bossYCenter
+        lda #0
+        sta bossPhase
+        sta bossFlash
+        sta bossMove            ; BM_HOVER
+        sta bossAtk
+        ldx #3
+bs_txt  lda label_boss,x
+        sta BUF_A+60,x          ; HUD row 1, col 20
+        sta BUF_B+60,x
+        dex
+        bpl bs_txt
+        jsr sfx_boss
+        jsr boss_bar
+        jmp boss_place_pieces
+
+; boss_bar: HUD row 1, cols 25-38: one red block per 2 HP.
+boss_bar
+        lda bossHP
+        clc
+        adc #1
+        lsr
+        sta aTmp
+        ldy #0
+bbr_lp  lda #2
+        sta COLORRAM+65,y
+        lda #52
+        cpy aTmp
+        bcc bbr_put
+        lda #0
+bbr_put sta BUF_A+65,y
+        sta BUF_B+65,y
+        iny
+        cpy #14
+        bcc bbr_lp
+        rts
+
+; bu_dying: pieces flicker and blow up one by one, then the next stage.
+bu_dying
+        dec bossDeathTimer
+        beq bd_done
+        lda bossDeathTimer
+        ldx #1
+        and #2
+        beq bd_col
+        ldx #7
+bd_col  txa
+        ldx #4
+bd_clp  sta vsColor+6,x
+        dex
+        bpl bd_clp
+        dec bdTick
+        beq bd_bang
+        ldy bdNext
+        cpy #5
+        bcs bd_ret
+        ldx bdOrder,y
+        lda bdTick
+        jsr blast_shape
+        sta vsPtr,x
+bd_ret  rts
+bd_bang
+        lda #11
+        sta bdTick
+        ldy bdNext
+        ldx bdOrder,y
+        jsr ue_despawn
+        inc bdNext
+        jmp sfx_explosion
+bd_done
+        lda #0
+        sta bossState
+        ldx #3
+bd_txt  sta BUF_A+60,x
+        sta BUF_B+60,x
+        dex
+        bpl bd_txt
+        jsr sfx_explosion
+        ; +1000 score bonus, stage number + 1 (BCD, IRQ-safe)
+        php
+        sei
+        sed
+        clc
+        lda score+1
+        adc #$10
+        sta score+1
+        lda score+2
+        adc #0
+        sta score+2
+        lda stageNum
+        cmp #$99
+        beq bd_max
+        clc
+        adc #1
+        sta stageNum
+bd_max  plp
+        lda level
+        cmp #LV_MAX
+        bcs bd_next
+        inc level
+bd_next jmp stage_begin
+
+; ---------------------------------------------------------------------
+; Boss hit sounds on V3. sfx_clink: shot bounced off the armor (high
+; tick). sfx_core: it hurt (short crunch). Keep X.
+; ---------------------------------------------------------------------
+sfx_clink
+        lda #$60
+        sta sfxFreqHi+2
+        lda #$00
+        sta sfxSweepHi+2
+        lda #$10
+        ldy #3
+        bne sfx_tick
+sfx_core
+        lda #$30
+        sta sfxFreqHi+2
+        lda #$fa
+        sta sfxSweepHi+2
+        lda #$80
+        ldy #7
+sfx_tick
+        sta sfxRelease+2
+        sty sfxTimer+2
+        lda #$08
+        sta $d413
+        lda #$00
+        sta $d414
+        sta sfxSweepLo+2
+        sta sfxFreqLo+2
+        sta $d40e
+        lda sfxFreqHi+2
+        sta $d40f
+        lda sfxRelease+2
+        ora #1
+        sta $d412
+        rts
+
+!if * > $5800 { !error "stage code runs into the splash data at $5800" }
 
 ; =====================================================================
 ;  BOOT SPLASH DATA (VIC bank 1) — aretype.kla, Koala format:
