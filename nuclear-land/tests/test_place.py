@@ -109,8 +109,8 @@ def main():
         broken(f'a way into {why}', down, f'way 21 24 to {to}\n  say x\n' + down, word, line=False)
     broken('a way without a message', '  say the squad climbs down into the dark.\n', '', 'no say', line=False)
     broken('25 ways', down, ''.join(f'way {x} 24 to 32 26\n  say x\n' for x in range(21, 45) if x != 32) * 2 + down, '24 ways', line=False)
-    for why, old, new, word in (('17 rows', '\n', None, '18 rows'), ('an open edge', 'XXXXXX#', 'fXXXXX#', 'column 0'),
-                                ('a 41st column', 'XXXXXX#', 'XXXXXXX#', '40')):
+    for why, old, new, word in (('17 rows', '\n', None, '18 rows'), ('an open edge', '\nXXXXXXX#', '\nfXXXXXX#', 'column 0'),
+                                ('a 41st column', '\nXXXXXXX#', '\nXXXXXXXX#', '40')):
         with tempfile.TemporaryDirectory() as td:
             f = copy_root(td) / 'maps' / 'cinderhill-basement.txt'
             text = f.read_text()
