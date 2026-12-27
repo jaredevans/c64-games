@@ -152,6 +152,42 @@ tools/setup_linux.sh
 python3 tests/run_all.py
 ```
 
+### Headless VICE on macOS
+
+The VICE app for macOS opens a window for every test, which gets in the way while you work. A headless
+build runs the same tests with no windows. It installs into its own folder in your home directory and
+leaves the VICE app alone. You need Apple's command line tools (`xcode-select --install`) and
+[Homebrew](https://brew.sh). The build takes a few minutes.
+
+```sh
+brew install acme libpng pkgconf xa dos2unix
+
+mkdir -p ~/vice-build && cd ~/vice-build
+curl -fL -o vice-3.10.tar.gz \
+  "https://downloads.sourceforge.net/project/vice-emu/releases/vice-3.10.tar.gz?use_mirror=gigenet"
+echo "8e5bac18cbcb9f192380ad3ef881f8790f5b75c41d7b3da65d831985d864d6d1  vice-3.10.tar.gz" | shasum -a 256 -c -
+tar xzf vice-3.10.tar.gz && cd vice-3.10
+
+# VICE 3.10 leaves out a header that its macOS launcher needs
+perl -pi -e 'print "#include <mach-o/dyld.h>\n" if $. == 1' src/arch/shared/macOS-launcher.c
+
+CC=/usr/bin/clang CXX=/usr/bin/clang++ ./configure --enable-headlessui --disable-openmp \
+  --without-pulse --without-alsa --without-libcurl --disable-pdf-docs --disable-html-docs \
+  --prefix="$HOME/.local/opt/vice-3.10-headless"
+make -j8 && make install
+```
+
+`shasum` should print `vice-3.10.tar.gz: OK`; stop if it doesn't. Afterwards `~/vice-build` can be
+deleted. Then, from `nuclear-land/`, point the tests at the headless build:
+
+```sh
+VICE="$HOME/.local/opt/vice-3.10-headless/bin"
+X64SC="$VICE/x64sc" C1541="$VICE/c1541" python3 tests/run_all.py
+```
+
+Set these for the tests only, as above. `run_me.sh` uses `$X64SC` and your PATH too, and with the
+headless build it would start the game with nothing to see.
+
 The palette the screenshots are matched against is measured once per VICE build and cached in
 `build/`, since builds render colours differently (headless 3.10 is brighter than GTK 3.7).
 
