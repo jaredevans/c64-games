@@ -67,7 +67,7 @@ x64sc -pal +drive8truedrive -trapdevice8 -autostart "$PWD/build/nland.d64"
 
 The town, and each person's portrait and everything they say, load from the disk the game was started
 from, so run the D64, not the PRG on its own. On a real C64 with a stock 1541 the town takes about
-30 seconds and each conversation about 17; a fastload cartridge helps, and with an REU each person
+30 seconds and each conversation about 18; a fastload cartridge helps, and with an REU each person
 loads only once.
 
 Pass an **absolute** path — on macOS the `x64sc` wrapper starts VICE from inside the app bundle, so a
