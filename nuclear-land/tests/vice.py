@@ -168,13 +168,14 @@ def _recv_exact(s, n):
     return buf
 
 
-def memread(prg, addr, length, wait_s=4.0, warp=True, port=None, extra_reads=(), extra=()):
+def memread(prg, addr, length, wait_s=4.0, warp=True, port=None, extra_reads=(), extra=(), disk=True):
     """Launch VICE with the binary monitor, let `prg` run `wait_s` seconds, then read memory.
 
     Returns bytes for (addr, length); if `extra_reads` is a list of (wait_s, addr, length) the
     function returns a list of byte strings, one per read, taken at those later times."""
     port = port or free_port()
-    args = [X64SC, *VIDEO, *drive_args(prg), *extra, '-autostartprgmode', '1', '-sounddev', 'dummy', '-binarymonitor',
+    args = [X64SC, *VIDEO, *(drive_args(prg) if disk else no_drive8_args()), *extra,
+            '-autostartprgmode', '1', '-sounddev', 'dummy', '-binarymonitor',
             '-binarymonitoraddress', f'ip4://127.0.0.1:{port}', '-autostart', str(prg)]
     if warp:
         args.insert(1, '-warp')

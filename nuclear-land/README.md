@@ -52,12 +52,12 @@ By hand, from `nuclear-land/`:
 ```sh
 mkdir -p build
 acme -f cbm -o build/nland.prg main.asm
-python3 tools/make_disk.py            # build/nland.d64: the game plus one portrait file per person
+python3 tools/make_disk.py            # build/nland.d64: the game plus one file per person
 x64sc -pal -autostart "$PWD/build/nland.d64"
 ```
 
-The talking screen loads its portrait from the disk the game was started from, so run the D64,
-not the PRG on its own (without the disk, portraits are black). Pass an **absolute** path — on
+A person's portrait and everything they say come from the disk the game was started from, so run
+the D64, not the PRG on its own (without the disk nobody can be talked to). Pass an **absolute** path — on
 macOS the `x64sc` wrapper starts VICE from inside the app bundle, so a relative path isn't found. The game is PAL-only; keep `-pal` if your VICE is
 set to NTSC.
 
@@ -208,6 +208,7 @@ add load so every frame of a glide can be checked.
 | `hud.asm` | Squad strip: names, health bars, message line |
 | `charset.asm` | Builds the character set (ROM font + tiles) |
 | `talk.asm` | Talking screen: entering, the portrait, the raster split, leaving |
+| `disk.asm` | Loading files from disk, the loading screen, the REU cache |
 | `talktext.asm` | Bitmap text: the font, header, scrolling conversation, typing |
 | `talkrules.asm` | Keyword matching, answers that need a find, flags, the Known list |
 | `hw.inc` | Hardware registers and memory map |
@@ -215,6 +216,8 @@ add load so every frame of a glide can be checked.
 - **Memory:** VIC bank 3 — two screen buffers at `$C000` / `$C400`, the character set at
   `$C800`, the squad sprite at `$E000`. BASIC ROM is banked out, so RAM runs up to `$BFFF`;
   the colour buffer is at `$0400`. Radiation is computed from the hot spots near the squad.
+  `$A200`–`$BFFF` holds the file of the person being talked to: portrait, eye sprites and
+  everything they say.
 - **Character set:** codes 0–63 are the C64 ROM font, copied in at start-up. Tiles start at
   `$40`, and every tile code from `$80` up is impassable, so collision is a single compare.
 - **Split screen:** a three-stage raster interrupt chain runs the status line and HUD at

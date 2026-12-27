@@ -12,7 +12,7 @@ command -v acme >/dev/null || { echo "acme not found: install the ACME assembler
 
 mkdir -p build
 acme -f cbm -o build/nland.prg main.asm
-python3 tools/make_disk.py >/dev/null        # build/nland.d64: the game plus one portrait per person
+python3 tools/make_disk.py >/dev/null        # build/nland.d64: the game plus one file per person
 
 # PAL (the game is PAL-only); an absolute path, because the macOS wrapper starts VICE elsewhere
 exec "$X64SC" -pal -autostart "$NL/build/nland.d64"

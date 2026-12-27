@@ -1,0 +1,312 @@
+; Nuclear Land - loading from disk: the person's file on entering a conversation, kept in an REU
+;
+; A talk file, "TALK <place><cast letter>" (tools/make_disk.py), is loaded to TALK_BUF: the portrait,
+; the eye sprites (padded to TALK_EYES_LEN), then three bytes that say whose file it is (TALK_MAGIC,
+; place, cast index) and that person's dialogue block at DLG_BLOCK (tools/make_dialogue.py).
+
+REU_CMD      = $df01            ; RAM Expansion Unit (1700/1750/1764, or an emulated one)
+REU_C64      = $df02            ; 2 bytes: C64 address
+REU_ADDR     = $df04            ; 3 bytes: REU address (lo, hi, bank)
+REU_LEN      = $df07            ; 2 bytes: length
+REU_CTRL     = $df0a            ; address control: 0 = both addresses count up
+REU_STASH    = $90              ; C64 -> REU, now (bit 4: don't wait for a write to $FF00)
+REU_FETCH    = $91              ; REU -> C64, now
+SETMSG       = $ff90
+SETLFS       = $ffba
+SETNAM       = $ffbd
+LOAD         = $ffd5            ; through the $0330 vector, so fastload cartridges speed it up
+KSTATUS      = $90              ; KERNAL I/O status
+KDEVICE      = $ba              ; the device the game was loaded from
+ROW_LOADING  = 11
+TALK_MAGIC   = 'N' & $7f
+TALK_LEN     = VIC_BANK - TALK_BUF      ; the REU keeps the whole area: slot = cast index * $2000, bank 0
+
+; talk_load: the talk person's file into TALK_BUF. C=0 if it is there, C=1 if it can't be read.
+; Nothing to do when that person's file is there already. With an REU, a file loaded once is kept
+; there and fetched by DMA after that. While the disk is read, the screen shows "you approach
+; <name>..." (plain text mode: the KERNAL's serial routines CLI, so the raster split can't run).
+; Called with the display off and IRQs disabled; leaves them so.
+!zone talk_load
+talk_load
+        lda talk_person
+        cmp talk_loaded
+        beq .ok
+        tax
+        lda reu_present
+        beq .disk
+        lda eye_bit_8,x
+        and talk_cached
+        beq .disk
+        stx talk_loaded
+        jsr talk_slot           ; cached: one DMA, no disk
+        lda #REU_FETCH
+        jsr reu_xfer
+.ok     clc
+        rts
+.disk   lda #$ff                ; until it has arrived whole
+        sta talk_loaded
+        lda cast_letter,x
+        sta talk_name_letter
+        jsr loading_show
+        ldx #TALK_NAME_LEN-1
+-       lda talk_file,x
+        sta disk_name,x
+        dex
+        bpl -
+        lda #TALK_NAME_LEN
+        sta disk_name_len
+        ldx #<TALK_BUF
+        ldy #>TALK_BUF
+        jsr disk_load
+        php
+        inc talk_disk_loads
+!ifdef BADTALK {                ; tests/test_talk_load.py: spoil the first BADTALK loads
+        lda talk_disk_loads
+        cmp #BADTALK + 1
+        bcs +
+        inc DLG_BUF+1
++
+}
+!ifdef LOADKEYS {               ; tests/test_talk_load.py: X, RETURN, RETURN typed during the load
+        lda #'X'
+        sta KEYBUF
+        lda #13
+        sta KEYBUF+1
+        sta KEYBUF+2
+        lda #3
+        sta KEYBUF_N
+}
+        plp
+        bcs .fail
+        lda DLG_BUF             ; this person's file, and not some other one?
+        cmp #TALK_MAGIC
+        bne .fail
+        lda DLG_BUF+1
+        bne .fail               ; (place 0)
+        lda DLG_BUF+2
+        cmp talk_person
+        bne .fail
+        sta talk_loaded
+        lda reu_present         ; keep it for next time
+        beq .ok
+        ldx talk_person
+        jsr talk_slot
+        lda #REU_STASH
+        jsr reu_xfer
+        ldx talk_person
+        lda eye_bit_8,x
+        ora talk_cached
+        sta talk_cached
+        clc
+        rts
+.fail   sec
+        rts
+
+; disk_load: the file disk_name (disk_name_len characters) to address X (lo), Y (hi), from the drive
+; the game came from. C=0 if it was loaded without an error. Called with IRQs disabled and leaves
+; them so, with the display off (what is on the screen meanwhile is the caller's business: with the
+; raster IRQ off it must be a steady text screen).
+!zone disk_load
+disk_load
+        stx dl_to
+        sty dl_to+1
+        lda #0                  ; the KERNAL's serial routines CLI: no raster IRQs while loading
+        sta VIC_IRQEN
+        lda #1
+        sta VIC_IRQ
+        lda #0
+        jsr SETMSG              ; no "SEARCHING FOR" / "LOADING"
+        lda KDEVICE
+        cmp #8
+        bcs +
+        lda #8                  ; started some other way (injected): assume drive 8
++       tax
+        lda #1
+        ldy #0                  ; secondary address 0: load to X/Y, not the file's own address
+        jsr SETLFS
+        lda disk_name_len
+        ldx #<disk_name
+        ldy #>disk_name
+        jsr SETNAM
+        lda #0                  ; load, not verify
+        ldx dl_to
+        ldy dl_to+1
+        jsr LOAD
+        sei
+        lda #0
+        rol                     ; the KERNAL's error flag
+        sta dl_err
+        lda KSTATUS
+        and #%10000011          ; device not present, timeouts (bit 6 = end of file is normal)
+        ora dl_err
+        sta dl_err
+        lda #D011_OFF
+        sta VIC_CTRL1
+        lda #1
+        sta VIC_IRQ
+        sta VIC_IRQEN
+        lda #0
+        cmp dl_err              ; C=1 only if there was no error...
+        lda #0
+        rol
+        eor #1                  ; ...and the caller wants it the other way round
+        lsr
+        rts
+
+; loading_show: "you approach <name>..." on row ROW_LOADING of the (otherwise empty) text screen,
+; and that screen on: plain text mode, steady without IRQs
+!zone loading_show
+loading_show
+        jsr talk_name
+        sta zp_src
+        stx zp_src+1
+        ldx #0
+-       lda txt_approach,x
+        beq +
+        sta TALK_TEXT + ROW_LOADING*40 + 8,x
+        inx
+        bne -
++       ldy #0
+-       lda (zp_src),y
+        beq +
+        sta TALK_TEXT + ROW_LOADING*40 + 8,x
+        inx
+        iny
+        bne -
++       ldy #0
+-       lda txt_dots,y
+        beq +
+        sta TALK_TEXT + ROW_LOADING*40 + 8,x
+        inx
+        iny
+        bne -
++       ldx #39
+        lda #COL_LGREY
+-       sta COLRAM + ROW_LOADING*40,x
+        dex
+        bpl -
+        lda #D018_B
+        sta VIC_MEM
+        lda #D016_STD
+        sta VIC_CTRL2
+        lda #D011_TXT
+        sta VIC_CTRL1
+        rts
+
+; talk_slot: set up the REU transfer of TALK_BUF for cast index X
+talk_slot
+        lda #<TALK_BUF
+        sta reu_c64
+        sta reu_off
+        lda #>TALK_BUF
+        sta reu_c64+1
+        txa
+        asl
+        asl
+        asl
+        asl
+        asl
+        sta reu_off+1           ; X * $2000
+        lda #<TALK_LEN
+        sta reu_len
+        lda #>TALK_LEN
+        sta reu_len+1
+        rts
+!if <TALK_BUF != 0 {
+        !error "talk_slot: TALK_BUF must start a page"
+}
+
+; reu_xfer: A = REU_STASH or REU_FETCH: reu_len bytes between C64 reu_c64 and REU bank 0 reu_off.
+; The CPU waits while the REU copies.
+!zone reu_xfer
+reu_xfer
+        pha
+        lda reu_c64
+        sta REU_C64
+        lda reu_c64+1
+        sta REU_C64+1
+        lda reu_off
+        sta REU_ADDR
+        lda reu_off+1
+        sta REU_ADDR+1
+        lda #0
+        sta REU_ADDR+2
+        sta REU_CTRL
+        lda reu_len
+        sta REU_LEN
+        lda reu_len+1
+        sta REU_LEN+1
+        pla
+        sta REU_CMD
+        rts
+
+; reu_detect (at start): reu_present = 1 if an REU answers. Its address registers must read back
+; what was written (without an REU, $DFxx reads are whatever was last on the bus), and a byte
+; stashed and fetched back must survive, twice with different values.
+!zone reu_detect
+reu_detect
+        lda #0
+        sta reu_present
+        ldx #3
+-       txa
+        eor #$a5
+        sta REU_C64,x
+        dex
+        bpl -
+        ldx #3
+-       txa
+        eor #$a5
+        cmp REU_C64,x
+        bne .out
+        dex
+        bpl -
+        lda #<reu_probe
+        sta reu_c64
+        lda #>reu_probe
+        sta reu_c64+1
+        lda #0
+        sta reu_off
+        lda #$ff                ; REU $00FF00: above the 8 slots (slot 7 ends at $FDFF)
+        sta reu_off+1
+        lda #1
+        sta reu_len
+        lda #0
+        sta reu_len+1
+        lda #$5a
+        jsr .probe
+        bne .out
+        lda #$a5
+        jsr .probe
+        bne .out
+        inc reu_present
+.out    rts
+.probe  sta reu_probe           ; stash A, clear it, fetch it back: Z = 1 if it survived
+        pha
+        lda #REU_STASH
+        jsr reu_xfer
+        lda #0
+        sta reu_probe
+        lda #REU_FETCH
+        jsr reu_xfer
+        pla
+        cmp reu_probe
+        rts
+
+; ---- data ----
+cast_letter !text "HBTJOPCV"     ; by cast index (tools/make_map.py CAST, then Voss)
+talk_file   !text "TALK 0"       ; place 0, then the cast letter
+talk_name_letter !text "H"
+TALK_NAME_LEN = 7
+disk_name   !fill 16, 0
+disk_name_len !byte 0
+dl_to       !word 0
+dl_err      !byte 0
+talk_loaded !byte $ff           ; cast index whose file is in TALK_BUF ($ff: none)
+talk_cached !byte 0             ; bit per cast index: that file is in the REU
+talk_disk_loads !byte 0         ; talk files read from disk (tests)
+reu_present !byte 0
+reu_probe   !byte 0
+reu_c64     !word 0
+reu_off     !word 0
+reu_len     !word 0
+eye_bit_8   !byte 1, 2, 4, 8, 16, 32, 64, 128

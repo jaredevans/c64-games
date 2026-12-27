@@ -38,6 +38,12 @@ SPR_KID_PTR    = SPR_LEADER_PTR + 1                 ; ...except Pip
 D018_A      = ((SCREEN_A - VIC_BANK) / $400) << 4 | ((CHARSET - VIC_BANK) / $800) << 1
 D018_B      = ((SCREEN_B - VIC_BANK) / $400) << 4 | ((CHARSET - VIC_BANK) / $800) << 1
 
+; ---- the talk person's file (disk.asm talk_load), up to the VIC bank; tools/make_disk.py builds it ----
+TALK_BUF      = $a200           ; portrait: 2432 bitmap + 304 colour bytes
+TALK_EYES     = $acb0           ; sprite count, up to 4 sprites of 68 bytes, padded
+DLG_BUF       = $adc1           ; TALK_MAGIC, place, cast index ...
+DLG_BLOCK     = $adc4           ; ... and what they say, at most to $BFFF
+
 ; ---- walking-screen layout (character rows) ----
 ROW_STATUS  = 0
 ROW_SPACER1 = 1

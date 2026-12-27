@@ -133,6 +133,9 @@ toward0
 ; people_try_step: person pp_i tries a step in a random direction
 !zone people_try_step
 people_try_step
+!ifdef NOWANDER {               ; tests/test_talk_leave.py: Pip stays put
+        rts
+}
         jsr lfsr_next
         and #3
         tay

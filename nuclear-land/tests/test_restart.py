@@ -16,8 +16,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import vice  # noqa: E402
 
 # may differ between the first boot and the restart: scratch the next use rewrites, the talking
-# screen's working state (reset on entering a conversation), the portrait cache (kept on purpose:
-# PORTRAIT_BUF still holds that face, the REU still holds its faces) and test bookkeeping
+# screen's working state (reset on entering a conversation), the talk file cache (kept on purpose:
+# TALK_BUF still holds that person's file, the REU still holds its files) and test bookkeeping
 ALLOWED = {
     'zp_src', 'zp_dst', 'zp_col', 'zp_tmp', 'zp_row', 'view_page', 'view_colhi', 'view_cx', 'view_cy',
     'view_row', 'view_end', 'script_ptr', 'script_left', 'pp_i', 'pp_dir', 'pp_dx', 'pp_hi', 'pp_msb',
@@ -27,13 +27,13 @@ ALLOWED = {
     'kd_col', 'kd_i', 'kd_w', 'kd_row', 'kd_len', 'kd_s', 'conv_buf', 'conv_i', 'conv_redraws', 'conv_batch',
     'conv_dirty', 'conv_j', 'conv_col', 'conv_text', 'eye_n', 'eye_i', 'talk_spren', 'spr_save',
     'spr_save_col', 'spr_save_mc', 'talk_people_i', 'talk_person', 'input_len', 'input_buf',
-    'face_loaded', 'face_cached', 'face_disk_loads', 'reu_c64', 'reu_off', 'reu_len', 'reu_probe',
+    'talk_loaded', 'talk_cached', 'talk_disk_loads', 'dl_to', 'dl_err', 'reu_c64', 'reu_off', 'reu_len', 'reu_probe',
     'ts_pos', 'ts_wait', 'tod_snap', 'restarted',
     # set before use in every step or frame: the camera being built, the decoded direction, the
     # glide pixel, the sprite-enable shadow, the raster chain's per-frame values; and the file name
-    # portrait_load last asked for
+    # talk_load last asked for
     'bcam_x', 'bcam_y', 'cur_dir', 'glide_p', 'spr_enable', 'map_k', 'map_d011', 'map_d016', 'hud_d011',
-    'face_name',
+    'talk_name_letter', 'disk_name', 'disk_name_len',
 }
 WAIT = 8.0
 
@@ -50,7 +50,7 @@ def owner(labels, a):
 def main():
     prg = vice.build({'AUTOWALK': 41, 'TYPESCRIPT': 13, 'KNOW_HATCH': 1, 'PROOFS': 2, 'RESTART_TEST': 1})
     lab = vice.labels(prg)
-    top = lab['PORTRAIT_BUF']
+    top = lab['PROG_END']
     regions = [(0x02, 0x4e), (0x0801, top - 0x0801), (0xc000, 0x1000), (0xd800, 1000)]
     hits, later = vice.break_reads(prg, lab['boot_done'], 2, regions, after=[
         (WAIT, lab['leader_x'], 2), (WAIT, lab['game_over'], 1), (WAIT, lab['game_mode'], 1),

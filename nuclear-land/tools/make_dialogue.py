@@ -1,4 +1,6 @@
-"""dialogue/*.txt -> gen/dialogue.inc: who says what in the talking screen.
+"""dialogue/*.txt -> who says what in the talking screen: gen/dialogue.inc (part of the program: the
+keywords, constants and endings) and gen/talk_cinderhill_<letter>.asm, one per person (their dialogue
+block at DLG_BLOCK, which tools/make_disk.py puts in their talk file on the disk).
 
 Script format (';' starts a comment):
   person h                     cast letter (h b t j o p c, v = Voss)
@@ -35,6 +37,10 @@ SKILL_KNOWN = ['TRACKS', 'TAPPED']      # found by the squad's skills (squad.asm
 WIDTH = 24
 MAX_LINES = 15          # the conversation area: an answer plus its question line must fit
 MAX_TOPICS = 32         # talkrules.asm keeps 32 asked-bits per person
+PLACE = 'cinderhill'
+_HW = (NL / 'hw.inc').read_text()
+DLG_BLOCK = int(re.search(r'^DLG_BLOCK\s*= \$(\w+)', _HW, re.M)[1], 16)
+DLG_MAX = 0xc000 - DLG_BLOCK
 CAPS = re.compile(r"\b[A-Z]{3,}\b")
 END_WIDTH = 36          # the ending screen (squad.asm the_end): text from column 2
 END_TOP = 3             # first text row
@@ -234,6 +240,57 @@ def upper_codes(word):
     return [ord(c) - 64 for c in word.upper()]
 
 
+def data_size(asm):
+    """Bytes the !byte and !word lines of a block assemble to."""
+    n = 0
+    for ln in asm:
+        for word, each in (('!byte ', 1), ('!word ', 2)):
+            if word in ln:
+                n += each * (ln.split(word, 1)[1].count(',') + 1)
+    return n
+
+
+def dialogue_block(c, p, keywords):
+    """One person's dialogue as assembly lines; it starts with the header the DLG_ offsets describe."""
+    a = []
+
+    def lines(label, ls):
+        a.append(label)
+        for ln in ls:
+            a.append('        !byte ' + ', '.join(str(x) for x in mixed(ln) + [0]))
+        a.append('        !byte 0')
+    pre = f'dlg_{c}'
+    keys = [(k, i) for i, name in enumerate(p['order']) for k in p['topics'][name]['keys']]
+    a += [pre, f'        !word {pre}_name, {pre}_role',
+          f'        !byte {len(keys)}, {len(p["order"])}',
+          f'        !word {pre}_greet, {pre}_deflect, {pre}_unknown, {pre}_keys, {pre}_topics',
+          f'{pre}_name   !byte ' + ', '.join(str(x) for x in mixed(p['name']) + [0]),
+          f'{pre}_role   !byte ' + ', '.join(str(x) for x in mixed(p['role']) + [0])]
+    lines(f'{pre}_greet', p['greet'])
+    lines(f'{pre}_deflect', p['deflect'])
+    lines(f'{pre}_unknown', p['unknown'])
+    a.append(f'{pre}_keys')
+    for k, i in keys:
+        k4, n = key(k)
+        codes = upper_codes(k4)
+        a.append('        !byte ' + ', '.join(str(x) for x in codes + [0] * (4 - len(codes)) + [n, i]))
+    a.append(f'{pre}_topics')
+    for i, name in enumerate(p['order']):
+        t = p['topics'][name]
+        els = f'{pre}_t{i}_else' if t['else'] is not p['deflect'] else f'{pre}_deflect'
+        codes = [need_code(n, keywords) for n in t['needs']]
+        a.append('        !byte ' + ', '.join(str(c) for c in codes + [NEED_NONE] * (MAX_NEEDS - len(codes))))
+        a.append(f'        !word {pre}_t{i}_say, {els}, {pre}_t{i}_rev')
+    for i, name in enumerate(p['order']):
+        t = p['topics'][name]
+        lines(f'{pre}_t{i}_say', t['say'])
+        if t['else'] is not p['deflect']:
+            lines(f'{pre}_t{i}_else', t['else'])
+        a.append(f'{pre}_t{i}_rev !byte ' + ', '.join(str(keywords.index(w)) for w in t['reveals'] + []) +
+                 (', $ff' if t['reveals'] else '$ff'))
+    return a
+
+
 def build(src=None, out=None):
     people, keywords = parse_all(src)
     out = Path(out or NL / 'gen' / 'dialogue.inc')
@@ -250,44 +307,15 @@ def build(src=None, out=None):
     for w in keywords:
         codes = upper_codes(w)[:12]
         a.append('        !byte ' + ', '.join(str(c) for c in codes + [0] * (12 - len(codes))))
-    a.append('dlg_lo !byte ' + ', '.join(f'<dlg_{c}' if c in people else '0' for c in CAST))
-    a.append('dlg_hi !byte ' + ', '.join(f'>dlg_{c}' if c in people else '0' for c in CAST))
-
-    def lines(label, ls):
-        a.append(label)
-        for ln in ls:
-            a.append('        !byte ' + ', '.join(str(c) for c in mixed(ln) + [0]))
-        a.append('        !byte 0')
+    a.append('has_talk !byte ' + ', '.join('1' if c in people else '0' for c in CAST) + '    ; by cast index')
+    sizes = {}
     for c, p in people.items():
-        pre = f'dlg_{c}'
-        keys = [(k, i) for i, name in enumerate(p['order']) for k in p['topics'][name]['keys']]
-        a += [pre, f'        !word {pre}_name, {pre}_role',
-              f'        !byte {len(keys)}, {len(p["order"])}',
-              f'        !word {pre}_greet, {pre}_deflect, {pre}_unknown, {pre}_keys, {pre}_topics',
-              f'{pre}_name   !byte ' + ', '.join(str(x) for x in mixed(p['name']) + [0]),
-              f'{pre}_role   !byte ' + ', '.join(str(x) for x in mixed(p['role']) + [0])]
-        lines(f'{pre}_greet', p['greet'])
-        lines(f'{pre}_deflect', p['deflect'])
-        lines(f'{pre}_unknown', p['unknown'])
-        a.append(f'{pre}_keys')
-        for k, i in keys:
-            k4, n = key(k)
-            codes = upper_codes(k4)
-            a.append('        !byte ' + ', '.join(str(x) for x in codes + [0] * (4 - len(codes)) + [n, i]))
-        a.append(f'{pre}_topics')
-        for i, name in enumerate(p['order']):
-            t = p['topics'][name]
-            els = f'{pre}_t{i}_else' if t['else'] is not p['deflect'] else f'{pre}_deflect'
-            codes = [need_code(n, keywords) for n in t['needs']]
-            a.append('        !byte ' + ', '.join(str(c) for c in codes + [NEED_NONE] * (MAX_NEEDS - len(codes))))
-            a.append(f'        !word {pre}_t{i}_say, {els}, {pre}_t{i}_rev')
-        for i, name in enumerate(p['order']):
-            t = p['topics'][name]
-            lines(f'{pre}_t{i}_say', t['say'])
-            if t['else'] is not p['deflect']:
-                lines(f'{pre}_t{i}_else', t['else'])
-            a.append(f'{pre}_t{i}_rev !byte ' + ', '.join(str(keywords.index(w)) for w in t['reveals'] + []) +
-                     (', $ff' if t['reveals'] else '$ff'))
+        block = dialogue_block(c, p, keywords)
+        sizes[c] = data_size(block)
+        if sizes[c] > DLG_MAX:
+            raise ValueError(f"{p['name']} (person {c}): {sizes[c]} bytes of dialogue, at most {DLG_MAX}")
+        genfile.write(out.parent / f'talk_{PLACE}_{c}.asm', '\n'.join(
+            ['; generated by tools/make_dialogue.py - do not edit', f'* = ${DLG_BLOCK:04x}'] + block) + '\n')
     ending = {}
     end_src = Path(src or NL / 'dialogue') / 'ending.txt'
     if end_src.exists():
@@ -299,7 +327,7 @@ def build(src=None, out=None):
                 a.append('        !byte ' + ', '.join(str(c) for c in upper_scr(ln) + [0]))
             a.append('        !byte $ff')
     genfile.write(out, '\n'.join(a) + '\n')
-    return {'people': people, 'keywords': keywords, 'ending': ending}
+    return {'people': people, 'keywords': keywords, 'ending': ending, 'sizes': sizes}
 
 
 if __name__ == '__main__':

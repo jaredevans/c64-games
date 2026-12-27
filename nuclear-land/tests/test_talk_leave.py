@@ -45,11 +45,14 @@ def main():
                ref.crop((x0, y0 + 24, x0 + 320, y0 + 160)).tobytes(), 'T + K: town as before')
 
     # review #5: after leaving, two steps down scroll the map exactly as without the talk
-    a = vice.screenshot(vice.build({'AUTOWALK': 25, 'TYPESCRIPT': 1}), AT)
-    b = vice.screenshot(vice.build({'AUTOWALK': 26}), AT)
-    vice.check(a.crop((x0, y0 + 24, x0 + 320, y0 + 160)).tobytes() ==
-               b.crop((x0, y0 + 24, x0 + 320, y0 + 160)).tobytes(),
-               'two scrolling steps after leaving: map band as without the talk')
+    # (without wanderers: they stand still during a talk, so the two runs would find Pip in different spots)
+    talked = vice.build({'AUTOWALK': 25, 'TYPESCRIPT': 1, 'NOWANDER': 1})
+    walked = vice.build({'AUTOWALK': 26, 'NOWANDER': 1})
+    for n in (0, 100, 300):
+        a, b = (vice.screenshot(p, AT + n * vice.CYCLES_PER_FRAME) for p in (talked, walked))
+        vice.check(a.crop((x0, y0 + 24, x0 + 320, y0 + 160)).tobytes() ==
+                   b.crop((x0, y0 + 24, x0 + 320, y0 + 160)).tobytes(),
+                   f'two scrolling steps after leaving: map band as without the talk (+{n} frames)')
 
     # TYPESCRIPT 7: ask NAME, leave; step away and back, T again (nothing typed)
     prg = vice.build({'AUTOWALK': 22, 'TYPESCRIPT': 7})

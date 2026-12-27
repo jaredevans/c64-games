@@ -1,8 +1,7 @@
-"""Portraits load from disk (talk.asm portrait_load). The other talk tests use VICE's KERNAL traps,
-where a load is instant; here a real 1541 is emulated (its own CPU and the serial bus, whose KERNAL
+"""Talk files load from disk (disk.asm talk_load). The other talk tests use VICE's KERNAL traps, where
+a load is instant; here a real 1541 is emulated (its own CPU and the serial bus, whose KERNAL
 routines re-enable IRQs), and the portrait must arrive intact, with "you approach hesper..." on
-the screen meanwhile. Also: with no drive the talking screen still opens, with a black portrait
-and no eye sprites."""
+the screen meanwhile. (Loads that fail: test_talk_load.py.)"""
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -15,7 +14,6 @@ from c64render import nearest_index, set_palette  # noqa: E402
 
 F = vice.CYCLES_PER_FRAME
 LGREY = 15
-AT = 5_009_500 + 700 * F             # test_talk_screen.py: talking screen open (instant load)
 
 
 def pixels(shot):
@@ -52,7 +50,7 @@ def main():
     slow = first_frame(prg, want, truedrive=True, lo=fast or 0)
     vice.check(slow is not None, "real 1541: Hesper's portrait and eye sprites arrive pixel-exact")
     if fast and slow:
-        print(f'   (a stock 1541 takes about {(slow - fast) / 50:.1f} s to load a portrait)')
+        print(f'   (a stock 1541 takes about {(slow - fast) / 50:.1f} s to load a talk file)')
         # while it loads: "you approach hesper..." on row 11 of an otherwise empty text screen
         charset = vice.memread(prg, 0xc800, 512, wait_s=3.0)            # the walking charset
         line = vice.scr('        YOU APPROACH HESPER...'.ljust(40))
@@ -66,13 +64,6 @@ def main():
         shot = vice.screenshot(prg, 5_009_500 + mid * F, truedrive=True)
         shot.save(vice.BUILD / 'portrait_loading.png')
         vice.check(pixels(shot) == want_screen, 'while loading: "you approach hesper..." alone on the screen')
-
-    shown = pixels(vice.screenshot(prg, AT))
-    blank = pixels(vice.screenshot(prg, AT, disk=False))
-    vice.check(all(c == 0 for row in blank[:152] for c in row[:128]), 'no drive: black portrait, no eye sprites')
-    rest = all(b == s for y in range(200) for x, (b, s) in enumerate(zip(blank[y], shown[y]))
-               if not (x < 128 and y < 152))
-    vice.check(rest, 'no drive: the rest of the talking screen exactly as with the portrait loaded')
 
 
 if __name__ == '__main__':

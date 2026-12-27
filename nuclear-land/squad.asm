@@ -118,7 +118,7 @@ act_talk
         ldy people_cast,x       ; someone with dialogue: the talking screen
         cpy #$ff
         beq +
-        lda dlg_hi,y
+        lda has_talk,y
         beq +
         jmp talk_enter
 +       lda people_name_lo,x    ; msg_set wants A = lo, X = hi

@@ -38,7 +38,7 @@ start
         lda #>SCREEN_B
         jsr clear_screen
         jsr clear_colram
-        jsr reu_detect          ; talk.asm: an REU caches portraits
+        jsr reu_detect          ; disk.asm: an REU caches talk files
         jsr game_reset          ; squad.asm: a new game (the first, or after the ending)
         lda #MAP_START_X - LEADER_COL       ; maps put the start where the camera is unclamped
         sta cam_x
@@ -219,6 +219,7 @@ stress_x !byte 0, 40, 70, 100, 130, 200, 230, 250      ; all inside the screen (
 !source "hud.asm"
 !source "status.asm"
 !source "squad.asm"
+!source "disk.asm"
 !source "talk.asm"
 !source "talktext.asm"
 !source "talkrules.asm"
@@ -292,10 +293,10 @@ timing_job !byte 0
 !source "gen/cinderhill.inc"
 }
 
-; the talking screen's portrait and eye sprites, loaded from disk (talk.asm portrait_load)
-PORTRAIT_BUF  = *
-PORTRAIT_EYES = PORTRAIT_BUF + 2736             ; after the 2432 bitmap + 304 colour bytes
-PORTRAIT_END  = PORTRAIT_EYES + 1 + 4 * 68      ; sprite count, up to 4 sprites of 68 bytes
-!if PORTRAIT_END > VIC_BANK {
-        !error "code/data overran the VIC bank ($C000)"
+PROG_END
+!if PROG_END > TALK_BUF {
+        !error "code/data overran the talk buffer (TALK_BUF)"
+}
+!if TALK_EYES != TALK_BUF + 2736 or DLG_BUF != TALK_EYES + 1 + 4 * 68 or DLG_BLOCK != DLG_BUF + 3 {
+        !error "hw.inc: the parts of a talk file don't follow each other"
 }
