@@ -21,6 +21,10 @@ another run.
 
 <img src="aretype-boss.png" alt="The player's ship firing at the stage 1 boss" width="640" height="400" />
 
+<img src="aretype-vault.png" alt="The Vault, the stage 2 boss, with its jaws open and its core showing" width="640" height="400" />
+
+<img src="aretype-carrier.png" alt="The Carrier, the stage 3 boss, sending two small ships at the player" width="640" height="400" />
+
 ### Controls
 
 | Key | Action |
