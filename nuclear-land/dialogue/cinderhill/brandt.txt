@@ -39,6 +39,7 @@ topic VOSS
   needs TRACKS
   say The night Voss vanished, Voss came to this gate and I let him in. He never came back out. By morning the reactor was barred from the inside. So we sealed the whole compound. Nobody has gone in since.
   else Voss is Keeper business.
+  hint That's a sore spot. Rook should look along the back fence.
 topic LIGHTS
   say Lights? The reactor is sealed. If there are lights in there, nobody I know is carrying them.
 topic COOLANT

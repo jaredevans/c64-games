@@ -6,16 +6,19 @@
 ; spot has a flag of its own that says it is done: from then on it only says so, or, if it works
 ; 'once', it is no spot any more.
 
-; spot_use: the leader uses the first spot here that is theirs, open and not done yet, in the file's
-; order; without one, the first that is done says so again. C=1 if there was one (its message is on the
-; message line), C=0 if not.
-!zone spot_use
-spot_use
+; spot_new: the leader uses the first spot here that is theirs, open and not done yet, in the file's order.
+; C=1 if there was one: its message is on the message line, and the word it teaches lights up there.
+; spot_old: C=1 if it is the turn of one that is done (examine.asm ex_stop), which says so again.
+!zone spot_new
+spot_new
         lda #0
-        sta sp_old
-.pass   ldx #0
+        beq .go
+spot_old
+        lda #1
+.go     sta sp_old
+        ldx #0
 .spot   cpx spot_n
-        bcs .end
+        bcs .none
         stx sp_i
         lda spot_member,x
         cmp leader
@@ -23,7 +26,7 @@ spot_use
         jsr spot_is_done
         lda #0
         rol
-        cmp sp_old              ; new spots in the first pass, done ones in the second
+        cmp sp_old
         bne .next
         tax
         beq +
@@ -34,32 +37,39 @@ spot_use
         bcc .next
         jsr spot_here
         bcc .next
-        ldx sp_i
         lda sp_old
         bne .again
+        ldx sp_i
         jsr spot_apply
         ldx sp_i
         lda spot_say_lo,x
         ldy spot_say_hi,x
-        jmp .say
-.again  lda spot_again_lo,x
+        jsr .say
+        ldx sp_i
+        lda spot_learn,x
+        cmp #$ff
+        beq +
+        jsr msg_mark_word
++       sec
+        rts
+.again  jsr ex_stop
+        bcc .next
+        ldx sp_i
+        lda spot_again_lo,x
         ldy spot_again_hi,x
-.say    pha
-        tya
-        tax
-        pla
-        jsr msg_set
+        jsr .say
         sec
         rts
 .next   ldx sp_i
         inx
         bne .spot
-.end    lda sp_old
-        bne .none
-        inc sp_old
-        bne .pass
 .none   clc
         rts
+.say    pha
+        tya
+        tax
+        pla
+        jmp msg_set
 
 ; spot_is_done: C=1 if spot X has been used. Clobbers A, X.
 spot_is_done
@@ -205,6 +215,6 @@ spots_reapply
 .out    rts
 
 sp_i    !byte 0
-sp_old  !byte 0                 ; spot_use's pass: 0 new spots, 1 done ones
+sp_old  !byte 0                 ; 0: spot_new, 1: spot_old
 sp_y    !byte 0
 sp_cast !byte 0

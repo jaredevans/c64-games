@@ -361,6 +361,13 @@ talk_key
         bcs .out
         sec
         sbc #128
++       cmp #'1'
+        bcc .out
+        cmp #'4'+1
+        bcs +
+        sec
+        sbc #'1'
+        jmp talk_lead           ; somebody comes forward; a word half typed stays as it is
 +       cmp #65
         bcc .out
         cmp #91
@@ -405,6 +412,7 @@ talk_key
         jsr conv_line
         jsr talk_ask
         jsr conv_end
+        jsr talk_thint
         lda #0
         sta input_len
         jmp prompt_draw

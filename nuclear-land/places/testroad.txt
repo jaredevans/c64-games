@@ -16,8 +16,8 @@ use VESNA on ROAD
 use VESNA on ROAD needs TOLLGATE
   set PAID
   say vesna finds a coin under it.
-; from (31,19): a find for Dials, one for anyone, a look and two kinds (tests/test_examine.py)
-find NAIL at 31 18 by DIALS
+; from (31,19): a find for Maren, one for anyone, a look and two kinds (tests/test_examine.py)
+find NAIL at 31 18 by MAREN
   say a nail, bent but good.
 find RIBBON at 31 20
   say a red ribbon, tied to the post.

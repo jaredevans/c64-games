@@ -7,5 +7,16 @@ deflect Not telling.
 unknown Never heard of it.
 topic TOLL
   say The TOLL is one tin of beans.
+  aside ROOK Beans. There was a whole CRATE of beans by the last bend.
 topic TOWN
   say That way lies CINDERHILL.
+topic ROAD
+  needs NAIL
+  say Bent nails, all along it. Mind your feet.
+  hint Something is stuck in that barrel. Maren should look.
+topic STORY
+  say It was a night like any other night, only longer. The wind came down the road and took my hat, my lamp and my supper. I ran after the hat first, and that was my mistake, for the wind never gives back a supper.
+  aside DIALS I would have gone for the lamp. Then the supper. A hat is only a hat.
+topic FEVER
+  say It comes and goes.
+  aside MAREN Then drink more water.

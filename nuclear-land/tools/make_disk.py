@@ -36,6 +36,9 @@ def place_file(p, number, numbers):
     return b'\0\0' + assemble(p['gen'] / f"place_{p['name']}.asm", defines)
 
 
+TALK_MAGIC = ord('O')                   # disk.asm refuses a file that starts its dialogue with another letter
+
+
 def talk_file(p, letter, number=0):
     """TALK <number><letter>"""
     cast = [c['letter'] for c in p['cast']].index(letter)
@@ -47,7 +50,7 @@ def talk_file(p, letter, number=0):
     if len(eyes) > MAX_EYES:
         raise ValueError(f'{name}: eye sprites are {len(eyes)} bytes, at most {MAX_EYES}')
     block = assemble(p['gen'] / f"talk_{p['name']}_{letter}.asm")
-    return b'\0\0' + portrait + eyes.ljust(MAX_EYES, b'\0') + bytes([ord('N'), number, cast]) + block
+    return b'\0\0' + portrait + eyes.ljust(MAX_EYES, b'\0') + bytes([TALK_MAGIC, number, cast]) + block
 
 
 def write_d64(d64, prg, files):

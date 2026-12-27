@@ -180,35 +180,15 @@ portrait_blit
 !zone talk_bottom
 talk_bottom
         jsr known_draw
-        ldx leader              ; row 21: "<leader> leads. ask about:"
-        lda member_name_lo,x
-        sta zp_src
-        lda member_name_hi,x
-        sta zp_src+1
-        ldy #0
--       lda (zp_src),y
-        beq +
-        sta TALK_TEXT + ROW_LEADS*40,y
-        iny
-        bne -
-+       ldx #0
--       lda txt_leads,x
-        beq +
-        sta TALK_TEXT + ROW_LEADS*40,y
-        iny
-        inx
-        bne -
-+       ldx #39
--       lda txt_hint,x
-        sta TALK_TEXT + ROW_THINT*40,x
-        lda #COL_LGREY
+        jsr talk_leads
+        jsr talk_thint
+        ldx #39
+-       lda #COL_LGREY
         sta COLRAM + ROW_KNOWN*40,x
         sta COLRAM + (ROW_KNOWN+1)*40,x
         sta COLRAM + ROW_LEADS*40,x
         lda #COL_YELLOW
         sta COLRAM + ROW_PROMPT*40,x
-        lda #COL_DGREY
-        sta COLRAM + ROW_THINT*40,x
         dex
         bpl -
         ; fall through: the prompt
@@ -232,6 +212,76 @@ prompt_draw
 +       lda #G_METER_ON         ; cursor
         sta TALK_TEXT + ROW_PROMPT*40 + 2,x
         rts
+
+; talk_leads: row 21, "<leader> leads. ask about:"
+!zone talk_leads
+talk_leads
+        lda #' '
+        ldx #39
+-       sta TALK_TEXT + ROW_LEADS*40,x
+        dex
+        bpl -
+        lda #<(TALK_TEXT + ROW_LEADS*40)
+        ldx #>(TALK_TEXT + ROW_LEADS*40)
+        jsr text_at
+        lda leader
+        jsr name_put
+        lda #<txt_leads
+        ldx #>txt_leads
+        jmp text_put
+
+; name_put: member A's name at zp_dst, which moves on
+name_put
+        tax
+        lda member_name_lo,x
+        pha
+        lda member_name_hi,x
+        tax
+        pla
+        jmp text_put
+
+; talk_thint: row 23, who wants to speak, or how to leave
+!zone talk_thint
+talk_thint
+        lda talk_wants
+        cmp #NOBODY
+        beq .leave
+        clc
+        adc #'1'
+        sta txt_wants_key
+        lda talk_wants
+        jsr thint_name
+        lda #<txt_wants
+        ldx #>txt_wants
+        jmp text_put
+.leave  lda #COL_DGREY
+        jsr thint_clear
+        lda #<txt_hint
+        ldx #>txt_hint
+        jmp text_put
+
+; thint_name: row 23 starts with member A's name, in the colour the squad speaks in; text_put adds the rest
+thint_name
+        pha
+        lda #COL_LGREEN
+        jsr thint_clear
+        pla
+        jmp name_put
+
+; thint_clear: row 23 empty, in colour A, and zp_dst at its start
+thint_clear
+        ldx #39
+-       sta COLRAM + ROW_THINT*40,x
+        dex
+        bpl -
+        lda #' '
+        ldx #39
+-       sta TALK_TEXT + ROW_THINT*40,x
+        dex
+        bpl -
+        lda #<(TALK_TEXT + ROW_THINT*40)
+        ldx #>(TALK_TEXT + ROW_THINT*40)
+        jmp text_at
 
 ; known_draw: "known: " + the squad's known keywords on rows 19-20. Whole words only: a word that
 ; doesn't fit on row 19 starts row 20; when they don't all fit, the oldest are left out.
@@ -708,6 +758,34 @@ ts_text
 !if TYPESCRIPT = 15 {           ; tests/test_travel.py: Brandt, then the keeper of the test road
         !pet "gate", 13, 13, "toll", 13, "town", 13, 13
 }
+; tests/test_asides.py: the keeper of the test road
+!if TYPESCRIPT = 16 {           ; Rook wants to speak
+        !pet "toll", 13
+}
+!if TYPESCRIPT = 17 {           ; ... Dials comes forward, then Rook, twice
+        !pet "toll", 13, "244"
+}
+!if TYPESCRIPT = 18 {           ; brushed off
+        !pet "road", 13
+}
+!if TYPESCRIPT = 19 {           ; ... and Vesna's hint
+        !pet "road", 13, "1"
+}
+!if TYPESCRIPT = 20 {           ; a leader's key in the middle of a word
+        !pet "tol", "2", "l", 13
+}
+!if TYPESCRIPT = 21 {           ; the longest aside, when the area is full
+        !pet "town", 13, "town", 13, "town", 13, "town", 13, "town", 13, "town", 13, "story", 13, "2"
+}
+!if TYPESCRIPT = 22 {           ; Maren is sick
+        !pet "fever", 13, "3"
+}
+!if TYPESCRIPT = 23 {           ; Rook leads, and the squad leaves
+        !pet "toll", 13, "4", 13
+}
+!if TYPESCRIPT = 24 {           ; somebody wants to speak, but the next question comes first
+        !pet "toll", 13, "town", 13, "4"
+}
 !if TYPESCRIPT = 3 {            ; tests/test_talk_input.py: junk, 14 letters, 3 DEL, RETURN, DEL, RETURN
         !pet "12!x", 13, "abcdefghijklmn", 20, 20, 20, 13, 20, 13
 }
@@ -730,7 +808,9 @@ spr_save_col !fill 8, 0
 spr_save_mc !byte 0
 txt_known  !scr "known: ", 0
 txt_leads  !scr " leads. ask about:", 0
-txt_hint   !scr "return on an empty line: leave          "
+txt_hint   !scr "return on an empty line: leave", 0
+txt_wants  !scr " wants to speak ("
+txt_wants_key !scr "0)", 0
 msg_leave  !scr "you leave ", 0
 msg_dot    !scr ".", 0
 msg_no_disk !scr "the disk can't be read. try again.", 0

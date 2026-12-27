@@ -26,6 +26,7 @@ squad_init
         sta maren_rec
         sta hot_steps
         sta heals_done
+        sta ex_turn
         lda #$ff
         sta talk_target
         lda #ACT_NONE
@@ -65,6 +66,8 @@ act_lead
         ldx #>msg_too_sick_lead
         jmp msg_add
 .ok     stx leader
+        lda #0
+        sta ex_turn             ; examine.asm: someone else looks around
         jsr leader_colour
         txa
         jsr msg_member
@@ -130,29 +133,6 @@ cell_beside
         adc dir_dy,y
         sta zp_row
         rts
-
-; act_use: the leader's skill (U). First the location's skill spots (spots.asm); anywhere else Maren
-; treats the squad, and the others report that there is nothing here for them. A sick Maren can't help.
-!zone act_use
-act_use
-        lda leader
-        cmp #2
-        bne +
-        lda squad_hp+2
-        bne +
-        lda #<msg_maren_sick
-        ldx #>msg_maren_sick
-        jmp msg_set
-+       jsr spot_use
-        bcs .out
-        ldy leader
-        cpy #2
-        bne +
-        jmp squad_heal
-+       lda skill_lo,y
-        ldx skill_hi,y
-        jmp msg_set
-.out    rts
 
 ; on_tile: C=1 if the leader stands on tile A. Clobbers A, Y, zp_tmp, zp_row, zp_src.
 on_tile
@@ -479,6 +459,7 @@ msg_set
         pha
         lda #0
         sta msg_len
+        sta msg_mark_n
         lda #' '
         ldy #39
 -       sta msg_buf,y
@@ -526,17 +507,12 @@ msg_takes_lead    !scr " takes the lead.", 0
 msg_too_sick_lead !scr " is too sick to lead.", 0
 msg_nobody        !scr "nobody is close enough to talk to.", 0
 msg_nothing_yet   !scr " has nothing to say yet.", 0
-msg_skill_v       !scr "vesna finds nobody to persuade.", 0
-msg_skill_d       !scr "dials finds nothing to fix.", 0
-msg_skill_r       !scr "rook finds no tracks here.", 0
 msg_hot           !scr "hot spot! the squad takes radiation.", 0
 msg_better        !scr "maren feels better.", 0
 msg_treats        !scr "maren treats the squad.", 0
 msg_rest          !scr "maren needs to rest first.", 0
 msg_too_hot       !scr "too hot here to treat anyone.", 0
 msg_maren_sick    !scr "maren is too sick to help.", 0
-skill_lo          !byte <msg_skill_v, <msg_skill_d, 0, <msg_skill_r
-skill_hi          !byte >msg_skill_v, >msg_skill_d, 0, >msg_skill_r
 
 squad_hp     !fill 4, HP_MAX
 leader       !byte 0
@@ -552,4 +528,7 @@ nt_dir       !byte 0
 cs_code      !byte 0
 cs_col       !byte 0
 msg_len      !byte 0
+msg_mark_from !byte 0           ; the part that lights up (examine.asm msg_mark_word): a word found...
+msg_mark_n   !byte 0            ; ...and its length, 0: none
 msg_buf      !fill 40, ' '
+             !byte 0            ; (no word goes on past the end)

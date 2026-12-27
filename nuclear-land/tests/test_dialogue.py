@@ -13,8 +13,28 @@ sys.path.insert(0, str(NL / 'tools'))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import make_dialogue  # noqa: E402
 import make_place  # noqa: E402
+import solve_place  # noqa: E402
 from talksim import Talk  # noqa: E402
 from vice import check  # noqa: E402
+
+
+BASE = 'person h\nname X\nrole Y\ngreet Hi.\ndeflect No.\nunknown What?\n'
+
+
+def made_up(td, script):
+    """A place called bad in td, on the test road's map, with one person, a find and an ending."""
+    root = Path(td)
+    if 'topic DONE' not in script:
+        script += 'topic DONE\n  say The PROOF is here.\n'
+    shutil.copytree(NL / 'maps', root / 'maps')
+    for f, text in (('places/bad.txt', 'title BAD\narrive hello.\nmap testroad\ncast h X colour 1 portrait hesper\n'
+                     'known REACTOR VOSS\nperson h 30 18\nfind NAIL at 31 18\n  say a nail.\n'
+                     'ending after h DONE proofs PROOF need 1\n'),
+                    ('dialogue/bad/ending.txt', 'ending good\nGood.\nending open\nOpen.\n'),
+                    ('dialogue/shared.txt', 'NAME known\nJOB known\n'), ('dialogue/bad/h.txt', script)):
+        (root / f).parent.mkdir(parents=True, exist_ok=True)
+        (root / f).write_text(text)
+    return root
 
 
 def main():
@@ -24,7 +44,7 @@ def main():
           'every text line fits 24 columns')
     # the skill spots' words have ids after every answer's word, and no topic reveals them
     kw = d['keywords']
-    check(kw[-2:] == ['TAPPED', 'TRACKS'], f'TAPPED and TRACKS end the dictionary ({len(kw)} words)')
+    check(kw[-7:] == ['TAPPED', 'TRACKS', *(f['word'] for f in d['finds'])], f'TAPPED, TRACKS and the finds end the dictionary ({len(kw)} words)')
     check(not any(w in t['reveals'] for p in d['people'].values() for t in p['topics'].values()
                   for w in ('TRACKS', 'TAPPED')), 'no answer reveals TRACKS or TAPPED')
 
@@ -64,31 +84,64 @@ def main():
     locked = sorted((c, n) for c, p in d['people'].items() if c != 'j' for n, t in p['topics'].items() if t['needs'])
     check(locked == [('b', 'VOSS')], f'nothing else is locked yet ({locked})')
 
-    base = 'person h\nname X\nrole Y\ngreet Hi.\ndeflect No.\nunknown What?\n'
-    for why, body in (('PUMP and PUMPS (same first 4 letters)', 'topic PUMP\n  say A.\ntopic PUMPS\n  say B.\n'),
-                      ('a 25-letter word (no line fits 24 columns)', 'topic PUMP\n  say ' + 'A' * 25 + '\n'),
-                      ('an answer longer than the 15-line conversation area', 'topic PUMP\n  say ' + 'word ' * 80 + '\n'),
-                      ('33 topics (32 asked-bits per person)',
+    # the squad speaks up: an aside after an answer, Vesna's hint after a brush-off
+    with tempfile.TemporaryDirectory() as td:
+        root = made_up(td, BASE + 'topic PUMP\n  say It pumps.\n  aside ROOK Ask about the BUCKET, and count to ten first.\n'
+                       'topic WELL\n  needs PUMP\n  say Deep.\n  else No.\n  hint Try the pump.\n'
+                       'topic LAKE,POND\n  say Dry. The PUMP drank it.\n')
+        bad = make_place.load('bad', root)
+        kw = bad['keywords']
+        aside = bad['people']['h']['topics']['PUMP']['aside']
+        check(aside['member'] == 'ROOK' and aside['lines'][0] == 'Rook: Ask about the' and aside['reveals'] == ['BUCKET'],
+              f'an aside starts with its speaker ({aside["lines"]})')
+        t = Talk('h', p=bad)
+        t.ask('WELL')
+        check(t.wants() == 'VESNA' and t.press('ROOK') is None and t.wants() == 'VESNA', 'brushed off, Vesna has a hint, and waits')
+        check(t.press('VESNA') == ['Vesna: Try the pump.'] and t.wants() is None and t.press('VESNA') is None, 'the hint comes once')
+        t.ask('PUMP')
+        check(t.wants() == 'ROOK' and kw.index('BUCKET') not in t.known, 'after the answer it is Rook')
+        t.ask('LAKE')
+        check(t.wants() is None and t.press('ROOK') is None, 'the next question ends that')
+        t.ask('PUMP')
+        check(t.press('ROOK') == aside['lines'] and kw.index('BUCKET') in t.known, "an aside's word joins the Known list")
+        t.ask('WELL')
+        check(t.wants() is None, 'an open topic has no hint')
+        t = Talk('h', p=bad, sick=('ROOK',))
+        t.ask('PUMP')
+        check(t.wants() is None and t.press('ROOK') is None, "someone sick doesn't come forward")
+        solved = solve_place.solve(['bad'], root)
+        check(any('BUCKET' in s for s in solved), 'the solver learns from asides')
+
+    base = BASE
+    for why, word, body in (('PUMP and PUMPS (same first 4 letters)', 'collide', 'topic PUMP\n  say A.\ntopic PUMPS\n  say B.\n'),
+                      ('a 25-letter word (no line fits 24 columns)', 'wider', 'topic PUMP\n  say ' + 'A' * 25 + '\n'),
+                      ('an answer longer than the 15-line conversation area', 'lines', 'topic PUMP\n  say ' + 'word ' * 80 + '\n'),
+                      ('34 topics (32 asked-bits per person)', '34 topics',
                        ''.join(f'topic K{chr(65 + i // 26)}{chr(65 + i % 26)}X\n  say A.\n' for i in range(33))),
-                      ('an else without a need', 'topic PUMP\n  say A.\n  else B.\n'),
-                      ('a need for a word nobody can learn', 'topic PUMP\n  needs BANANA\n  say A.\n'),
-                      ('a need for an unknown flag', 'topic PUMP\n  needs flag BANANA\n  say A.\n'),
-                      ('four words in one need', 'topic PUMP\n  needs NAME JOB REACTOR VOSS\n  say A.\n'),
-                      ('a leftover trust tier', 'topic PUMP\n  tier WARY\n  say A.\n'),
-                      ('a leftover starting trust', 'start WARY\ntopic PUMP\n  say A.\n')):
+                      ('an else without a need', 'else', 'topic PUMP\n  say A.\n  else B.\n'),
+                      ('a need for a word nobody can learn', 'nobody can find', 'topic PUMP\n  needs BANANA\n  hint A.\n  say A.\n'),
+                      ('a need for an unknown flag', 'no spot sets', 'topic PUMP\n  needs flag BANANA\n  hint A.\n  say A.\n'),
+                      ('four words in one need', '1 to 3 words', 'topic PUMP\n  needs NAME JOB REACTOR VOSS\n  say A.\n'),
+                      ('a leftover trust tier', 'tier', 'topic PUMP\n  tier WARY\n  say A.\n'),
+                      ('a leftover starting trust', 'start', 'start WARY\ntopic PUMP\n  say A.\n'),
+                      ('question, answer and aside of 16 lines', '16 lines', 'topic PUMP\n  say ' + 'eleven11111 ' * 24 + '\n  aside ROOK ' + 'a' * 24 + ' b\n'),
+                      ('question, brush-off and hint of 16 lines', '16 lines', 'topic PUMP\n  needs NAME\n  say A.\n  else ' + 'eleven11111 ' * 24 + '\n  hint ' + 'a' * 24 + ' b\n'),
+                      ('a locked topic without a hint', 'hint', 'topic PUMP\n  needs NAME\n  say A.\n'),
+                      ('a hint without a need', 'hint', 'topic PUMP\n  say A.\n  hint B.\n'),
+                      ('a hint for everything, and no need for everything', 'hint', 'hint B.\ntopic PUMP\n  say A.\n'),
+                      ('a word in a hint', 'CAPITALS', 'topic PUMP\n  needs NAME\n  say A.\n  hint The PUMP, maybe.\n'),
+                      ('an aside by a stranger', 'BROOK', 'topic PUMP\n  say A.\n  aside BROOK B.\n'),
+                      ('two asides in one topic', 'aside', 'topic PUMP\n  say A.\n  aside ROOK B.\n  aside DIALS C.\n'),
+                      ("a find's word in an aside", 'somewhere else', 'topic PUMP\n  say A.\n  aside ROOK A NAIL.\n'),
+                      ('a proof in an aside', 'proof', 'topic PUMP\n  say The PROOF is here.\ntopic DONE\n  say A.\n  aside ROOK So that is PROOF.\n')):
         with tempfile.TemporaryDirectory() as td:
-            root = Path(td)
-            shutil.copytree(NL / 'maps', root / 'maps')
-            for f, text in (('places/bad.txt', 'title BAD\narrive hello.\nmap testmap\ncast h X colour 1 portrait hesper\n'
-                             'known REACTOR VOSS\n'),
-                            ('dialogue/shared.txt', 'NAME known\nJOB known\n'), ('dialogue/bad/h.txt', base + body)):
-                (root / f).parent.mkdir(parents=True, exist_ok=True)
-                (root / f).write_text(text)
+            root = made_up(td, base + body)
             try:
                 make_place.load('bad', root)
-                check(False, f'rejected: {why}')
             except ValueError as e:
-                check(True, f'rejected: {why} ({str(e)[-60:]})')
+                check(word in str(e), f'rejected: {why} ({str(e)[-60:]})')
+            else:
+                check(False, f'rejected: {why}')
 
 
 if __name__ == '__main__':

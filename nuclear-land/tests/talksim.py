@@ -19,12 +19,15 @@ def data(place='cinderhill'):
 class Talk:
     """One person's conversation state plus the squad's Known list (word ids) and the flags set."""
 
-    def __init__(self, letter, known=None, flags=(), place='cinderhill'):
-        self.p = data(place)['people'][letter]
-        self.keywords = data(place)['keywords']
+    def __init__(self, letter, known=None, flags=(), place='cinderhill', p=None, sick=()):
+        d = p or data(place)
+        self.p = d['people'][letter]
+        self.keywords = d['keywords']
+        self.sick = set(sick)
+        self.extra = None               # the aside or hint somebody in the squad has ready
         self.asked = set()
         self.held = set()
-        self.known = list(known) if known is not None else list(data(place)['known_ids'])
+        self.known = list(known) if known is not None else list(d['known_ids'])
         self.flags = set(flags)
 
     def enter(self):
@@ -39,18 +42,38 @@ class Talk:
                else self.keywords.index(n) in self.known for n in topic['needs']]
         return not met or any(met)
 
+    def offer(self, extra):
+        self.extra = extra if extra and extra['member'] not in self.sick else None
+
+    def learn(self, words):
+        for i in map(self.keywords.index, words):
+            if i not in self.known:
+                self.known.append(i)
+
+    def wants(self):
+        """Who in the squad wants to speak"""
+        return self.extra and self.extra['member']
+
+    def press(self, member):
+        """1-4: that member's lines, if it's them who wants to speak"""
+        if self.wants() != member:
+            return None
+        said, self.extra = self.extra, None
+        self.learn(said['reveals'])
+        return said['lines']
+
     def ask(self, word):
+        self.extra = None
         for name in self.p['order']:
             t = self.p['topics'][name]
             if any(make_dialogue.matches(word, k) for k in t['keys']):
                 if not self.open(t):
                     self.held.add(name)
+                    self.offer(t['hint'])
                     return t['else']
                 self.held.discard(name)
                 self.asked.add(name)
-                for w in t['reveals']:
-                    i = self.keywords.index(w)
-                    if i not in self.known:
-                        self.known.append(i)
+                self.learn(t['reveals'])
+                self.offer(t['aside'])
                 return t['say']
         return self.p['unknown']

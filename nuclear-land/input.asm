@@ -705,6 +705,54 @@ walk_script
         +use
 }
 }
+; tests/test_examine.py. On the test road, (31,19) has something on both sides.
+!macro uses .n { !for .i, 1, .n { +use } }
+!if AUTOWALK = 56 {             ; Vesna: everything there is, once round, then a step away and back
+        +steps 2, K_NONE, K5_L
+        +idle 4
+        +uses 12
+        +steps 1, K_NONE, K5_L
+        +steps 1, K4_J, K_NONE
+        +idle 4
+        +use
+}
+!if AUTOWALK = 57 {             ; Cinderhill, (6,16) beside the pump: Rook, Dials, Rook
+        +to_hesper
+        +steps 1, K_NONE, K5_L
+        +steps 1, K4_I, K_NONE
+        +press 2, 1, K1_4
+        +idle 4
+        +uses 3
+        +press 2, 7, K7_2
+        +idle 4
+        +uses 2
+        +press 2, 1, K1_4
+        +idle 4
+        +uses 2
+}
+!if AUTOWALK = 58 {             ; Rook on the bare road; Maren treats, then finds things while she rests
+        +press 2, 1, K1_4
+        +idle 4
+        +use
+        +press 2, 1, K1_3
+        +idle 4
+        +use
+        +steps 2, K_NONE, K5_L
+        +idle 4
+        +uses 9
+}
+!if AUTOWALK = 59 {             ; Maren, rested: her finds first, then the squad, then the rest
+        +press 2, 1, K1_3
+        +steps 2, K_NONE, K5_L
+        +idle 4
+        +uses 4
+}
+!if AUTOWALK = 60 {             ; tests/test_asides.py: the test road's keeper, then a step after leaving
+        +steps 1, K_NONE, K5_L
+        +idle 4
+        +press 2, 2, K2_T
+        +idle 30
+}
 !if AUTOWALK = 21 {             ; tests/test_talk_leave.py: AUTOWALK=18 without the T
         +to_hesper
         +press 2, 7, K7_2

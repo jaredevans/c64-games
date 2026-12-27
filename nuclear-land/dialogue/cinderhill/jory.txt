@@ -9,6 +9,7 @@ greet Jory lies on a cot, shivering, and turns to face the wall.
 deflect Jory only coughs and pulls the blanket up.
 unknown Jory says nothing.
 needs flag TREATED
+hint Talking won't help. That's a fever. Maren should see to it.
 
 topic NAME
   say Jory Platt. I work the pump with Hesper. Worked. Thank you for the medicine.

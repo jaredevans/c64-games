@@ -4,7 +4,7 @@
 - Vesna next to Brandt: the gate opens (map and the screen on show, colours too) and the
   squad can walk through. What Brandt will say doesn't change. U again: the gate already stands open.
 - Dials beside the valve behind the dome: TAPPED joins Known (once).
-- Dials beside the hatch: without HATCH known, nothing to fix; with it (KNOW_HATCH seeds the word),
+- Dials beside the hatch: without HATCH known, a remark that says to ask around; with it (KNOW_HATCH seeds the word),
   the hatch is forced open on the map and the screen. U again: it stands open.
 - Maren next to Jory: the fever is treated (the TREATED flag) and Jory answers;
   Maren's squad treatment is untouched, and U next to a treated Jory treats the squad as before.
@@ -106,7 +106,7 @@ def main():
 
     # Dials at the hatch (35,4): HATCH unknown, then known
     _, lab, msg, (hm,) = run(33, [('map_data', hatch[1] * 64 + hatch[0], 1)])
-    vice.check(msg == line('dials finds nothing to fix.') and hm[0] == t['T_HATCH'],
+    vice.check(msg == line('dials: a rusted plate. ask around first.') and hm[0] == t['T_HATCH'],
                f'HATCH not known: {msg!r}, hatch shut ({hm[0]:#04x})')
     _, lab, msg, (hm, hopen, vb, cx, cy, sa, sb, vm) = run(33, [
         ('map_data', hatch[1] * 64 + hatch[0], 1), ('loc_flags', 0, 8), ('vis_buf', 0, 1),

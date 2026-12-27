@@ -4,7 +4,7 @@
 ;           white
 ;   row 21  health: cols 10m+1..10m+8, cell i = G_BAR[clamp(hp - 4i, 0, 4)] in green; "sick" in
 ;           light red at 0
-;   row 22  message line (light grey)
+;   row 22  message line (light grey, a word just found in yellow)
 ;   row 23  key hints (dark grey), fixed
 
 ROW_NAMES = ROW_HUD
@@ -49,8 +49,19 @@ hud_rows
 -       lda msg_buf,x
         sta SCREEN_A + ROW_MSG*40,x
         sta SCREEN_B + ROW_MSG*40,x
+        lda #COL_LGREY
+        sta COLRAM + ROW_MSG*40,x
         dex
         bpl -
+        ldy msg_mark_n          ; a word just found lights up
+        beq +
+        ldx msg_mark_from
+        lda #COL_YELLOW
+-       sta COLRAM + ROW_MSG*40,x
+        inx
+        dey
+        bne -
++
         ldx #39                 ; clear names/bars rows
         lda #' '
 -       sta SCREEN_A + ROW_NAMES*40,x

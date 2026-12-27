@@ -5,6 +5,9 @@
 !source "hw.inc"
 !source "gen/tiles.inc"
 !source "locfmt.inc"
+!ifndef HURT {
+HURT = 0
+}
 !ifndef START_PLACE {
 START_PLACE = 0                 ; places/list.txt (tests start in places of their own)
 }
@@ -61,12 +64,23 @@ start
         sta game_mode
         jsr walk_init
         jsr squad_init
-!ifdef HURT {                   ; tests/test_travel.py: 20, 21, 22 and 23 health
+!if HURT = 1 {                  ; tests/test_travel.py: 20, 21, 22 and 23 health
         ldx #3
 -       txa
         clc
         adc #20
         sta squad_hp,x
+        dex
+        bpl -
+}
+!if HURT = 3 {                  ; tests/test_asides.py: Maren is sick
+        lda #0
+        sta squad_hp+2
+}
+!if HURT = 2 {                  ; tests/test_examine.py: 4 each, so one treatment isn't enough
+        lda #4
+        ldx #3
+-       sta squad_hp,x
         dex
         bpl -
 }
@@ -255,6 +269,7 @@ stress_x !byte 0, 40, 70, 100, 130, 200, 230, 250      ; all inside the screen (
 !source "talkrules.asm"
 !source "gen/shared.inc"
 !source "spots.asm"
+!source "examine.asm"
 !source "place.asm"
 !source "state.asm"
 !source "people.asm"

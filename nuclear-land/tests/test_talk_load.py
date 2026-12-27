@@ -1,7 +1,7 @@
 """One file per person holds the portrait, the eyes and everything they say (disk.asm talk_load).
 Without the right file there is nothing to say, so a load that fails (NODRIVE=1: the drive
 is off by then) or brings the wrong
-file (BADTALK=n spoils the first n loads) puts the squad back in the town, exactly where it was, with
+file (BADTALK=n spoils the first n loads, OLDTALK=1 makes it one from before the asides) puts the squad back in the town, exactly where it was, with
 a message, and T works again afterwards. Keys pressed during the load (LOADKEYS=1 puts X, RETURN,
 RETURN in the keyboard buffer just before it ends) are dropped. No person's block may outgrow its
 buffer: the tool says so at build time."""
@@ -34,7 +34,7 @@ def main():
     walked = vice.build({'AUTOWALK': 21})                               # the same walk without the T
     town = band(vice.screenshot(walked, AT))
     cell = vice.memread(walked, vice.labels(walked)['leader_x'], 2, wait_s=T)
-    for what, defines in (('no drive', {'NODRIVE': 1}), ('wrong file', {'BADTALK': 1})):
+    for what, defines in (('no drive', {'NODRIVE': 1}), ('wrong file', {'BADTALK': 1}), ('an older disk', {'OLDTALK': 1})):
         prg = vice.build({'AUTOWALK': 18, **defines})
         lab = vice.labels(prg)
         mode, at, msg, met = vice.memread(prg, lab['game_mode'], 1, wait_s=T, extra_reads=[

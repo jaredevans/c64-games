@@ -1,6 +1,6 @@
 """M2 Task 5 / Review Focus 4: action keys act once per press. Next to a person, T (held 60 frames)
 records them as the talk target once; 2 makes Dials the leader (sprite turns light blue); U shows
-Dials's skill line. The squad strip is the same in both screen buffers."""
+that there is nothing to see. The squad strip is the same in both screen buffers."""
 import sys
 from pathlib import Path
 
@@ -23,7 +23,7 @@ def main():
     vice.check(acts[0] == 3, f'3 actions (T held 60 frames counts once): {acts[0]}')
     vice.check(lead[0] == 1, f'leader = Dials: {lead[0]}')
     vice.check(a == b, 'squad strip identical in both screen buffers')
-    vice.check(a[80:120] == vice.scr('DIALS FINDS NOTHING TO FIX.'.ljust(40)), f'message line: {a[80:120]!r}')
+    vice.check(a[80:120] == vice.scr('DIALS: NOTHING TO SEE HERE.'.ljust(40)), f'message line: {a[80:120]!r}')
     bars = [a[40 + 10 * m + 1:40 + 10 * m + 9] for m in range(4)]
     vice.check(all(bar == bytes([lab['G_BAR4']] * 8) for bar in bars), 'all four health bars full')
     vice.check(a[0:40] == vice.scr(' VESNA    >DIALS     MAREN     ROOK     '), f'names row, Dials marked: {a[0:40]!r}')

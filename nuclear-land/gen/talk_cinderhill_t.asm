@@ -51,51 +51,51 @@ dlg_t_keys
         !byte 3, 1, 18, 20, 5, 22
 dlg_t_topics
         !byte 255, 255, 255
-        !word dlg_t_t0_say, dlg_t_deflect, dlg_t_t0_rev
+        !word dlg_t_t0_say, dlg_t_deflect, dlg_t_t0_rev, 0, 0
         !byte 255, 255, 255
-        !word dlg_t_t1_say, dlg_t_deflect, dlg_t_t1_rev
+        !word dlg_t_t1_say, dlg_t_deflect, dlg_t_t1_rev, 0, 0
         !byte 255, 255, 255
-        !word dlg_t_t2_say, dlg_t_deflect, dlg_t_t2_rev
+        !word dlg_t_t2_say, dlg_t_deflect, dlg_t_t2_rev, 0, 0
         !byte 255, 255, 255
-        !word dlg_t_t3_say, dlg_t_deflect, dlg_t_t3_rev
+        !word dlg_t_t3_say, dlg_t_deflect, dlg_t_t3_rev, 0, 0
         !byte 255, 255, 255
-        !word dlg_t_t4_say, dlg_t_deflect, dlg_t_t4_rev
+        !word dlg_t_t4_say, dlg_t_deflect, dlg_t_t4_rev, 0, 0
         !byte 255, 255, 255
-        !word dlg_t_t5_say, dlg_t_deflect, dlg_t_t5_rev
+        !word dlg_t_t5_say, dlg_t_deflect, dlg_t_t5_rev, 0, 0
         !byte 255, 255, 255
-        !word dlg_t_t6_say, dlg_t_deflect, dlg_t_t6_rev
+        !word dlg_t_t6_say, dlg_t_deflect, dlg_t_t6_rev, 0, 0
         !byte 255, 255, 255
-        !word dlg_t_t7_say, dlg_t_deflect, dlg_t_t7_rev
+        !word dlg_t_t7_say, dlg_t_deflect, dlg_t_t7_rev, 0, 0
         !byte 255, 255, 255
-        !word dlg_t_t8_say, dlg_t_deflect, dlg_t_t8_rev
+        !word dlg_t_t8_say, dlg_t_deflect, dlg_t_t8_rev, 0, 0
         !byte 255, 255, 255
-        !word dlg_t_t9_say, dlg_t_deflect, dlg_t_t9_rev
+        !word dlg_t_t9_say, dlg_t_deflect, dlg_t_t9_rev, 0, 0
         !byte 255, 255, 255
-        !word dlg_t_t10_say, dlg_t_deflect, dlg_t_t10_rev
+        !word dlg_t_t10_say, dlg_t_deflect, dlg_t_t10_rev, 0, 0
         !byte 255, 255, 255
-        !word dlg_t_t11_say, dlg_t_deflect, dlg_t_t11_rev
+        !word dlg_t_t11_say, dlg_t_deflect, dlg_t_t11_rev, 0, 0
         !byte 255, 255, 255
-        !word dlg_t_t12_say, dlg_t_deflect, dlg_t_t12_rev
+        !word dlg_t_t12_say, dlg_t_deflect, dlg_t_t12_rev, 0, 0
         !byte 255, 255, 255
-        !word dlg_t_t13_say, dlg_t_deflect, dlg_t_t13_rev
+        !word dlg_t_t13_say, dlg_t_deflect, dlg_t_t13_rev, 0, 0
         !byte 255, 255, 255
-        !word dlg_t_t14_say, dlg_t_deflect, dlg_t_t14_rev
+        !word dlg_t_t14_say, dlg_t_deflect, dlg_t_t14_rev, 0, 0
         !byte 255, 255, 255
-        !word dlg_t_t15_say, dlg_t_deflect, dlg_t_t15_rev
+        !word dlg_t_t15_say, dlg_t_deflect, dlg_t_t15_rev, 0, 0
         !byte 255, 255, 255
-        !word dlg_t_t16_say, dlg_t_deflect, dlg_t_t16_rev
+        !word dlg_t_t16_say, dlg_t_deflect, dlg_t_t16_rev, 0, 0
         !byte 255, 255, 255
-        !word dlg_t_t17_say, dlg_t_deflect, dlg_t_t17_rev
+        !word dlg_t_t17_say, dlg_t_deflect, dlg_t_t17_rev, 0, 0
         !byte 255, 255, 255
-        !word dlg_t_t18_say, dlg_t_deflect, dlg_t_t18_rev
+        !word dlg_t_t18_say, dlg_t_deflect, dlg_t_t18_rev, 0, 0
         !byte 255, 255, 255
-        !word dlg_t_t19_say, dlg_t_deflect, dlg_t_t19_rev
+        !word dlg_t_t19_say, dlg_t_deflect, dlg_t_t19_rev, 0, 0
         !byte 255, 255, 255
-        !word dlg_t_t20_say, dlg_t_deflect, dlg_t_t20_rev
+        !word dlg_t_t20_say, dlg_t_deflect, dlg_t_t20_rev, 0, 0
         !byte 255, 255, 255
-        !word dlg_t_t21_say, dlg_t_deflect, dlg_t_t21_rev
+        !word dlg_t_t21_say, dlg_t_deflect, dlg_t_t21_rev, 0, 0
         !byte 255, 255, 255
-        !word dlg_t_t22_say, dlg_t_deflect, dlg_t_t22_rev
+        !word dlg_t_t22_say, dlg_t_deflect, dlg_t_t22_rev, 0, 0
 dlg_t_t0_say
         !byte 84, 1, 13, 19, 9, 14, 32, 82, 5, 25, 5, 19, 46, 32, 73, 32, 7, 18, 15, 23, 0
         !byte 23, 8, 1, 20, 32, 20, 8, 9, 19, 32, 20, 15, 23, 14, 32, 5, 1, 20, 19, 44, 32, 9, 14, 0

@@ -11,7 +11,7 @@
 * = loc_words
         !word t_words
 * = loc_word_n
-        !byte 5
+        !byte 6
 * = loc_title_len
         !byte 8, 20, 5, 19, 20, 18, 15, 1, 4
 * = loc_arrive
@@ -97,7 +97,7 @@
 * = spot_what0
         !byte 67, 67
 * = spot_need0
-        !byte 255, 18
+        !byte 255, 19
 * = spot_what1
         !byte 255, 255
 * = spot_need1
@@ -111,7 +111,7 @@
 * = spot_done
         !byte 1, 2
 * = spot_learn
-        !byte 18, 255
+        !byte 19, 255
 * = spot_set
         !byte 255, 0
 * = spot_cells_lo
@@ -133,9 +133,9 @@
 * = find_y
         !byte 18, 20
 * = find_by
-        !byte 1, 255
+        !byte 2, 255
 * = find_word
-        !byte 19, 20
+        !byte 20, 21
 * = find_say_lo
         !byte <t_find0, <t_find1
 * = find_say_hi
@@ -198,6 +198,7 @@ t_set11 !byte 1, 32, 16, 15, 19, 20, 32, 9, 14, 32, 20, 8, 5, 32, 7, 18, 15, 21,
 t_words
         !byte 19, 9, 7, 14, 16, 15, 19, 20, 0, 0, 0, 0
         !byte 20, 15, 12, 12, 0, 0, 0, 0, 0, 0, 0, 0
+        !byte 3, 18, 1, 20, 5, 0, 0, 0, 0, 0, 0, 0
         !byte 20, 15, 12, 12, 7, 1, 20, 5, 0, 0, 0, 0
         !byte 14, 1, 9, 12, 0, 0, 0, 0, 0, 0, 0, 0
         !byte 18, 9, 2, 2, 15, 14, 0, 0, 0, 0, 0, 0

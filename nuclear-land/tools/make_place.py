@@ -51,7 +51,7 @@ import make_dialogue  # noqa: E402
 import make_map  # noqa: E402
 import make_tiles  # noqa: E402
 
-MEMBERS = ['VESNA', 'DIALS', 'MAREN', 'ROOK']
+MEMBERS = make_dialogue.MEMBERS
 HOWS = ['person', 'beside', 'on']
 SHARED_N = 16                   # word ids 0-15 are shared
 MAX_LOCAL, MAX_FLAGS, MAX_SPOTS, MAX_CAST, MAX_PLACES = 48, 64, 16, 8, 8
@@ -299,6 +299,12 @@ def load(name, root=NL, extra_meta=()):
     shared, at_start = shared_words(root)
     words = shared + [''] * (SHARED_N - len(shared))
     reveals = [w for who in p['people'].values() for t in who['order'] for w in who['topics'][t]['reveals']]
+    asides = [(who, t, w) for who in p['people'].values() for t in who['order'] if who['topics'][t]['aside']
+              for w in who['topics'][t]['aside']['reveals']]
+    for who, t, w in asides if p['ending'] else ():
+        if w in p['ending']['proofs']:
+            raise ValueError(f"dialogue/{name}, {who['name']}, topic {t}: {w} is a proof: nobody in the squad can just say it")
+    reveals += [w for _, _, w in asides]
     learned = [s['learn'] for s in p['spots'] if s['learn']]
     found = [x['word'] for x in p['finds']]
     for w in [*p['known'], *reveals, *learned, *found]:

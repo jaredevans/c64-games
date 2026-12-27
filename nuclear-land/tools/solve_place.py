@@ -160,7 +160,7 @@ def solve(names=None, root=NL):
             for letter, t in list(w.topics):
                 topic = p['people'][letter]['topics'][t]
                 if w.met(topic['needs']) and _beside(_where(p, w.grid, letter), seen):
-                    steps.append(f'{pre[name]}{w.names[letter]}: {t}' + w.learn(topic['reveals']))
+                    steps.append(f'{pre[name]}{w.names[letter]}: {t}' + w.learn(topic['reveals'] + (topic['aside'] or {'reveals': []})['reveals']))
                     w.topics.remove((letter, t))
                     progress = True
 

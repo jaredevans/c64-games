@@ -6,17 +6,25 @@
 ; enough. Until then the person brushes the question off and is "holding something back" (held bit),
 ; until it is asked again and answered (asked bit). Answers reveal keywords, which join the squad's
 ; Known list once.
+;
+; The squad speaks up as well: a topic can have an aside (after the answer) and a hint (after the
+; brush-off), both a member and what they have to say. talk_wants is the member who wants to speak, until
+; they do or the next question is asked; talk_lead lets them.
 
 ; talk_meet: on entering - this person has been met
 talk_meet
         ldx talk_person
         lda #1
         sta met,x
+        lda #NOBODY
+        sta talk_wants
         rts
 
 ; talk_ask: answer the word in input_buf/input_len
 !zone talk_ask
 talk_ask
+        lda #NOBODY
+        sta talk_wants
         ldy #DLG_KEYS
         lda (dlg_ptr),y
         sta zp_src
@@ -80,6 +88,8 @@ talk_ask
         bne -
 +       jsr topic_open
         bcs .answer
+        ldy #TOPIC_HINT
+        jsr talk_offer
         ldy #TOPIC_ELSE         ; the find is missing: brush it off
         lda (zp_src),y
         sta txt_ptr
@@ -91,7 +101,9 @@ talk_ask
         sta held,x
         jsr .print
         jmp talk_header
-.answer ldy #TOPIC_REVEAL       ; keep the reveal list; conv_lines doesn't touch zp_src, but be safe
+.answer ldy #TOPIC_ASIDE
+        jsr talk_offer
+        ldy #TOPIC_REVEAL       ; keep the reveal list; conv_lines doesn't touch zp_src, but be safe
         lda (zp_src),y
         sta tr_rev
         iny
@@ -113,14 +125,8 @@ talk_ask
         eor #$ff
         and held,x
         sta held,x
-        ldy #0                  ; keywords the answer reveals join the Known list
--       lda (tr_rev),y
-        cmp #$ff
-        beq .done
-        jsr known_add
-        iny
-        bne -
-.done   jsr talk_header
+        jsr known_learn         ; keywords the answer reveals join the Known list
+        jsr talk_header
         jmp known_draw
 
 .lines  lda (dlg_ptr),y
@@ -131,6 +137,86 @@ talk_ask
 .print  lda #COL_LGREY
         sta bm_fg
         jmp conv_lines
+
+; known_learn: the word ids at tr_rev, up to $ff, join the Known list. Clobbers A, X, Y.
+!zone known_learn
+known_learn
+        ldy #0
+-       lda (tr_rev),y
+        cmp #$ff
+        beq .out
+        jsr known_add
+        iny
+        bne -
+.out    rts
+
+; talk_offer: the aside or hint at (zp_src) + Y, if there is one: its member wants to speak, unless they
+; are sick. Clobbers A, X, Y, txt_ptr.
+!zone talk_offer
+talk_offer
+        lda (zp_src),y
+        sta txt_ptr
+        iny
+        lda (zp_src),y
+        beq .out
+        sta txt_ptr+1
+        ldy #0
+        lda (txt_ptr),y
+        tax
+        lda squad_hp,x
+        beq .out
+        stx talk_wants
+        lda txt_ptr             ; what they'll say
+        sta talk_says
+        lda txt_ptr+1
+        sta talk_says+1
+.out    rts
+
+; talk_lead: 1-4 while talking: member A leads from now on, and speaks if it is them who wants to
+!zone talk_lead
+talk_lead
+        tax
+        lda squad_hp,x
+        bne .ok
+        txa                     ; too sick: nothing else changes
+        jsr thint_name
+        lda #<msg_too_sick_lead
+        ldx #>msg_too_sick_lead
+        jmp text_put
+.ok     stx leader
+        lda member_col,x        ; the squad's sprite is one of the eyes at the moment: its colour comes
+        sta spr_save_col        ; back in the town (talk.asm eyes_restore)
+        lda #0
+        sta ex_turn
+        jsr talk_leads
+        lda leader
+        cmp talk_wants
+        bne .quiet
+        lda #NOBODY
+        sta talk_wants
+        lda talk_says           ; past the member's number: the lines, then the words they teach
+        clc
+        adc #1
+        sta txt_ptr
+        lda talk_says+1
+        adc #0
+        sta txt_ptr+1
+        lda #COL_LGREEN
+        sta bm_fg
+        jsr conv_begin
+        jsr conv_lines
+        lda txt_ptr
+        sta tr_rev
+        lda txt_ptr+1
+        sta tr_rev+1
+        jsr conv_end
+        jsr known_learn
+        jsr known_draw
+.quiet  jmp talk_thint
+
+NOBODY     = $ff
+talk_wants !byte NOBODY
+talk_says  !word 0
 
 ; topic_open: C=1 if the topic at zp_src needs nothing or has a need that is met. Clobbers A, X, Y.
 !zone topic_open

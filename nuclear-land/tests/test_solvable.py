@@ -67,7 +67,7 @@ def main():
 
     text = (NL / place).read_text()
     bolt = text[text.index('find BOLT'):text.index('find BISCUIT')]
-    need = (pip, 'topic LIGHTS\n', 'topic LIGHTS\n  needs BOLT\n')
+    need = (pip, 'topic LIGHTS\n', 'topic LIGHTS\n  needs BOLT\n  hint Look.\n')
     broken('nobody can find the bolt', ['BOLT'], (place, bolt, ''), need)
     broken('the bolt is where nobody gets', ['find BOLT', 'PIP: LIGHTS'], (place, 'find BOLT at 15 6', 'find BOLT at 35 5'),
            (place, '  open GATE\n', ''), need)
@@ -75,7 +75,7 @@ def main():
     # two locations: Pip's ROAD needs CINDERHILL, a shared word that only the keeper of the test road says
     both = ('cinderhill', 'testroad')
     there = (place, 'known REACTOR VOSS\n', 'known REACTOR VOSS\nexit 31 24 31 24 testroad 29 18\n')
-    road = (pip, 'topic GHOST', 'topic ROAD\n  needs CINDERHILL\n  say You came by the road, then.\ntopic GHOST')
+    road = (pip, 'topic GHOST', 'topic ROAD\n  needs CINDERHILL\n  hint Look.\n  say You came by the road, then.\ntopic GHOST')
     with tempfile.TemporaryDirectory() as td:
         steps = solve_place.solve(both, copy(td, (there, road)))
         said, used = 'testroad: KEEPER: TOWN -> CINDERHILL', 'cinderhill: PIP: ROAD'

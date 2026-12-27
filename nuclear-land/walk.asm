@@ -127,6 +127,8 @@ walk_update
 ; on_step_end: once per completed step (scrolling or sprite glide), on its last glide frame - never
 ; a buffer-flip frame
 on_step_end
+        lda #0
+        sta ex_turn             ; U starts over with what is around (examine.asm)
         jsr rad_update
         jsr squad_step          ; radiation, Maren's recovery, heal cooldown
         jsr level_check         ; onto the open hatch / the stairs: the other level
