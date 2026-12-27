@@ -30,11 +30,10 @@ ACT_CASES = [('none', NONE, NONE), ('1', LEAD0, NONE), ('2', LEAD1, NONE), ('3',
 def main():
     prg = vice.build({'TESTMAP': 1, 'KEYTEST': 1})
     lab = vice.labels(prg)
-    out = vice.memread(prg, lab['keytest_out'], len(CASES), wait_s=3.0)
+    n = len(ACT_CASES)
+    out, acts, dirs = vice.reads_once_started(prg, [(0, lab['keytest_out'], len(CASES)), (0, lab['acttest_act'], n), (0, lab['acttest_dir'], n)])
     for (name, want), got in zip(CASES, out):
         vice.check(got == want, f'{name:32s} -> {got:#04x} (want {want:#04x})')
-    n = len(ACT_CASES)
-    acts, dirs = vice.memread(prg, lab['acttest_act'], n, wait_s=3.0, extra_reads=[(3.0, lab['acttest_dir'], n)])
     for (name, want_a, want_d), a, d in zip(ACT_CASES, acts, dirs):
         vice.check((a, d) == (want_a, want_d), f'action {name:22s} -> {a:#04x}, dir {d:#04x}')
 

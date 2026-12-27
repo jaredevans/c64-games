@@ -12,7 +12,7 @@ def main():
     # tod_snap = frame_count lo/hi + CIA2 timer B lo/hi, which counts down once per 65536 emulated
     # CPU cycles. This measures fps in C64 time; wall-clock time is useless here because VICE paces
     # itself to the host display.
-    a, b = vice.memread(prg, lab['tod_snap'], 4, wait_s=2.0, extra_reads=[(8.0, lab['tod_snap'], 4)])
+    a, b = vice.reads_once_started(prg, [(1.0, lab['tod_snap'], 4), (7.0, lab['tod_snap'], 4)])
     frames = ((b[0] | b[1] << 8) - (a[0] | a[1] << 8)) & 0xffff
     ticks = ((a[2] | a[3] << 8) - (b[2] | b[3] << 8)) & 0xffff
     secs = ticks * 65536 / 985248

@@ -39,12 +39,12 @@ def main():
     # rollover: 2 held, 3 pressed while 2 is still down, then 2 released - the 3 must still count
     prg = vice.build({'TESTMAP': 1, 'AUTOWALK': 17})
     lab = vice.labels(prg)
-    lead, acts = vice.memread(prg, lab['leader'], 1, wait_s=4.0, extra_reads=[(4.0, lab['actions_done'], 1)])
+    lead, acts = vice.reads_once_started(prg, [(3.0, lab['leader'], 1), (3.0, lab['actions_done'], 1)])
     vice.check(lead[0] == 2 and acts[0] == 2, f'rollover 2 -> 3: leader {lead[0]} (want 2), actions {acts[0]} (want 2)')
 
     prg = vice.build({'TESTMAP': 1, 'AUTOWALK': 14})
     lab = vice.labels(prg)
-    row, tt = vice.memread(prg, 0xc000 + 22 * 40, 40, wait_s=4.0, extra_reads=[(4.0, lab['talk_target'], 1)])
+    row, tt = vice.reads_once_started(prg, [(3.0, 0xc000 + 22 * 40, 40), (3.0, lab['talk_target'], 1)])
     vice.check(row == vice.scr('NOBODY IS CLOSE ENOUGH TO TALK TO.'.ljust(40)) and tt[0] == 0xff,
                f'T with nobody adjacent: {row!r}, target {tt[0]:#04x}')
 

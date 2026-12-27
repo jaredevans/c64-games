@@ -416,3 +416,9 @@ def check(cond, msg):
         print('FAIL:', msg)
         sys.exit(1)
     print('ok:', msg)
+
+
+def reads_once_started(prg, reads):
+    """[(seconds, addr, length)] -> [bytes]: read at these times after the game has started, however long that
+    takes. (memread counts from launching VICE: on a busy machine a short wait ends before the game runs.)"""
+    return break_reads(prg, labels(prg)['boot_done'], 1, [], after=reads)[1]

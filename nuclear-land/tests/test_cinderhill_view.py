@@ -28,7 +28,7 @@ def main():
         if 0 <= c < 40 and 0 <= r < 18:
             m = vice.band_mismatch(shot, exp, ignore_box=(c * 8, (r + 2) * 8 - 8, 16, 24), dx=dx, dy=dy)
             vice.check(m <= 0.01, f'{p["name"]} in view at band ({c},{r}); band mismatch {m:.3%}')
-    cell = vice.memread(prg, 0xc000 + (2 + 9) * 40 + 19, 1, wait_s=4.0)[0]
+    cell = vice.reads_once_started(prg, [(1.0, 0xc000 + (2 + 9) * 40 + 19, 1)])[0][0]
     vice.check(cell == mp[24 * 64 + 32], f'screen cell under the leader = map code ${cell:02x}')
 
 

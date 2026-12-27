@@ -19,7 +19,7 @@ def main():
     prg = vice.build()
     lab = vice.labels(prg)
     reads = [(t, lab['people_x'], 14) for t in (5.0, 7.0, 9.0, 11.0, 13.0)]
-    samples = vice.memread(prg, lab['people_x'], 14, wait_s=3.0, extra_reads=reads)
+    samples = vice.reads_once_started(prg, [(1.0, lab['people_x'], 14), *reads])
     seen = set()
     for s in samples:
         xs, ys = s[:7], s[7:]
