@@ -38,5 +38,131 @@ use ROOK on RUTS_H RUTS_V
   learn TRACKS
   say rook: cart tracks lead to the storehouse
 
+; finds: a word each. Anyone else is told whose it is.
+find GAUGE at 7 16 by DIALS
+  say chalk on the gauge. going down.
+  again same marks. still going down.
+find RUNOFF at 47 33 by MAREN
+  say warm runoff. it's reactor water.
+  again still warm. keep your boots dry.
+find STAMP at 58 25 by VESNA
+  say a stamp. the town hall's mark.
+  again town hall drums, every one.
+find BOLT at 15 6
+  say a shiny bolt, under the seat.
+  again just an old wreck now.
+find BISCUIT at 42 42 by ROOK
+  say biscuit! come out of there, dog.
+  again paw prints. the dog went home.
+
+; one particular thing
+look at 40 40
+  VESNA locked. only grain, they say.
+  DIALS good lock. too good for grain.
+  MAREN who locks food from the hungry?
+  ROOK fresh wheel marks at the door.
+look at 52 41
+  ALL smells of wet earth and beans.
+look at 29 25
+  ALL cinderhill. a dry town, it says.
+
+; what the squad says about everything else, by the kind of tile
+kind BARREL
+  VESNA empty. someone moves these a lot.
+  DIALS pre-war drum. good seal.
+  MAREN don't drink from that.
+  ROOK fresh mud. these barrels move.
+kind CAR_L CAR_R
+  VESNA somebody's family car, once.
+  DIALS no engine. picked clean.
+  MAREN nobody inside. good.
+  ROOK good place to lose things.
+kind STALL
+  VESNA nothing for sale today.
+  DIALS nails and bent spoons.
+  MAREN no medicine. i looked.
+  ROOK the trader left in a hurry.
+kind SIGN
+  VESNA a warning. nobody reads them.
+  DIALS radiation. trust the sign.
+  MAREN keep your distance, all of you.
+  ROOK full of old bullet holes.
+kind PUMP
+  VESNA hesper's pride, that pump.
+  DIALS runs off the reactor. clever.
+  MAREN clean water. treasure it.
+  ROOK a path worn by many feet.
+kind TENT
+  VESNA caravan folk. let them sleep.
+  DIALS canvas over old pipe.
+  MAREN somebody's coughing in there.
+  ROOK camped here a week, i'd say.
+kind CART
+  VESNA nobody's watching this cart.
+  DIALS new axle. someone cares for it.
+  MAREN heavy work, on so little food.
+  ROOK narrow wheels. remember those.
+kind RUBBLE
+  VESNA somebody lived here once.
+  DIALS brick and bent steel. no use.
+  MAREN watch your ankles.
+  ROOK nothing here but rats.
+kind PIPE
+  VESNA it hums. or is that me?
+  DIALS coolant line. it runs too warm.
+  MAREN hot to the touch. careful.
+  ROOK someone walks along here often.
+kind VALVE
+  VESNA big red wheel. i won't touch it.
+  DIALS a second outlet. neat work.
+  MAREN so this is what cools it.
+  ROOK boot prints. more than one man.
+kind HATCH HATCH_OPEN
+  VESNA who would know about this?
+  DIALS a rusted plate. ask around first.
+  MAREN warm air round the edges.
+  ROOK the weeds are trampled here.
+kind GLASS PLANTS
+  VESNA beans, doing their best.
+  DIALS patched with plastic and hope.
+  MAREN brown leaves. that isn't thirst.
+  ROOK someone in there is watching us.
+kind DOOR
+  VESNA knock, knock. nobody answers.
+  DIALS solid. pre-war hinges.
+  MAREN let them rest.
+  ROOK shut tight. swept step, though.
+kind WINDOW
+  VESNA that curtain moved.
+  DIALS taped glass. old habit.
+  MAREN no lamp lit in there.
+  ROOK dust on the sill.
+kind FENCE_H FENCE_V POST GATE
+  VESNA keep out, it says. politely.
+  DIALS cut here once, and mended.
+  MAREN it's there for a reason.
+  ROOK a small kid could get through.
+kind DOME
+  VESNA louder than i expected.
+  DIALS the core runs hot. hear it?
+  MAREN let's not stay long.
+  ROOK no way in from here.
+kind HOT0 HOT1
+  VESNA my teeth itch.
+  DIALS the geiger hates this spot.
+  MAREN don't stand there. move.
+  ROOK nothing grows here. nothing.
+kind RUTS_H RUTS_V
+  VESNA something heavy came through.
+  DIALS narrow wheels, heavy load.
+  MAREN someone worked hard at night.
+  ROOK they go south from here.
+kind DITCH
+  VESNA it's steaming a little.
+  DIALS downhill from the compound.
+  MAREN nothing should be this warm.
+  ROOK no tracks. animals avoid it.
+
+
 ; once Voss has named Corwin, leaving him ends the game (texts: dialogue/cinderhill/ending.txt)
 ending after v CORWIN proofs CARTS BARRELS TRACKS TAPPED need 2

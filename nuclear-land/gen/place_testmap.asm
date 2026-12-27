@@ -46,6 +46,12 @@
         !byte 0
 * = spot_n
         !byte 0
+* = find_n
+        !byte 0
+* = look_n
+        !byte 0
+* = kind_n
+        !byte 0
 * = end_cast
         !byte 255
 * = loc_data

@@ -30,7 +30,7 @@ LEGEND = {
     'R': 'ROOF', 'E': 'ROOF_EDGE', 'F': 'FENCE_H', 'V': 'FENCE_V', '+': 'POST', 'G': 'GATE',
     '!': 'SIGN', 'o': 'BARREL', 'g': 'GLASS', '*': 'PLANTS', '[': 'CAR_L', ']': 'CAR_R',
     'P': 'PUMP', 'S': 'STALL', 'T': 'TENT', 'K': 'CART',
-    ',': 'RUTS_H', "'": 'RUTS_V', 'Q': 'PIPE', 'Y': 'VALVE', 'H': 'HATCH',
+    ',': 'RUTS_H', "'": 'RUTS_V', '~': 'DITCH', 'Q': 'PIPE', 'Y': 'VALVE', 'H': 'HATCH',
     'f': 'FLOOR', 'U': 'STAIRS_UP', 'X': 'DARK', 'L': 'LAMP', 'a': 'VOSS_HEAD', 'b': 'VOSS_BODY',
 }
 BELOW = 18                              # basement rows

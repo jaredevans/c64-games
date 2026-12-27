@@ -3,13 +3,17 @@
 ; fixed-size tables, then the texts, lists and local words the header points to, at most to LOC_END.
 ; The engine and the place files share this list of addresses.
 
-LOC_VERSION   = 1
+LOC_VERSION   = 2
 LOC_AREAS     = 16              ; named areas for the status line
 LOC_PEOPLE    = 7               ; townspeople with a sprite
 LOC_CAST      = 8               ; everyone who can be talked to
 LOC_EXITS     = 8
 LOC_SPOTS     = 16              ; skill spots
 LOC_PROOFS    = 8
+LOC_FINDS     = 16
+LOC_LOOKS     = 16
+LOC_KINDTILES = 64
+LOC_SETS      = 32              ; looks and kinds: a line for each member
 LOC_KNOWN     = 16              ; words known on arrival
 
 loc_magic     = LOC_HDR                         ; 'N', 'L'
@@ -98,8 +102,28 @@ SPOT_PERSON   = 0
 SPOT_BESIDE   = 1
 SPOT_ON       = 2
 
+; what U finds and what the squad says about things (examine.asm)
+find_n        = spot_again_hi + LOC_SPOTS
+find_x        = find_n + 1
+find_y        = find_x + LOC_FINDS
+find_by       = find_y + LOC_FINDS              ; whose find it is, $ff: anyone's
+find_word     = find_by + LOC_FINDS             ; the word it teaches: known = found
+find_say_lo   = find_word + LOC_FINDS           ; -> line
+find_say_hi   = find_say_lo + LOC_FINDS
+find_again_lo = find_say_hi + LOC_FINDS         ; -> ... once found
+find_again_hi = find_again_lo + LOC_FINDS
+look_n        = find_again_hi + LOC_FINDS       ; one particular cell
+look_x        = look_n + 1
+look_y        = look_x + LOC_LOOKS
+look_set      = look_y + LOC_LOOKS
+kind_n        = look_set + LOC_LOOKS            ; every tile of a kind
+kind_tile     = kind_n + 1
+kind_set      = kind_tile + LOC_KINDTILES
+set_say_lo    = kind_set + LOC_KINDTILES        ; set * 4 + member -> line
+set_say_hi    = set_say_lo + LOC_SETS*4
+
 ; the ending: leaving end_cast after they answered topic end_topic
-end_cast      = spot_again_hi + LOC_SPOTS       ; $ff: none here
+end_cast      = set_say_hi + LOC_SETS*4         ; $ff: none here
 end_topic     = end_cast + 1
 end_need      = end_topic + 1                   ; proofs for the good one
 end_proof_n   = end_need + 1

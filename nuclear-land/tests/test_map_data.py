@@ -155,6 +155,8 @@ def main():
     def sides(c):
         return [(c[0] + d[0], c[1] + d[1]) for d in ((0, -1), (0, 1), (-1, 0), (1, 0))]
     valve, hatch, ruts = cells('T_VALVE'), cells('T_HATCH'), cells('T_RUTS_H') + cells('T_RUTS_V')
+    ditch = cells('T_DITCH')
+    check(len(ditch) == 7 and all(c in shut and c not in hot for c in ditch), f'cinderhill: the runoff ditch {ditch}, nowhere a hot spot')
     check(len(valve) == 1 and len(hatch) == 1, f'cinderhill: one valve {valve}, one hatch {hatch}')
     for what, c in (('valve', valve[0]), ('hatch', hatch[0])):
         check(blocked(*c) and not any(n in shut for n in sides(c)) and any(n in opened for n in sides(c)),

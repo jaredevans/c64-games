@@ -2,7 +2,7 @@
 
 The squad starts where the first location's map says, knowing the words its place file says, and walks the
 real maps: walls, people and hot spots are in the way, and so are gates and hatches until their skill spot
-is used. Exits lead to the other locations, and shared words go along. The squad uses every spot and asks
+is used. Exits lead to the other locations, and shared words go along. The squad uses every spot, makes every find and asks
 every topic it can, again and again until nothing new turns up. (Nothing it does ever closes a way, and
 every exit has to have a way back, so the order doesn't matter.) What is still shut then can never be opened.
 
@@ -37,7 +37,7 @@ class _Place:
         self.words = set(p['keywords'][make_place.SHARED_N:])
         self.known = {p['keywords'][i] for i in p['known_ids']} & self.words
         self.shared, self.flags = shared, set()
-        self.spots = list(p['spots'])
+        self.spots, self.finds = list(p['spots']), list(p['finds'])
         self.topics = [(letter, t) for letter, who in p['people'].items() for t in who['order']]
         self.names = {c['letter']: c['name'] for c in p['cast']}
         self.hot = {tuple(h) for h in m['hot']}
@@ -151,6 +151,12 @@ def solve(names=None, root=NL):
                                  (f" -> flag {s['set']}" if s['set'] else ''))
                     w.spots.remove(s)
                     progress = True
+            for x in list(w.finds):
+                cell = (x['x'], x['y'])
+                if cell in seen or _beside({cell}, seen):
+                    steps.append(f"{pre[name]}{x['by'] or 'anyone'} find {x['word']}" + w.learn([x['word']]))
+                    w.finds.remove(x)
+                    progress = True
             for letter, t in list(w.topics):
                 topic = p['people'][letter]['topics'][t]
                 if w.met(topic['needs']) and _beside(_where(p, w.grid, letter), seen):
@@ -166,6 +172,7 @@ def solve(names=None, root=NL):
             continue
         shut += [f'{pre[name]}{w.label(s)} (line {s["line"]}{", needs " + " or ".join(s["needs"]) if s["needs"] else ""})'
                  for s in w.spots]
+        shut += [f"{pre[name]}{x['by'] or 'anyone'} find {x['word']} (line {x['line']}, nobody can get there)" for x in w.finds]
         for letter, who in p['people'].items():
             left = [t for c, t in w.topics if c == letter]
             if left and not _beside(_where(p, w.grid, letter), reach[name]):

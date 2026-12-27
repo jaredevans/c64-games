@@ -3,7 +3,6 @@
 ; the keeper cast number 3, like Jory in Cinderhill.
 title TESTROAD
 arrive the squad is on the test road.
-map testmap
 known SIGNPOST
 cast x NOBODY colour 1
 cast y NOBODY colour 1
@@ -17,5 +16,21 @@ use VESNA on ROAD
 use VESNA on ROAD needs TOLLGATE
   set PAID
   say vesna finds a coin under it.
+; from (31,19): a find for Dials, one for anyone, a look and two kinds (tests/test_examine.py)
+find NAIL at 31 18 by DIALS
+  say a nail, bent but good.
+find RIBBON at 31 20
+  say a red ribbon, tied to the post.
+  again a post without a ribbon.
+look at 31 20
+  ALL test road. drive slowly.
+  ROOK someone shot at this one.
+kind BARREL
+  ALL a barrel. it's empty.
+kind SIGN
+  VESNA a sign.
+  DIALS a sheet of steel.
+  MAREN i can't read that.
+  ROOK a post in the ground.
 person k 30 18
 exit 25 19 25 19 cinderhill 6 41

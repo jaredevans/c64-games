@@ -50,6 +50,7 @@ def main():
     text = '\n'.join(steps)
     for want in ('-> CARTS', '-> BARRELS', '-> TRACKS', '-> TAPPED', 'VOSS: CORWIN', 'the good ending'):
         check(want in text, f'cinderhill: {next(s for s in steps if want in s) if want in text else want}')
+    check('DIALS find GAUGE -> GAUGE' in steps, 'finds are among them')
     order = [next(i for i, s in enumerate(steps) if w in s) for w in ('VESNA', 'HATCH_OPEN', 'VOSS: NAME')]
     check(order == sorted(order), 'the gate comes before the hatch, and the hatch before Voss')
 
@@ -63,6 +64,13 @@ def main():
     broken('nobody says HATCH', ['HATCH'], (pip, 'HATCH', 'hatch'))
     broken('the gate stays shut', ['DIALS beside HATCH', 'VOSS'],
            (place, '  open GATE\n', ''))
+
+    text = (NL / place).read_text()
+    bolt = text[text.index('find BOLT'):text.index('find BISCUIT')]
+    need = (pip, 'topic LIGHTS\n', 'topic LIGHTS\n  needs BOLT\n')
+    broken('nobody can find the bolt', ['BOLT'], (place, bolt, ''), need)
+    broken('the bolt is where nobody gets', ['find BOLT', 'PIP: LIGHTS'], (place, 'find BOLT at 15 6', 'find BOLT at 35 5'),
+           (place, '  open GATE\n', ''), need)
 
     # two locations: Pip's ROAD needs CINDERHILL, a shared word that only the keeper of the test road says
     both = ('cinderhill', 'testroad')

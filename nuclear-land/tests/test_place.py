@@ -67,7 +67,7 @@ def main():
     for g, w in zip(got, want, strict=True):
         check(g == w, f'spot: {w[0]} {w[1]} {" ".join(w[2])}' + ('' if g == w else f': {g}'))
     kw = p['keywords']
-    check(kw[:3] == ['NAME', 'JOB', 'CINDERHILL'] and len(kw) == 16 + 26 and kw[16:18] == ['REACTOR', 'VOSS'],
+    check(kw[:3] == ['NAME', 'JOB', 'CINDERHILL'] and len(kw) == 16 + 31 and kw[16:18] == ['REACTOR', 'VOSS'],
           'shared words have ids 0-15, Cinderhill\'s own 16 and up')
     check([kw[i] for i in p['known_ids']] == ['NAME', 'JOB', 'REACTOR', 'VOSS'], 'known on arrival: NAME JOB REACTOR VOSS')
     check(p['flags'] == ['TREATED'], 'one named flag')
@@ -88,7 +88,7 @@ def main():
     broken('9 in the cast', 'cast v VOSS', 'cast w WALT colour 1\ncast v VOSS', '8 cast', line=17)
     broken('17 spots', '; outside the back fence\n', 'use ROOK on ROAD\n  say x\n' * 13, '16 spots', line=False)
     broken('49 local words', 'known REACTOR VOSS', 'known REACTOR VOSS ' + ' '.join(f'W{chr(65 + i // 26)}{chr(65 + i % 26)}'
-                                                                                 for i in range(23)), '49', line=False)
+                                                                                 for i in range(18)), '49', line=False)
     broken('an ending on a topic that does not exist', 'after v CORWIN', 'after v MONEY', 'MONEY')
     broken('something to open that is not on the map', 'open GATE', 'open HATCH_OPEN', 'nothing on the map',
            line=next(s['line'] for s in p['spots']))
