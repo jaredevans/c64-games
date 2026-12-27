@@ -1,5 +1,8 @@
-"""Task 2: fine scroll moves only the map band; status (row 0) and HUD (rows 21-24) never move."""
+"""Task 2: fine scroll moves only the map band; status (row 0) and HUD (rows 21-24) never move. And the line
+where the map's 38 columns turn into the HUD's 40 (raster 218) looks the same in every frame: switching too
+close to the right border's compare point made its last 9 pixels flicker."""
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -24,6 +27,16 @@ def main():
     vice.check(hud[0] == vice.band_pixels(ref, HUD), 'HUD rows match the static build')
     for k in (0, 3):
         shots[k].save(vice.BUILD / f'fixed_strips_{k}.png')
+
+    game = vice.build()
+
+    def seam(k):
+        shot = vice.screenshot(game, 5_009_500 + k * vice.CYCLES_PER_FRAME)
+        x0, y0 = vice.screen_box(shot)
+        return shot.crop((x0, y0 + 218 - 51, x0 + 320, y0 + 219 - 51)).tobytes()
+    with ThreadPoolExecutor(4) as pool:
+        lines = list(pool.map(seam, range(24)))
+    vice.check(len(set(lines)) == 1, f'the line between map and HUD is the same in 24 frames ({len(set(lines))} kinds)')
 
 
 if __name__ == '__main__':

@@ -160,9 +160,10 @@ irq_hud                         ; line 206, after the last map row's badline for
         lda #D011_STD | D011_BLANK      ; lines 212-218 are 4,5,6,7,0,1,2 -> next badline 219
         +poll_store HUD_YS3_LINE, VIC_CTRL1
         +wait_line HUD_D016_LINE        ; line 218 (black idle line, never a badline): switch
-        ldy #6                          ; 38 -> 40 cols only after this line's 38-col border
+        ldy #4                          ; 38 -> 40 cols only after this line's 38-col border
 -       dey                             ; compare point (~cycle 18) - switching between the two
-        bne -                           ; compare points leaves the border on for the whole line
+        bne -                           ; compare points leaves the border on for the whole line -
+                                        ; and before the right one (~55): the store lands on 41-50
         lda #D011_STD
         sta VIC_CTRL1
         lda #D016_STD
