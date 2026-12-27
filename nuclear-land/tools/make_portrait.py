@@ -21,6 +21,7 @@ from PIL import Image
 
 NL = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(NL / 'tools'))
+import genfile  # noqa: E402
 from c64render import PALETTE, nearest_index  # noqa: E402
 
 W, H = 128, 152
@@ -60,7 +61,7 @@ def convert(png_path, out_path):
                         byte |= 0x80 >> x
                 bitmap.append(byte)
             colours.append(fg << 4 | bg)
-    Path(out_path).write_bytes(bytes(bitmap + colours))
+    genfile.write(Path(out_path), bytes(bitmap + colours))
     return {'cells_reduced': reduced}
 
 
@@ -111,7 +112,7 @@ def convert_eyes(png_path, out_path):
             dx, dy = x - x0, y - y0
             data[dy * 3 + dx // 8] |= 0x80 >> (dx % 8)
         out += bytes([x0, y0, colour, 0]) + data
-    Path(out_path).write_bytes(bytes(out))
+    genfile.write(Path(out_path), bytes(out))
     return len(sprites)
 
 

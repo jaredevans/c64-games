@@ -4,6 +4,7 @@ routines re-enable IRQs), and the portrait must arrive intact, with "you approac
 the screen meanwhile. Also: with no drive the talking screen still opens, with a black portrait
 and no eye sprites."""
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -27,14 +28,17 @@ def first_frame(prg, want, truedrive, lo=0, hi=3000):
     def ok(n):
         shot = vice.screenshot(prg, 5_009_500 + n * F, truedrive=truedrive)
         return [row[:128] for row in pixels(shot)[:152]] == want
-    if not ok(hi):
-        return None
-    while hi - lo > 2:
-        m = (lo + hi) // 2
-        if ok(m):
-            hi = m
-        else:
-            lo = m
+    with ThreadPoolExecutor(4) as pool:         # four probes a round, each a run of its own
+        if not ok(hi):
+            return None
+        while hi - lo > 2:
+            step = (hi - lo) / 5
+            probes = sorted({int(lo + step * k) for k in range(1, 5)} - {lo})
+            for n, good in zip(probes, pool.map(ok, probes)):
+                if good:
+                    hi = n
+                    break
+                lo = n
     return hi
 
 

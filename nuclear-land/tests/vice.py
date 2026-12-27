@@ -1,7 +1,6 @@
 """Headless VICE helpers for Nuclear Land tests: build, screenshot, label lookup, memory reads."""
 import os
 import re
-import shutil
 import socket
 import struct
 import subprocess
@@ -14,10 +13,15 @@ from PIL import Image
 
 NL = Path(__file__).resolve().parent.parent          # nuclear-land/
 REPO = NL.parent
-BUILD = NL / 'build'
-# $X64SC if set, else x64sc on the PATH, else the macOS VICE install
-X64SC = (os.environ.get('X64SC') or shutil.which('x64sc')
-         or '/Applications/vice-arm64-gtk3-3.10/bin/x64sc')
+CACHE = NL / 'build'
+BUILD = CACHE / Path(sys.argv[0]).stem              # each test builds in its own folder, so tests can run side by side
+BUILD.mkdir(parents=True, exist_ok=True)
+sys.path.insert(0, str(NL / 'tools'))
+import genfile  # noqa: E402
+from vice_paths import APP_BIN, find_tool  # noqa: E402
+
+X64SC = find_tool('x64sc')
+GTK_FALLBACK = APP_BIN / 'x64sc'
 CYCLES_PER_FRAME = 19656
 # deterministic pixels: pepto palette, no CRT filter (nearest-colour matching in c64render)
 # -default ignores the user's vicerc (theirs is NTSC); +saveres stops VICE writing these flags back into
@@ -26,10 +30,16 @@ CYCLES_PER_FRAME = 19656
 _HELP = subprocess.run([X64SC, '-help'], capture_output=True, text=True, errors='replace')
 _HELP = _HELP.stdout + _HELP.stderr
 # (a headless VICE build has no +saveres: it never saves resources on exit, so it isn't needed there)
-VIDEO = ['-default', *(['+saveres'] if '+saveres' in _HELP else []), '+autostart-delay-random', '-pal',
+HEADLESS = '+saveres' not in _HELP
+VIDEO = ['-default', *([] if HEADLESS else ['+saveres']), '+autostart-delay-random', '-pal',
          '-VICIIextpal', '-VICIIpalette', 'pepto-pal.vpl', '-VICIIfilter', '0']
 
-sys.path.insert(0, str(NL / 'tools'))
+
+def free_port():
+    """A TCP port nobody is using, for this run's VICE monitor."""
+    with socket.socket() as s:
+        s.bind(('127.0.0.1', 0))
+        return s.getsockname()[1]
 
 
 def _tag(defines):
@@ -39,7 +49,6 @@ def _tag(defines):
 def build(defines=None):
     """Assemble main.asm with optional -D defines. Returns the PRG path; raises on failure."""
     defines = defines or {}
-    BUILD.mkdir(exist_ok=True)
     tag = _tag(defines)
     prg = BUILD / f'nland_{tag}.prg'
     lab = BUILD / f'labels_{tag}.txt'
@@ -118,10 +127,9 @@ def palette():
     import json
     # one cache per VICE: builds and versions render the palette differently (3.10 headless is brighter)
     key = hashlib.sha1((X64SC + _HELP).encode()).hexdigest()[:10]
-    cache = BUILD / f'palette_{key}.json'
+    cache = CACHE / f'palette_{key}.json'
     if cache.exists():
         return [tuple(c) for c in json.loads(cache.read_text())]
-    BUILD.mkdir(exist_ok=True)
     prg = BUILD / 'calib.prg'
     r = subprocess.run(['acme', '-f', 'cbm', '-o', str(prg), str(NL / 'tests' / 'calib.asm')],
                        capture_output=True, text=True)
@@ -130,7 +138,7 @@ def palette():
     shot = screenshot(prg, 5_000_000)
     x0, y0 = 32, 23                       # calib border is black, so use the known VICE origin
     pal = [shot.getpixel((x0 + i * 16 + 8, y0 + 20)) for i in range(16)]
-    cache.write_text(json.dumps(pal))
+    genfile.write(cache, json.dumps(pal))
     return pal
 
 
@@ -160,11 +168,12 @@ def _recv_exact(s, n):
     return buf
 
 
-def memread(prg, addr, length, wait_s=4.0, warp=True, port=6510, extra_reads=(), extra=()):
+def memread(prg, addr, length, wait_s=4.0, warp=True, port=None, extra_reads=(), extra=()):
     """Launch VICE with the binary monitor, let `prg` run `wait_s` seconds, then read memory.
 
     Returns bytes for (addr, length); if `extra_reads` is a list of (wait_s, addr, length) the
     function returns a list of byte strings, one per read, taken at those later times."""
+    port = port or free_port()
     args = [X64SC, *VIDEO, *drive_args(prg), *extra, '-autostartprgmode', '1', '-sounddev', 'dummy', '-binarymonitor',
             '-binarymonitoraddress', f'ip4://127.0.0.1:{port}', '-autostart', str(prg)]
     if warp:
@@ -237,11 +246,12 @@ def memread(prg, addr, length, wait_s=4.0, warp=True, port=6510, extra_reads=(),
                 break
 
 
-def break_reads(prg, addr, hits, regions, after=(), port=6512, timeout=120):
+def break_reads(prg, addr, hits, regions, after=(), port=None, timeout=120):
     """Run `prg` (warp, game disk attached) with an exec breakpoint at `addr`. Each of the first
     `hits` times the CPU gets there, read `regions` [(addr, length)] while it is stopped. After the
     last hit, resume and read `after` [(wait_s, addr, length)] at those times from then.
     Returns ([[bytes per region] per hit], [bytes per after-read])."""
+    port = port or free_port()
     args = [X64SC, '-warp', *VIDEO, *drive_args(prg), '-autostartprgmode', '1', '-sounddev', 'dummy',
             '-binarymonitor', '-binarymonitoraddress', f'ip4://127.0.0.1:{port}', '-autostart', str(prg)]
     _port_free_or_die(port)

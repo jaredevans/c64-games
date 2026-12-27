@@ -94,7 +94,7 @@ chain-link fence, `+` fence post, `G` gate (Vesna opens it: each cell becomes th
 market stall, `T` tent, `K` cart, `:` rubble, `Q` pipe, `Y` coolant valve, `H` service hatch, and
 `@` for the 6×4 reactor dome. Cinderhill has 18 more rows below the town for the basement, with `f`
 cellar floor and `U` stairs up (passable), `X` darkness, `L` lamp, and `a`/`b` for Voss's head and
-body; its `down`, `up` and `bcam` meta lines give the two arrival cells and the pinned camera. The tool also writes each map's radiation field, place table, gate
+body; its `down`, `up` and `bcam` meta lines give the two arrival cells and the pinned camera. The tool also writes each map's place table, gate
 table and people table, and `tests/test_map_data.py` checks the map's
 rules: no hot spot ever cuts off part of the town, everyone can be reached, and the valve and
 hatch can only be reached through the open gate.
@@ -134,13 +134,16 @@ the game against it.
 
 The tests run the real PRG headless in VICE, then compare screenshots pixel by pixel and read
 game state through VICE's binary monitor. They need Python 3 with Pillow, ACME, and VICE's `x64sc`
-and `c1541`. Each tool is found as `$X64SC` / `$C1541` if set, else on your PATH, else in
-`/Applications/vice-arm64-gtk3-3.10/bin/`. VICE 3.10 is the reference; 3.7 runs them too (the drive
+and `c1541`. Each tool is found as `$X64SC` / `$C1541` if set, else in the headless build described
+below, else on your PATH, else in `/Applications/vice-arm64-gtk3-3.10/bin/`. VICE 3.10 is the reference; 3.7 runs them too (the drive
 options differ and `tests/vice.py` picks the right ones).
 
 ```sh
-python3 tests/run_all.py
+python3 tests/run_all.py                    # everything, several tests at a time (-j N)
+python3 tests/run_all.py test_status        # just this one
 ```
+
+`run_all.py` refuses a VICE that would open a window for every test; `--windows` allows it.
 
 On Ubuntu or Debian, `tools/setup_linux.sh` gets a machine ready, display or not (a CI box or a
 cloud container too): it installs ACME and builds VICE 3.10 from source with the headless UI, ROMs
@@ -178,15 +181,10 @@ make -j8 && make install
 ```
 
 `shasum` should print `vice-3.10.tar.gz: OK`; stop if it doesn't. Afterwards `~/vice-build` can be
-deleted. Then, from `nuclear-land/`, point the tests at the headless build:
+deleted. The tests find the headless build there by themselves.
 
-```sh
-VICE="$HOME/.local/opt/vice-3.10-headless/bin"
-X64SC="$VICE/x64sc" C1541="$VICE/c1541" python3 tests/run_all.py
-```
-
-Set these for the tests only, as above. `run_me.sh` uses `$X64SC` and your PATH too, and with the
-headless build it would start the game with nothing to see.
+Don't put it on your PATH or in `$X64SC`: `run_me.sh` uses those to start the game, and with the
+headless build there would be nothing to see.
 
 The palette the screenshots are matched against is measured once per VICE build and cached in
 `build/`, since builds render colours differently (headless 3.10 is brighter than GTK 3.7).
@@ -215,8 +213,8 @@ add load so every frame of a glide can be checked.
 | `hw.inc` | Hardware registers and memory map |
 
 - **Memory:** VIC bank 3 — two screen buffers at `$C000` / `$C400`, the character set at
-  `$C800`, the squad sprite at `$E000`. BASIC ROM is banked out so the colour buffer at `$B800`
-  reads back as RAM.
+  `$C800`, the squad sprite at `$E000`. BASIC ROM is banked out, so RAM runs up to `$BFFF`;
+  the colour buffer is at `$0400`. Radiation is computed from the hot spots near the squad.
 - **Character set:** codes 0–63 are the C64 ROM font, copied in at start-up. Tiles start at
   `$40`, and every tile code from `$80` up is impassable, so collision is a single compare.
 - **Split screen:** a three-stage raster interrupt chain runs the status line and HUD at

@@ -22,6 +22,8 @@ import sys
 import textwrap
 from pathlib import Path
 
+import genfile
+
 NL = Path(__file__).resolve().parent.parent
 TIERS = ['WARY', 'GUARDED', 'OPEN', 'FRIENDLY']
 MEMBERS = ['VESNA', 'DIALS', 'MAREN', 'ROOK']
@@ -268,7 +270,7 @@ def build(src=None, out=None):
             for ln in ls:
                 a.append('        !byte ' + ', '.join(str(c) for c in upper_scr(ln) + [0]))
             a.append('        !byte $ff')
-    out.write_text('\n'.join(a) + '\n')
+    genfile.write(out, '\n'.join(a) + '\n')
     return {'people': people, 'keywords': keywords, 'ending': ending}
 
 
