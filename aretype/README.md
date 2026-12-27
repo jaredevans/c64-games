@@ -25,6 +25,10 @@ another run.
 
 <img src="aretype-carrier.png" alt="The Carrier, the stage 3 boss, sending two small ships at the player" width="640" height="400" />
 
+From stage 4 on there are new enemies: the minelayer, the splitter and the shield guard.
+
+<img src="aretype-minelayer.png" alt="A minelayer and its mines in stage 4" width="280" height="175" /> <img src="aretype-splitter.png" alt="Splitters in stage 5, one of them shot into two halves" width="280" height="175" /> <img src="aretype-shieldguard.png" alt="Shield guards in stage 6, one of them without its shield" width="280" height="175" />
+
 ### Controls
 
 | Key | Action |
@@ -120,9 +124,11 @@ another run.
 - **Background music** — a driving, three-voice *Dies irae* battle remix plays continuously across
   the title, gameplay, and game-over screens: pulse-wave lead and bass plus a noise/triangle drum
   kit (kick, snare, hi-hats), looping every ~25 seconds.
-- **SID sound effects that share the chip with the music** — fire, explosion, player-hit, and
-  boss-alert effects (frequency sweeps + auto gate-off) all play on voice 3, briefly *stealing* the
-  drum voice and handing it back on the beat, so the melody and bassline never stutter.
+- **23 SID sound effects that share the chip with the music** — laser, charged beam, explosions, a glassy
+  crack for the splitter, a metal clang for the shield, a different alarm for each boss and more. They all
+  play on voice 3, briefly *stealing* the drum voice and handing it back on the beat, so the melody and
+  bassline never stutter. Each sound has a priority: your own shots never drown an alarm. Every sound is a
+  few steps in the `st*` tables of `scroll.asm` (waveform, length, pitch, slide), easy to change.
 
 ## Building & running
 

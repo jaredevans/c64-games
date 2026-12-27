@@ -1813,6 +1813,10 @@ ub_hold                         ; Space was already held last frame: accumulate 
         cmp #CHARGE_MAX         ; has charge reached the cap?
         bcs ub_downend          ; capped; already at maximum charge: stop incrementing
         inc chargeTimer         ; increment charge accumulator (one unit per frame held)
+        lda chargeTimer         ; just now
+        cmp #CHARGE_THRESHOLD   ; enough for a beam?
+        bne ub_downend          ; no
+        jsr sfx_ready           ; ping
 ub_downend                      ; common tail for Space-down: record state and show feedback
         lda #1                  ; value 1 = Space was down
         sta prevSpace           ; remember Space was down this frame (for next-frame edge detection)
@@ -1915,7 +1919,11 @@ spb_do                          ; free slot found at X: initialise and activate 
         sta vsActive,x          ; mark slot as live (bullet is now active and will be moved)
         lda #0                  ; straight, no drift
         sta vsVY,x              ; (spread_shots changes it)
-        jsr sfx_fire            ; trigger SID laser sound effect (sawtooth sweep on V1)
+        lda bulExpand           ; a beam?
+        beq spb_shot            ; no
+        jmp sfx_beam            ; its own sound (returns for us)
+spb_shot
+        jsr sfx_fire            ; laser
 spb_none                        ; no free slot found (or bullet just spawned): return either way
         rts                     ; return to fire_normal_shot or fire_beam
 spb_full
@@ -2069,19 +2077,9 @@ kill_enemy_y                    ; entry: put enemy slot Y into exploding state a
         lda #EXPLODE_COLOR      ; load explosion color constant (bright flash, e.g. white)
         sta vsColor,y           ; switch enemy sprite to explosion color
         jsr ne_burn             ; a minelayer has two halves
-        jsr sfx_explosion       ; trigger SID explosion sound effect (noise burst on V2)
-        ; IRQ-SAFE BCD SCORE ADD:
-        ;   On the 6502 the D (decimal) flag is global: it is shared by the main CPU and any
-        ;   IRQ handler. If our raster IRQ fires while D=1, ADC/SBC inside the IRQ handler
-        ;   produces BCD results instead of binary, silently corrupting mux or scroll arithmetic.
-        ;   Guard sequence:
-        ;     PHP  -- push all processor flags (saves current I and D) onto the stack.
-        ;     SEI  -- disable maskable IRQs so the raster IRQ cannot fire during the BCD section.
-        ;     SED  -- enable packed-BCD arithmetic mode (ADC now produces BCD-correct sums).
-        ;     <3-byte BCD add> -- safely add SCORE_PER_KILL across the 3 score bytes.
-        ;     PLP  -- atomically restore original I and D flags: clears D=0 and restores IRQ
-        ;             enable simultaneously; there is no gap where D=1 and IRQs are enabled.
-        jmp combo_kill          ; combo, points, pickup (returns for us)
+        lda vsPattern,y         ; what was it?
+        jsr ne_bang             ; its explosion
+        jmp combo_kill          ; points and pickup
 ; =====================================================================
 ;  SCROLL STEP  (once per frame)
 ;  - always: build a slice of the back buffer
@@ -2558,6 +2556,7 @@ sid_init                            ; one-time SID init: silence all voices and 
         sta sfxTimer+0              ; V1 SFX frame-countdown = 0 (idle, no effect playing)
         sta sfxTimer+1              ; V2 SFX frame-countdown = 0 (idle)
         sta sfxTimer+2              ; V3 SFX frame-countdown = 0 (idle)
+        sta sfxNow              ; nothing playing
         rts                         ; SID silenced; SFX engine state cleared; return
 
 ; sound_voice: advance one voice (X = 0,1,2). Sweep freq, write SID, gate
@@ -2595,112 +2594,156 @@ sv_ret                              ; voice X advanced one frame; return
 sound_update                        ; called once per frame from main loop; runs music and SFX
         jsr music_tick              ; advance music engine one frame (drives V1 melody, V2 bass/drums)
         ldx #2                      ; voice index 2 = V3 (the sole SFX voice; all sfx_ routines target V3)
-        jsr sound_voice             ; sweep V3 frequency, decrement sfxTimer+2, gate off on expiry
-        rts                         ; return; music and active SFX advanced one frame
+        jsr sound_voice         ; slide the pitch, count down
+        jmp sfx_next            ; next step of the sound (returns for us)
 
-; sfx_fire: short laser "pew" — on V3, stealing the music drums briefly
-sfx_fire                            ; trigger laser fire sound: sawtooth sweep down on V3 for 6 frames
-        lda #$09                    ; high nibble=0 (instant attack), low nibble=9 (medium-fast decay)
-        sta $d413               ; V3 AD: attack 0, decay 9
-        lda #$00                    ; sustain=0 (drops immediately after decay), release=0 (instant gate-off)
-        sta $d414               ; V3 SR: sustain 0, release 0
-        lda #$00                    ; starting frequency lo byte = 0
-        sta sfxFreqLo+2             ; save V3 starting freq lo for sound_voice sweep engine
-        sta $d40e                   ; write V3 freq lo register ($D40E) = 0
-        lda #$28                    ; starting frequency hi byte = $28; freq = $2800 ≈ 601 Hz (~D5)
-        sta sfxFreqHi+2             ; save V3 starting freq hi
-        sta $d40f               ; start freq $2800
-        lda #$00                    ; sweep lo byte = 0 (no sub-byte component in this sweep)
-        sta sfxSweepLo+2            ; V3 sweep lo = 0
-        lda #$fd                    ; sweep hi = $FD = -3 signed; 16-bit = -$0300 = -768/frame (pitch fall)
-        sta sfxSweepHi+2        ; sweep -$0300/frame
-        lda #$20                    ; $20 = sawtooth waveform bit, gate=0 = gate-off control value for expiry
-        sta sfxRelease+2        ; saw, gate off
-        lda #$21                    ; $20 (sawtooth) | $01 (gate on) = start sawtooth note on V3
-        sta $d412               ; saw + gate on
-        lda #6                      ; duration: 6 frames (~120 ms at 50 Hz PAL)
-        sta sfxTimer+2              ; set V3 countdown; sound_voice sweeps freq and gates off at expiry
-        rts                         ; sfx_fire armed on V3; return
+; =====================================================================
+;  SOUND EFFECTS, all on V3 (they steal it from the drums)
+;  A sound is a list of steps (st* tables, after the stage code). sfPrio
+;  decides who wins: a sound never cuts off a more important one, so the
+;  alarm of a boss is not drowned by your own shots.
+; =====================================================================
+SF_FIRE      = 0                ; your shot
+SF_READY     = 1                ; a charged beam is ready
+SF_EXPLOSION = 2                ; something blows up
+SF_CLINK     = 3                ; shot stopped by armor
+SF_CORE      = 4                ; boss hurt
+SF_LAUNCH    = 5                ; carrier sends a small ship
+SF_BEAM      = 6                ; charged beam
+SF_CRACK     = 7                ; splitter breaks: snap, then glass
+SF_CLANG     = 8                ; shield breaks: two pitches in turn sound like metal
+SF_MINE      = 9                ; minelayer drops a mine
+SF_POP       = 10               ; mine shot
+SF_CLUNK     = 11               ; minelayer hit
+SF_WRECK     = 12               ; minelayer destroyed
+SF_OPEN      = 13               ; vault opens: hiss
+SF_SHUT      = 14               ; vault shut: thud
+SF_PICKUP    = 15               ; pickup taken
+SF_SHIELD    = 16               ; your shield is used up
+SF_HIT       = 17               ; you lose a ship
+SF_LIFE      = 18               ; extra ship
+SF_BOSS      = 19               ; claw: rising growl
+SF_KLAXON    = 20               ; vault arrives: two-tone horn
+SF_SIREN     = 21               ; carrier arrives: up and down
+SF_FINALE    = 22               ; boss destroyed
+SF_ON      = $ff                ; stEnv: go on without a new attack
 
-; sfx_explosion: noise "boom" — on V3, stealing the music drums
-sfx_explosion                       ; trigger explosion sound: white-noise sweep down on V3 for 16 frames
-        lda #$0a                    ; attack=0 (instant), decay=10 (slower than fire = longer sustained rumble)
-        sta $d413               ; V3 AD
-        lda #$00                    ; sustain=0, release=0
-        sta $d414               ; V3 SR
-        lda #$00                    ; starting frequency lo byte = 0
-        sta sfxFreqLo+2             ; save V3 starting freq lo
-        sta $d40e                   ; write V3 freq lo ($D40E) = 0
-        lda #$18                    ; starting frequency hi = $18; freq = $1800 ≈ 361 Hz
-        sta sfxFreqHi+2             ; save V3 starting freq hi
-        sta $d40f               ; start freq $1800
-        lda #$00                    ; sweep lo = 0
-        sta sfxSweepLo+2            ; V3 sweep lo = 0
-        lda #$ff                    ; sweep hi = $FF = -1 signed; 16-bit sweep = -$0100 = -256/frame (pitch fall)
-        sta sfxSweepHi+2        ; sweep -$0100/frame
-        lda #$80                    ; $80 = noise waveform bit, gate=0 = gate-off control value for expiry
-        sta sfxRelease+2        ; noise, gate off
-        lda #$81                    ; $80 (noise) | $01 (gate on) = start noise burst on V3
-        sta $d412               ; noise + gate on (V3 ctrl — NOT $d40b/V2:
-        lda #16                 ;  the classic remap slip is missing this one)
-        sta sfxTimer+2              ; set V3 countdown; sound_voice sweeps freq and gates off at expiry
-        rts                         ; sfx_explosion armed on V3; return
+; sfx_play: start sound A, unless a more important one is playing. Keeps X, Y.
+sfx_play
+        stx sfxSaveX            ; keep
+        sty sfxSaveY            ; both
+        tay                     ; number of the sound
+        lda sfPrio,y            ; how important?
+        cmp sfxNow              ; less than what is playing?
+        bcc sp_out              ; yes: not now
+        sta sfxNow              ; this one has the voice
+        ldx sfFirst,y           ; its first step
+        jsr sfx_step            ; go
+sp_out  ldx sfxSaveX            ; restore
+        ldy sfxSaveY            ; both
+        rts                     ; done
 
-; sfx_hit: damage "thud" on V3
-sfx_hit                             ; trigger damage hit sound: pulse wave sweep down on V3 for 20 frames
-        lda #$0a                    ; attack=0 (instant onset), decay=10 (medium sustain before fall)
-        sta $d413               ; V3 AD
-        lda #$00                    ; sustain=0, release=0
-        sta $d414               ; V3 SR
-        lda #$00                    ; pulse width lo byte = 0
-        sta $d410               ; pulse width lo
-        lda #$08                    ; pulse width hi = $08; full width = $0800/4096 ≈ 50% duty cycle
-        sta $d411               ; pulse width hi (~50%)
-        lda #$00                    ; starting frequency lo = 0
-        sta sfxFreqLo+2             ; save V3 starting freq lo
-        sta $d40e                   ; write V3 freq lo ($D40E) = 0
-        lda #$0a                    ; starting frequency hi = $0A; freq = $0A00 ≈ 150 Hz (low thud register)
-        sta sfxFreqHi+2             ; save V3 starting freq hi
-        sta $d40f               ; start freq $0a00
-        lda #$c0                    ; sweep lo = $C0 = 192; forms low byte of -$0040 in signed 16-bit
-        sta sfxSweepLo+2            ; V3 sweep lo: $C0 part of -$0040 descending-pitch sweep
-        lda #$ff                    ; sweep hi = $FF = -1 signed; combined 16-bit = $FFC0 = -64/frame
-        sta sfxSweepHi+2        ; sweep -$0040/frame
-        lda #$40                    ; $40 = pulse waveform bit, gate=0 = gate-off control value for expiry
-        sta sfxRelease+2        ; pulse, gate off
-        lda #$41                    ; $40 (pulse) | $01 (gate on) = start pulse note on V3
-        sta $d412               ; pulse + gate on
-        lda #20                     ; duration: 20 frames (~400 ms at 50 Hz PAL)
-        sta sfxTimer+2              ; set V3 countdown; sound_voice sweeps freq and gates off at expiry
-        rts                         ; sfx_hit armed on V3; return
+; sfx_next: every frame. When a step is over, start the next one.
+sfx_next
+        lda sfxTimer+2          ; still playing?
+        bne sn_ret              ; yes
+        lda sfxNow              ; any sound at all?
+        beq sn_ret              ; no
+        ldx sfxPos              ; its
+        inx                     ; next step
+        lda stLen,x             ; is there one?
+        bne sfx_step            ; yes (returns for us)
+        sta sfxNow              ; no: the voice is free (A = 0)
+sn_ret  rts                     ; done
 
-; sfx_boss: ominous rising warning sting on V3
-sfx_boss                            ; trigger boss-warning sound: pulse wave rising on V3 for 30 frames
-        lda #$08                    ; attack=0 (instant), decay=8 (medium fade during rising pitch)
-        sta $d413               ; V3 AD
-        lda #$00                    ; sustain=0, release=0
-        sta $d414               ; V3 SR
-        lda #$00                    ; pulse width lo = 0
-        sta $d410                   ; V3 pulse width lo ($D410) = 0
-        lda #$08                    ; pulse width hi = $08; ~50% duty cycle
-        sta $d411               ; pulse width ~50%
-        lda #$00                    ; starting frequency lo = 0
-        sta sfxFreqLo+2             ; save V3 starting freq lo
-        sta $d40e                   ; write V3 freq lo ($D40E) = 0
-        lda #$04                    ; starting frequency hi = $04; freq = $0400 ≈ 60 Hz (very low bass entry)
-        sta sfxFreqHi+2             ; save V3 starting freq hi
-        sta $d40f               ; start freq $0400 (low)
-        lda #$30                    ; sweep lo = $30 = +48; positive = pitch RISES each frame
-        sta sfxSweepLo+2            ; V3 sweep lo = +$30/frame (rising pitch component)
-        lda #$00                    ; sweep hi = 0; combined 16-bit sweep = +$0030 = +48/frame (rising)
-        sta sfxSweepHi+2        ; sweep +$0030/frame (rising)
-        lda #$40                    ; $40 = pulse waveform bit, gate=0 = gate-off control value for expiry
-        sta sfxRelease+2            ; pulse wave gate-off byte, stored for sound_voice to write at timer expiry
-        lda #$41                    ; $40 (pulse) | $01 (gate on) = start rising pulse note on V3
-        sta $d412               ; pulse + gate on
-        lda #30                     ; duration: 30 frames (~600 ms at 50 Hz) = distinctive boss-entry sting
-        sta sfxTimer+2              ; set V3 countdown; sound_voice sweeps freq and gates off at expiry
-        rts                         ; sfx_boss armed on V3; return
+; sfx_step: start step X.
+sfx_step
+        stx sfxPos              ; remember
+        lda stSwLo,x            ; slide,
+        sta sfxSweepLo+2        ; low byte
+        lda stSwHi,x            ; and
+        sta sfxSweepHi+2        ; high byte
+        lda #0                  ; pitch,
+        sta sfxFreqLo+2         ; low byte
+        sta $d40e               ; is 0
+        lda stFreq,x            ; pitch,
+        sta sfxFreqHi+2         ; high byte
+        sta $d40f               ; to the chip
+        lda stLen,x             ; frames
+        sta sfxTimer+2          ; to play
+        lda stEnv,x             ; a new attack?
+        cmp #SF_ON              ; or
+        beq ss_on               ; just go on
+        sta $d413               ; V3 attack and decay
+        lda #0                  ; no sustain,
+        sta $d414               ; no release
+        sta $d410               ; pulse width
+        lda #8                  ; is
+        sta $d411               ; one half
+        lda stWave,x            ; gate off, so that
+        sta $d412               ; the attack starts over
+ss_on   ldy stEnv+1,x           ; does the next step go on from here?
+        lda stWave,x            ; waveform
+        cpy #SF_ON              ; then don't
+        bne ss_rel              ; close the
+        ora #1                  ; gate at the end
+ss_rel  sta sfxRelease+2        ; for sound_voice
+        ora #1                  ; gate on:
+        sta $d412               ; start
+        rts                     ; done
+
+sfx_fire        lda #SF_FIRE
+        jmp sfx_play
+sfx_ready       lda #SF_READY
+        jmp sfx_play
+sfx_explosion   lda #SF_EXPLOSION
+        jmp sfx_play
+sfx_clink       lda #SF_CLINK
+        jmp sfx_play
+sfx_core        lda #SF_CORE
+        jmp sfx_play
+sfx_launch      lda #SF_LAUNCH
+        jmp sfx_play
+sfx_beam        lda #SF_BEAM
+        jmp sfx_play
+sfx_crack       lda #SF_CRACK
+        jmp sfx_play
+sfx_clang       lda #SF_CLANG
+        jmp sfx_play
+sfx_mine        lda #SF_MINE
+        jmp sfx_play
+sfx_pop         lda #SF_POP
+        jmp sfx_play
+sfx_clunk       lda #SF_CLUNK
+        jmp sfx_play
+sfx_wreck       lda #SF_WRECK
+        jmp sfx_play
+sfx_open        lda #SF_OPEN
+        jmp sfx_play
+sfx_shut        lda #SF_SHUT
+        jmp sfx_play
+sfx_pickup      lda #SF_PICKUP
+        jmp sfx_play
+sfx_shield      lda #SF_SHIELD
+        jmp sfx_play
+sfx_hit         lda #SF_HIT
+        jmp sfx_play
+sfx_life        lda #SF_LIFE
+        jmp sfx_play
+sfx_boss        lda #SF_BOSS
+        jmp sfx_play
+sfx_klaxon      lda #SF_KLAXON
+        jmp sfx_play
+sfx_siren       lda #SF_SIREN
+        jmp sfx_play
+sfx_finale      lda #SF_FINALE
+        jmp sfx_play
+
+sfxNow      !byte 0             ; priority of the sound that is playing, 0 = none
+sfxPos      !byte 0             ; its step
+sfxSaveX    !byte 0
+sfxSaveY    !byte 0
+
 ; =====================================================================
 ;  ROW ADDRESS TABLES
 ; =====================================================================
@@ -5603,7 +5646,7 @@ bs_txt  lda label_boss,x        ; "BOSS"
         sta BUF_B+60,x          ; same cell, buffer B
         dex                     ; previous letter
         bpl bs_txt              ; until done
-        jsr sfx_boss            ; warning sting
+        jsr boss_alarm          ; each boss has its own
         jsr boss_bar            ; full HUD bar
         jmp boss_place_pieces   ; draw it (returns for us)
 
@@ -5668,8 +5711,7 @@ bd_txt  sta BUF_A+60,x          ; wipe "BOSS", buffer A
         sta BUF_B+60,x          ; buffer B
         dex                     ; previous letter
         bpl bd_txt              ; until done
-        jsr sfx_explosion       ; final boom
-        ; +1000 points x multiplier, stage number + 1 (BCD, IRQ-safe)
+        jsr sfx_finale          ; long rumble
         lda #0                  ; no tens
         ldy #BOSS_BONUS         ; hundreds
         jsr add_score           ; times the multiplier
@@ -5691,40 +5733,154 @@ bd_next jsr boss_next           ; another boss next time
         jmp stage_begin         ; on to the next stage (returns for us)
 
 ; ---------------------------------------------------------------------
-; Boss hit sounds on V3. sfx_clink: shot bounced off the armor (high
-; tick). sfx_core: it hurt (short crunch). Keep X.
+; Sound effects: priority, first step, and the steps (see sfx_play)
 ; ---------------------------------------------------------------------
-sfx_clink
-        lda #$60                ; start frequency, high byte
-        sta sfxFreqHi+2         ; high-pitched
-        lda #$00                ; no sweep, high byte
-        sta sfxSweepHi+2        ; steady pitch
-        lda #$10                ; triangle, gate off
-        ldy #3                  ; very short
-        bne sfx_tick            ; always taken
-sfx_core
-        lda #$30                ; start frequency, high byte
-        sta sfxFreqHi+2         ; mid-range
-        lda #$fa                ; sweep -$0600 per frame
-        sta sfxSweepHi+2        ; falls quickly
-        lda #$80                ; noise, gate off
-        ldy #7                  ; a little longer
-sfx_tick
-        sta sfxRelease+2        ; control value for the note-off
-        sty sfxTimer+2          ; frames to play
-        lda #$08                ; attack 0, decay 8
-        sta $d413               ; V3 AD
-        lda #$00                ; no sustain, no release
-        sta $d414               ; V3 SR
-        sta sfxSweepLo+2        ; sweep, low byte
-        sta sfxFreqLo+2         ; start frequency, low byte
-        sta $d40e               ; V3 frequency, low byte
-        lda sfxFreqHi+2         ; start frequency, high byte
-        sta $d40f               ; V3 frequency, high byte
-        lda sfxRelease+2        ; waveform
-        ora #1                  ; plus gate on
-        sta $d412               ; V3 control: start the note
-        rts                     ; done
+sfPrio      !byte 1,1,2,2,2,2,2,2,2,2,2,2,2,2,2,3,3,4,4,4,4,4,4 ; in the order of the SF_ numbers
+sfFirst     !byte 0,2,5,7,9,11,13,16,22,34,37,40,43,46,48,51,53,55,57,59,61,66,71 ; first step
+; one entry per step, and one more with 0 frames to end each sound
+; waveform: $10 triangle, $20 sawtooth, $40 pulse, $80 noise
+stWave      !byte $20,$00   ; fire
+            !byte $10,$10,$00   ; ready
+            !byte $80,$00   ; explosion
+            !byte $10,$00   ; clink
+            !byte $80,$00   ; core
+            !byte $80,$00   ; launch
+            !byte $20,$20,$00   ; beam
+            !byte $80,$10,$10,$10,$10,$00   ; crack
+            !byte $80,$40,$40,$40,$40,$40,$40,$40,$40,$40,$40,$00   ; clang
+            !byte $10,$10,$00   ; mine
+            !byte $80,$80,$00   ; pop
+            !byte $80,$40,$00   ; clunk
+            !byte $80,$80,$00   ; wreck
+            !byte $80,$00   ; open
+            !byte $80,$40,$00   ; shut
+            !byte $20,$00   ; pickup
+            !byte $10,$00   ; shield
+            !byte $40,$00   ; hit
+            !byte $20,$00   ; life
+            !byte $40,$00   ; boss
+            !byte $40,$40,$40,$40,$00   ; klaxon
+            !byte $20,$20,$20,$20,$00   ; siren
+            !byte $80,$80,$80,$00   ; finale
+; frames
+stLen       !byte $06,$00   ; fire
+            !byte $03,$04,$00   ; ready
+            !byte $10,$00   ; explosion
+            !byte $03,$00   ; clink
+            !byte $07,$00   ; core
+            !byte $0a,$00   ; launch
+            !byte $04,$0c,$00   ; beam
+            !byte $02,$03,$03,$03,$04,$00   ; crack
+            !byte $01,$01,$01,$01,$01,$01,$01,$01,$01,$01,$01,$00   ; clang
+            !byte $04,$05,$00   ; mine
+            !byte $02,$07,$00   ; pop
+            !byte $01,$05,$00   ; clunk
+            !byte $07,$12,$00   ; wreck
+            !byte $10,$00   ; open
+            !byte $02,$07,$00   ; shut
+            !byte $0a,$00   ; pickup
+            !byte $09,$00   ; shield
+            !byte $14,$00   ; hit
+            !byte $18,$00   ; life
+            !byte $1e,$00   ; boss
+            !byte $09,$09,$09,$09,$00   ; klaxon
+            !byte $0a,$0a,$0a,$0a,$00   ; siren
+            !byte $08,$0a,$1a,$00   ; finale
+; start pitch, high byte
+stFreq      !byte $28,$00   ; fire
+            !byte $40,$60,$00   ; ready
+            !byte $18,$00   ; explosion
+            !byte $60,$00   ; clink
+            !byte $30,$00   ; core
+            !byte $10,$00   ; launch
+            !byte $60,$44,$00   ; beam
+            !byte $70,$b4,$86,$d4,$9c,$00   ; crack
+            !byte $60,$3a,$57,$3a,$57,$3a,$57,$3a,$57,$3a,$57,$00   ; clang
+            !byte $1c,$0e,$00   ; mine
+            !byte $60,$24,$00   ; pop
+            !byte $20,$0c,$00   ; clunk
+            !byte $2c,$14,$00   ; wreck
+            !byte $05,$00   ; open
+            !byte $0c,$05,$00   ; shut
+            !byte $14,$00   ; pickup
+            !byte $50,$00   ; shield
+            !byte $0a,$00   ; hit
+            !byte $10,$00   ; life
+            !byte $04,$00   ; boss
+            !byte $0b,$08,$0b,$08,$00   ; klaxon
+            !byte $09,$0e,$09,$0e,$00   ; siren
+            !byte $30,$1a,$0e,$00   ; finale
+; slide per frame, low and high byte
+stSwLo      !byte $00,$00   ; fire
+            !byte $00,$00,$00   ; ready
+            !byte $00,$00   ; explosion
+            !byte $00,$00   ; clink
+            !byte $00,$00   ; core
+            !byte $00,$00   ; launch
+            !byte $00,$00,$00   ; beam
+            !byte $00,$00,$00,$00,$00,$00   ; crack
+            !byte $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00   ; clang
+            !byte $00,$80,$00   ; mine
+            !byte $00,$00,$00   ; pop
+            !byte $00,$00,$00   ; clunk
+            !byte $00,$40,$00   ; wreck
+            !byte $00,$00   ; open
+            !byte $00,$c0,$00   ; shut
+            !byte $00,$00   ; pickup
+            !byte $00,$00   ; shield
+            !byte $c0,$00   ; hit
+            !byte $00,$00   ; life
+            !byte $30,$00   ; boss
+            !byte $00,$00,$00,$00,$00   ; klaxon
+            !byte $90,$70,$90,$70,$00   ; siren
+            !byte $00,$00,$a0,$00   ; finale
+stSwHi      !byte $fd,$00   ; fire
+            !byte $00,$00,$00   ; ready
+            !byte $ff,$00   ; explosion
+            !byte $00,$00   ; clink
+            !byte $fa,$00   ; core
+            !byte $03,$00   ; launch
+            !byte $f9,$fb,$00   ; beam
+            !byte $00,$fe,$fe,$fe,$fe,$00   ; crack
+            !byte $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00   ; clang
+            !byte $fd,$02,$00   ; mine
+            !byte $00,$fc,$00   ; pop
+            !byte $00,$ff,$00   ; clunk
+            !byte $fc,$ff,$00   ; wreck
+            !byte $01,$00   ; open
+            !byte $00,$ff,$00   ; shut
+            !byte $04,$00   ; pickup
+            !byte $f8,$00   ; shield
+            !byte $ff,$00   ; hit
+            !byte $02,$00   ; life
+            !byte $00,$00   ; boss
+            !byte $00,$00,$00,$00,$00   ; klaxon
+            !byte $00,$ff,$00,$ff,$00   ; siren
+            !byte $fc,$ff,$ff,$00   ; finale
+; attack and decay. SF_ON = no new attack, the note goes on
+stEnv       !byte $09,$00   ; fire
+            !byte $08,$ff,$00   ; ready
+            !byte $0a,$00   ; explosion
+            !byte $08,$00   ; clink
+            !byte $08,$00   ; core
+            !byte $08,$00   ; launch
+            !byte $0a,$ff,$00   ; beam
+            !byte $08,$0a,$ff,$ff,$ff,$00   ; crack
+            !byte $0a,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$00   ; clang
+            !byte $08,$ff,$00   ; mine
+            !byte $09,$ff,$00   ; pop
+            !byte $09,$ff,$00   ; clunk
+            !byte $0a,$0b,$00   ; wreck
+            !byte $0b,$00   ; open
+            !byte $09,$ff,$00   ; shut
+            !byte $08,$00   ; pickup
+            !byte $08,$00   ; shield
+            !byte $0a,$00   ; hit
+            !byte $08,$00   ; life
+            !byte $08,$00   ; boss
+            !byte $0a,$0a,$0a,$0a,$00   ; klaxon
+            !byte $0b,$ff,$0b,$ff,$00   ; siren
+            !byte $0a,$0b,$0c,$00   ; finale
 
 ; =====================================================================
 ;  COMBO, PICKUPS, EXTRA SHIPS
@@ -5988,13 +6144,7 @@ shield_break
         lda #SHIELD_GRACE       ; long enough to get clear of a boss
         sta playerTimer         ; countdown
         jsr ship_shape          ; plain ship again
-        lda #$50                ; high
-        sta sfxFreqHi+2         ; start frequency
-        lda #$f8                ; falling fast
-        sta sfxSweepHi+2        ; sweep
-        lda #$10                ; triangle
-        ldy #9                  ; frames
-        jmp sfx_tick            ; play it (returns for us)
+        jmp sfx_shield          ; falling whistle (returns for us)
 
 ; spread_shots: after a normal shot, add two that fan out. The straight shot
 ; always comes first. Slots that are free or hold older side shots will do;
@@ -6143,23 +6293,6 @@ cb_pput sta BUF_A+17,y          ; both buffers
         bpl cb_pw               ; all three
         rts                     ; done
 
-; sounds on V3, through sfx_tick: rising chirp, and a longer one
-sfx_pickup
-        lda #$14                ; start frequency
-        sta sfxFreqHi+2         ; high byte
-        lda #$04                ; rising
-        sta sfxSweepHi+2        ; sweep
-        lda #$20                ; sawtooth
-        ldy #10                 ; frames
-        jmp sfx_tick            ; play it (returns for us)
-sfx_life
-        lda #$10                ; start frequency
-        sta sfxFreqHi+2         ; high byte
-        lda #$02                ; rising slowly
-        sta sfxSweepHi+2        ; sweep
-        lda #$20                ; sawtooth
-        ldy #24                 ; frames
-        jmp sfx_tick            ; play it (returns for us)
 
 !if * > $5800 { !error "stage code runs into the splash data at $5800" }
 
@@ -7829,8 +7962,9 @@ vault   ldx bossMove            ; what is it doing?
         dex                     ; open?
         beq va_open             ; yes
         ; --- closing ---
-        dec bossGap             ; jaws together
-        bne va_draw             ; not yet
+        dec bossGap             ; one line less each
+        bne va_draw             ; not shut yet
+        jsr sfx_shut            ; thud
         lda #BM_HOVER           ; shut
         sta bossMove            ; again
         lda #VAULT_SHUT         ; for so long
@@ -7853,6 +7987,7 @@ va_tell dec bossMoveT           ; warning over?
         inc bossMove            ; open
         lda #VAULT_OPEN         ; for so long
         sta bossMoveT           ; count down
+        jsr sfx_open            ; hiss
         lda #20                 ; let the jaws move first
         sta bossFireTimer       ; then fire
         jmp va_draw             ; draw it
@@ -8084,15 +8219,6 @@ ms_none
         clc                     ; not hit
         rts                     ; done
 
-; sfx_launch: a short rising hiss. Keeps X.
-sfx_launch
-        lda #$10                ; low
-        sta sfxFreqHi+2         ; start frequency
-        lda #$03                ; rising
-        sta sfxSweepHi+2        ; sweep
-        lda #$80                ; noise
-        ldy #10                 ; frames
-        jmp sfx_tick            ; play it (returns for us)
 
 bossKind    !byte 0             ; which boss ends this stage: 0 claw, 1 vault, 2 carrier
 bossLoad    !byte 0             ; shapes still to load
@@ -8817,6 +8943,7 @@ bg_mine jsr ne_slot             ; Y = free slot
         tax                     ; in X
         jsr terr_fit            ; not inside the rock
         ldx bgRear              ; the slot
+        jsr sfx_mine            ; plop
 bg_out  jmp ue_skip             ; next slot (has minded the rock)
 
 ; new_hit: shot X hits enemy Y. C clear = it dies. C set = it doesn't, and
@@ -8846,7 +8973,7 @@ new_hit lda vsPattern,y         ; one of the
         sta vsPhase,y           ; the shield
         lda #GRACE              ; safe for
         sta vsExplodeTimer,y    ; a moment
-        jsr sfx_clink           ; metal
+        jsr sfx_clang           ; the shield breaks
         jmp nh_used             ; the shot is gone
 nh_barge
         dec bgHits              ; one hit less to go
@@ -8855,7 +8982,7 @@ nh_barge
         sty nhWho               ; keep
         lda #4                  ; blinks
         sta bgFlash             ; white
-        jsr sfx_clink           ; metal
+        jsr sfx_clunk           ; dull metal
         jmp nh_used             ; the shot is gone
 nh_pass lda #0                  ; flies on
         sec                     ; not dead
@@ -8907,7 +9034,7 @@ nh_one  lda #SPR_HALF           ; upper half
         lda #SCORE_PER_KILL     ; and
         ldy #0                  ; for
         jsr add_score           ; points
-        jsr sfx_explosion       ; crack
+        jsr sfx_crack           ; glass
 nh_used ldx nhShot              ; restore
         ldy nhWho               ; both
         lda #1                  ; shot used up
@@ -8941,6 +9068,26 @@ nb_next dex                     ; next slot
         bcs nb_lp               ; no
         ldx nhShot              ; restore
 nb_ret  rts                     ; done
+
+
+; ne_bang: explosion of an enemy with pattern A. Keeps X, Y.
+ne_bang cmp #PAT_BARGE          ; one of the old ones,
+        bcc nb_norm             ; or a small one
+        cmp #PAT_MINE           ; a mine?
+        beq nb_mine             ; yes
+        jmp sfx_wreck           ; minelayer: long (returns for us)
+nb_mine jmp sfx_pop             ; short and sharp (returns for us)
+nb_norm jmp sfx_explosion       ; (returns for us)
+
+; boss_alarm: the boss of this stage is coming.
+boss_alarm
+        lda bossKind            ; which one?
+        beq bl_claw             ; claw
+        cmp #1                  ; vault?
+        beq bl_vlt              ; yes
+        jmp sfx_siren           ; carrier (returns for us)
+bl_vlt  jmp sfx_klaxon          ; (returns for us)
+bl_claw jmp sfx_boss            ; (returns for us)
 
 neRoom      !byte 5,4,3,4       ; free slots each of their formations needs, with mines and halves
 neWait      !byte 1             ; formations until the next new kind
