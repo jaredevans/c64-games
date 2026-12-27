@@ -23,7 +23,7 @@ topic REACTOR
   say It runs the lights, the pump and the greenhouse. Lately it sputters. The KEEPERS pray to it. The DIMMERS curse it.
   ; spare: else Ask the Keepers. They think they own it.
 topic VOSS
-  say Abel Voss kept that reactor alive for twenty years. Then one night he was gone. Nobody looks very hard.
+  say Abel Voss kept that reactor alive for twenty years. Then one night he was gone. His house on Market Row still stands open. Nobody looks very hard.
   ; spare: else People go missing. It happens.
 topic DIMMERS
   say Tamsin's lot want the reactor shut down. No reactor, no pump. No pump, no town.
@@ -81,3 +81,8 @@ topic GAUGE
   say Chalk marks, one a night. You've got good eyes. Now ask me about the TANKS.
   else It's a gauge. It points at things.
   hint Dials would get more out of that gauge than we do.
+topic LEDGER
+  needs LEDGER
+  say Forty barrels, every week? That's my missing water. To the drop.
+  else Ledgers? I keep mine in chalk.
+  hint The mayor would keep one. Locked in a desk, I'd guess.

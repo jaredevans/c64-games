@@ -2,7 +2,7 @@
 * = $adc4
 dlg_t
         !word dlg_t_name, dlg_t_role
-        !byte 29, 23
+        !byte 30, 24
         !word dlg_t_greet, dlg_t_deflect, dlg_t_unknown, dlg_t_keys, dlg_t_topics
 dlg_t_name   !byte 84, 65, 77, 83, 73, 78, 0
 dlg_t_role   !byte 71, 82, 69, 69, 78, 72, 79, 85, 83, 69, 32, 71, 82, 79, 87, 69, 82, 0
@@ -49,6 +49,7 @@ dlg_t_keys
         !byte 3, 15, 15, 12, 7, 20
         !byte 22, 1, 12, 22, 5, 21
         !byte 3, 1, 18, 20, 5, 22
+        !byte 12, 15, 7, 2, 7, 23
 dlg_t_topics
         !byte 255, 255, 255
         !word dlg_t_t0_say, dlg_t_deflect, dlg_t_t0_rev, 0, 0
@@ -86,9 +87,9 @@ dlg_t_topics
         !word dlg_t_t16_say, dlg_t_deflect, dlg_t_t16_rev, 0, 0
         !byte 255, 255, 255
         !word dlg_t_t17_say, dlg_t_deflect, dlg_t_t17_rev, 0, 0
-        !byte 44, 255, 255
+        !byte 45, 49, 255
         !word dlg_t_t18_say, dlg_t_t18_else, dlg_t_t18_rev, 0, dlg_t_t18_hint
-        !byte 44, 255, 255
+        !byte 45, 49, 255
         !word dlg_t_t19_say, dlg_t_t19_else, dlg_t_t19_rev, dlg_t_t19_aside, dlg_t_t19_hint
         !byte 255, 255, 255
         !word dlg_t_t20_say, dlg_t_deflect, dlg_t_t20_rev, 0, 0
@@ -96,6 +97,8 @@ dlg_t_topics
         !word dlg_t_t21_say, dlg_t_deflect, dlg_t_t21_rev, 0, 0
         !byte 255, 255, 255
         !word dlg_t_t22_say, dlg_t_deflect, dlg_t_t22_rev, 0, 0
+        !byte 49, 255, 255
+        !word dlg_t_t23_say, dlg_t_t23_else, dlg_t_t23_rev, 0, dlg_t_t23_hint
 dlg_t_t0_say
         !byte 84, 1, 13, 19, 9, 14, 32, 82, 5, 25, 5, 19, 46, 32, 73, 32, 7, 18, 15, 23, 0
         !byte 23, 8, 1, 20, 32, 20, 8, 9, 19, 32, 20, 15, 23, 14, 32, 5, 1, 20, 19, 44, 32, 9, 14, 0
@@ -292,3 +295,20 @@ dlg_t_t22_say
         !byte 3, 1, 18, 1, 22, 1, 14, 19, 46, 0
         !byte 0
 dlg_t_t22_rev !byte $ff
+dlg_t_t23_say
+        !byte 83, 15, 32, 9, 20, 39, 19, 32, 19, 20, 1, 18, 22, 9, 14, 7, 44, 32, 14, 15, 20, 0
+        !byte 10, 21, 19, 20, 32, 15, 12, 4, 46, 32, 84, 8, 5, 14, 32, 73, 39, 22, 5, 32, 2, 5, 5, 14, 0
+        !byte 23, 18, 15, 14, 7, 32, 1, 2, 15, 21, 20, 32, 8, 1, 12, 6, 32, 15, 6, 32, 9, 20, 46, 0
+        !byte 65, 19, 11, 32, 13, 5, 32, 1, 2, 15, 21, 20, 32, 20, 8, 5, 32, 76, 73, 71, 72, 84, 83, 46, 0
+        !byte 0
+dlg_t_t23_else
+        !byte 73, 32, 23, 18, 9, 20, 5, 32, 4, 15, 23, 14, 32, 2, 5, 1, 14, 19, 44, 32, 14, 15, 20, 0
+        !byte 18, 5, 1, 3, 20, 15, 18, 19, 46, 0
+        !byte 0
+dlg_t_t23_rev !byte 30, $ff
+dlg_t_t23_hint !byte 0
+        !byte 86, 5, 19, 14, 1, 58, 32, 86, 15, 19, 19, 32, 23, 15, 21, 12, 4, 32, 8, 1, 22, 5, 0
+        !byte 11, 5, 16, 20, 32, 15, 14, 5, 46, 32, 87, 5, 32, 19, 8, 15, 21, 12, 4, 32, 12, 15, 15, 11, 0
+        !byte 9, 14, 32, 8, 9, 19, 32, 8, 15, 21, 19, 5, 46, 0
+        !byte 0
+        !byte $ff

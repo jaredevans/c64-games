@@ -8,12 +8,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from talksim import Talk, data  # noqa: E402
 from vice import check  # noqa: E402
 
-LOCKS = {('h', 'TANKS'): ['GAUGE'], ('h', 'GAUGE'): ['GAUGE'], ('b', 'VOSS'): ['TRACKS'],
-         ('t', 'VOSS'): ['RUNOFF'], ('t', 'LIGHTS'): ['RUNOFF'],
+LOCKS = {('h', 'TANKS'): ['GAUGE'], ('h', 'GAUGE'): ['GAUGE'], ('b', 'VOSS'): ['TRACKS', 'LOGBOOK'],
+         ('t', 'VOSS'): ['RUNOFF', 'LOGBOOK'], ('t', 'LIGHTS'): ['RUNOFF', 'LOGBOOK'],
          **{('o', t): ['STAMP', 'BISCUIT', 'DRUMS'] for t in ('WATER', 'BARRELS', 'COOLANT')},
          ('o', 'STAMP'): ['STAMP'], ('o', 'BISCUIT'): ['BISCUIT'],
-         **{('p', t): ['BOLT'] for t in ('GHOST', 'HATCH', 'BOLT')}}
-OPENS = {'GAUGE': [], 'RUNOFF': ['LIGHTS'], 'STAMP': ['BARRELS'], 'BISCUIT': ['BARRELS'], 'DRUMS': ['BARRELS'], 'BOLT': ['HATCH'], 'TREATED': ['CARTS']}
+         **{('p', t): ['BOLT'] for t in ('GHOST', 'HATCH', 'BOLT')},
+         ('b', 'LOGBOOK'): ['LOGBOOK'], ('t', 'LOGBOOK'): ['LOGBOOK'], ('h', 'LEDGER'): ['LEDGER'], ('c', 'LEDGER'): ['LEDGER']}
+OPENS = {'GAUGE': [], 'RUNOFF': ['LIGHTS'], 'STAMP': ['BARRELS'], 'BISCUIT': ['BARRELS'], 'DRUMS': ['BARRELS'],
+         'LOGBOOK': ['LIGHTS'], 'LEDGER': [], 'KNOCK': [], 'BOLT': ['HATCH'], 'TREATED': ['CARTS']}
 CLUES = ['HATCH', 'BARRELS', 'LIGHTS', 'CARTS']
 
 

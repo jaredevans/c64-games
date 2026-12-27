@@ -105,6 +105,7 @@ def main():
         check(not blocked(*c) and c not in hot and c != start and any(n in safe for n in nb),
               f'cinderhill: {p["name"]} at {c} reachable without crossing a hot spot')
     check(len({(p['x'], p['y']) for p in people}) == 7, 'cinderhill: townspeople on distinct cells')
+    check((people[6]['x'], people[6]['y']) == (31, 40) and not blocked(30, 40), 'cinderhill: Corwin beside the town hall door, not in front of it')
     pip = people[5]
     bx0, by0, bx1, by1 = pip['box']
     free = [(x, y) for y in range(by0, by1 + 1) for x in range(bx0, bx1 + 1) if not blocked(x, y) and (x, y) not in hot]

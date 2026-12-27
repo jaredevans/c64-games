@@ -20,6 +20,18 @@ way 34 4 to BASEMENT 8 5
 way BASEMENT 8 4 to 35 4
   say the squad climbs back up into the yard.
 
+; Voss's house, on Market Row, and the town hall: both stand open
+room HOUSE VOSS'S HOUSE
+way 16 11 to HOUSE 19 11
+  say the squad steps into voss's house.
+way HOUSE 19 12 to 16 12
+  say the squad steps back outside.
+room HALL TOWN HALL
+way 30 39 to HALL 20 12
+  say the squad enters the town hall.
+way HALL 20 13 to 30 40
+  say the squad steps back outside.
+
 ; the storehouse: its door stays locked, but there is a loose board in the wall
 room STOREHOUSE STOREHOUSE
 way 43 40 to STOREHOUSE 28 12
@@ -54,6 +66,12 @@ use ROOK beside PLANK needs TRACKS
   become GAP
   say rook pulls a loose board. a way in.
   again the loose board hangs open.
+; the mayor's own books
+use DIALS beside DESK
+  become DESK_OPEN
+  learn LEDGER
+  say dials: a ledger. forty barrels a week!
+  again the desk drawer hangs open.
 ; what is in the drums
 use MAREN beside DRUM
   learn DRUMS
@@ -76,8 +94,21 @@ find BOLT at 15 6
 find BISCUIT at 42 42 by ROOK
   say biscuit! come out of there, dog.
   again paw prints. the dog went home.
+; in Voss's house
+find LOGBOOK in HOUSE at 16 8
+  say voss's logbook. coolant falling.
+  again less coolant, night after night.
+find KNOCK in HOUSE at 15 4 by VESNA
+  say a note: knock two, then three.
+  again two, then three. remember it.
 
 ; one particular thing
+look at 16 11
+  ROOK on the latch. nobody's been home.
+  ALL voss's name is cut in the door.
+look at 30 39
+  VESNA open to all, says the sign.
+  ALL the town hall. wipe your feet.
 look at 40 40
   VESNA locked. only grain, they say.
   DIALS good lock. too good for grain.
@@ -104,6 +135,26 @@ kind SACKS
   DIALS sacks in front, just for show.
   MAREN food, while people go hungry.
   ROOK dust on these. not on the drums.
+kind DESK
+  VESNA locked. what's a mayor hiding?
+  DIALS good lock. i'm better.
+  MAREN that lock needs dials, not me.
+  ROOK scratches round the lock. dials?
+kind DESK_OPEN
+  VESNA corwin's own hand. every week.
+  DIALS cheap lock, in the end.
+  MAREN forty barrels. and we're dry.
+  ROOK same nights as the cart tracks.
+kind TABLE
+  VESNA scratched, but somebody's pride.
+  DIALS solid. i'd sleep on that.
+  MAREN crumbs. weeks old.
+  ROOK pushed back in a hurry.
+kind BED
+  VESNA neatly made. he meant to be back.
+  DIALS those springs are shot.
+  MAREN not slept in for weeks.
+  ROOK nothing under it. i looked.
 kind SHELF
   VESNA somebody took what they wanted.
   DIALS jars of screws, sorted. nice.
@@ -207,4 +258,4 @@ kind DITCH
 
 
 ; once Voss has named Corwin, leaving him ends the game (texts: dialogue/cinderhill/ending.txt)
-ending after v CORWIN proofs CARTS BARRELS TRACKS TAPPED DRUMS need 2
+ending after v CORWIN proofs CARTS BARRELS TRACKS TAPPED DRUMS LEDGER need 2

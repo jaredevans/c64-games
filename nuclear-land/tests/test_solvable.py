@@ -58,7 +58,7 @@ def main():
     broken('TRACKS needs what only the answer it opens reveals', ['ROOK beside RUTS_H', 'BRANDT: VOSS'],
            (place, 'use ROOK beside RUTS_H RUTS_V', 'use ROOK beside RUTS_H RUTS_V needs CIRCLE'),
            ('dialogue/cinderhill/brandt.txt', 'topic VOSS\n', 'topic VOSS\n'),
-           ('dialogue/cinderhill/brandt.txt', 'needs TRACKS\n  say ', 'needs TRACKS\n  say CIRCLE. '))
+           ('dialogue/cinderhill/brandt.txt', 'needs TRACKS LOGBOOK\n  say ', 'needs TRACKS\n  say CIRCLE. '))
     broken("nobody treats Jory", ['TREATED', 'JORY'],
            (place, "use MAREN person j once\n  set TREATED\n  say maren treats jory's fever.\n", ''))
     broken('nobody says HATCH', ['HATCH'], (pip, 'HATCH', 'hatch'))

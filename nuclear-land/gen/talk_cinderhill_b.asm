@@ -2,7 +2,7 @@
 * = $adc4
 dlg_b
         !word dlg_b_name, dlg_b_role
-        !byte 24, 20
+        !byte 25, 21
         !word dlg_b_greet, dlg_b_deflect, dlg_b_unknown, dlg_b_keys, dlg_b_topics
 dlg_b_name   !byte 66, 82, 65, 78, 68, 84, 0
 dlg_b_role   !byte 87, 65, 82, 68, 69, 78, 32, 79, 70, 32, 84, 72, 69, 32, 75, 69, 69, 80, 69, 82, 83, 0
@@ -42,6 +42,7 @@ dlg_b_keys
         !byte 8, 1, 20, 3, 5, 17
         !byte 20, 18, 1, 3, 6, 18
         !byte 20, 1, 16, 16, 6, 19
+        !byte 12, 15, 7, 2, 7, 20
 dlg_b_topics
         !byte 255, 255, 255
         !word dlg_b_t0_say, dlg_b_deflect, dlg_b_t0_rev, 0, 0
@@ -67,7 +68,7 @@ dlg_b_topics
         !word dlg_b_t10_say, dlg_b_deflect, dlg_b_t10_rev, dlg_b_t10_aside, 0
         !byte 255, 255, 255
         !word dlg_b_t11_say, dlg_b_deflect, dlg_b_t11_rev, 0, 0
-        !byte 41, 255, 255
+        !byte 41, 49, 255
         !word dlg_b_t12_say, dlg_b_t12_else, dlg_b_t12_rev, 0, dlg_b_t12_hint
         !byte 255, 255, 255
         !word dlg_b_t13_say, dlg_b_deflect, dlg_b_t13_rev, 0, 0
@@ -83,6 +84,8 @@ dlg_b_topics
         !word dlg_b_t18_say, dlg_b_deflect, dlg_b_t18_rev, 0, 0
         !byte 255, 255, 255
         !word dlg_b_t19_say, dlg_b_deflect, dlg_b_t19_rev, 0, 0
+        !byte 49, 255, 255
+        !word dlg_b_t20_say, dlg_b_t20_else, dlg_b_t20_rev, 0, dlg_b_t20_hint
 dlg_b_t0_say
         !byte 73, 12, 19, 5, 32, 66, 18, 1, 14, 4, 20, 44, 32, 87, 1, 18, 4, 5, 14, 32, 15, 6, 0
         !byte 20, 8, 5, 32, 75, 5, 5, 16, 5, 18, 19, 46, 32, 84, 8, 9, 19, 32, 71, 65, 84, 69, 0
@@ -256,3 +259,19 @@ dlg_b_t19_say
         !byte 1, 14, 19, 23, 5, 18, 32, 6, 15, 18, 32, 20, 8, 1, 20, 46, 0
         !byte 0
 dlg_b_t19_rev !byte $ff
+dlg_b_t20_say
+        !byte 84, 8, 1, 20, 39, 19, 32, 86, 15, 19, 19, 39, 19, 32, 8, 1, 14, 4, 46, 32, 76, 5, 19, 19, 0
+        !byte 3, 15, 15, 12, 1, 14, 20, 32, 5, 22, 5, 18, 25, 32, 14, 9, 7, 8, 20, 44, 32, 1, 14, 4, 0
+        !byte 8, 5, 32, 14, 5, 22, 5, 18, 32, 20, 15, 12, 4, 32, 13, 5, 46, 32, 65, 19, 11, 32, 13, 5, 0
+        !byte 1, 2, 15, 21, 20, 32, 86, 79, 83, 83, 46, 0
+        !byte 0
+dlg_b_t20_else
+        !byte 87, 8, 1, 20, 32, 12, 15, 7, 2, 15, 15, 11, 63, 0
+        !byte 0
+dlg_b_t20_rev !byte 17, $ff
+dlg_b_t20_hint !byte 0
+        !byte 86, 5, 19, 14, 1, 58, 32, 86, 15, 19, 19, 32, 23, 15, 21, 12, 4, 32, 8, 1, 22, 5, 0
+        !byte 11, 5, 16, 20, 32, 15, 14, 5, 46, 32, 72, 9, 19, 32, 8, 15, 21, 19, 5, 32, 9, 19, 0
+        !byte 15, 14, 32, 77, 1, 18, 11, 5, 20, 32, 82, 15, 23, 46, 0
+        !byte 0
+        !byte $ff

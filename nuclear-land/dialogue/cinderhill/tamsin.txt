@@ -47,13 +47,12 @@ topic BARRELS
 topic JORY
   say Poor Jory. Worked nights at the pump, then the fever took hold. Send your medic, if you have one.
 topic VOSS
-  needs RUNOFF
+  needs RUNOFF LOGBOOK
   say Everyone says Voss is gone, and nobody asks. All I know is what I see from my window. LIGHTS in the reactor, at night.
   else Voss was a good man. Was. That's all.
   hint It's the ditch that matters here. Maren should look at it first.
-  ; stage 2: also needs LOGBOOK
 topic LIGHTS
-  needs RUNOFF
+  needs RUNOFF LOGBOOK
   say A lamp, low down by the dome, after midnight. The Keepers don't go in there. So who does?
   else Lights? I'm asleep by dark.
   hint Not true. Let Maren look at that ditch, then ask again.
@@ -64,3 +63,10 @@ topic VALVE
   say If someone has been at the coolant valve, that would explain my warm ditch.
 topic CARTS
   say Carts at night, on the south road. I always thought it was the caravans.
+
+; what the squad finds
+topic LOGBOOK
+  needs LOGBOOK
+  say So it's starving, not just old. Then I've been wrong about half of it. Ask me about the LIGHTS.
+  else I write down beans, not reactors.
+  hint Voss would have kept one. We should look in his house.

@@ -1,13 +1,16 @@
 """The buildings of Cinderhill that can be entered: the way in, what is in there and what it opens.
 
-Storehouse: only Rook, once the squad knows the cart tracks, finds the loose board; in there Maren can tell
+Voss's house and the town hall stand open: a logbook for anyone, a note only Vesna makes sense of, and a desk
+only Dials can open. Storehouse: only Rook, once the squad knows the cart tracks, finds the loose board; in there Maren can tell
 what the drums are."""
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'tools'))
 import vice  # noqa: E402
+import make_place  # noqa: E402
 from test_rooms import TOWN, check_view, room, run, said, told  # noqa: E402
 
 check, T, WORD = vice.check, TOWN['tiles'], TOWN['keywords'].index
@@ -42,8 +45,47 @@ def storehouse(pool):
     check(said(vesna) == ["vesna: the town hall's mark. maren?"] and 'DRUMS' not in vesna[0].known, f'Vesna there: {said(vesna)}')
 
 
+def doors(pool):
+    """Voss's house and the town hall: in and out again."""
+    for key, door, inside, name, enter, leave in (
+            ('HOUSE', (16, 12), (19, 11), "VOSS'S HOUSE", "the squad steps into voss's house.", 'the squad steps back outside.'),
+            ('HALL', (30, 40), (20, 12), 'TOWN HALL', 'the squad enters the town hall.', 'the squad steps back outside.')):
+        walk = pool.submit(told, 'step_done', 2, 74, None, door, TOWN)
+        view = pool.submit(run, 64, START_ROOM=room(TOWN, key), START_X=inside[0], START_Y=inside[1])
+        into, out = walk.result()
+        check((into.room, into.at, into.msg) == (room(TOWN, key), inside, enter), f'{key}: in at {into.at}, {into.msg}')
+        check(into.status == vice.scr(f'CINDERHILL - {name}'.ljust(27)), f'{key}: the status line says where')
+        check((out.room, out.at, out.msg) == (0, door, leave), f'{key}: out at {out.at}, {out.msg}')
+        check_view(view.result(), TOWN, key)
+
+
+def house(pool):
+    books = [pool.submit(told, 'use_done', 1, 65 + m, 'HOUSE', (16, 9), TOWN) for m in range(4)]
+    rook, vesna = (pool.submit(told, 'use_done', 1, s, 'HOUSE', (15, 5), TOWN) for s in (68, 65))
+    for who, hits in zip(make_place.MEMBERS, books):
+        h = hits.result()[0]
+        check((h.msg, h.lit) == (f"{who.lower()}: voss's logbook. coolant falling.", 'logbook') and 'LOGBOOK' in h.known, f'the table: {h.msg}')
+    h = rook.result()[0]
+    check(h.msg == 'looks like one for vesna.' and 'KNOCK' not in h.known, f'Rook at the note: {h.msg}')
+    h = vesna.result()[0]
+    check((h.msg, h.lit) == ('vesna: a note: knock two, then three.', 'knock') and 'KNOCK' in h.known, f'Vesna: {h.msg}')
+
+
+def hall(pool):
+    shut, desk = pool.submit(told, 'use_done', 1, 65, 'HALL', (20, 7), TOWN), pool.submit(told, 'use_done', 3, 75, 'HALL', (20, 7), TOWN)
+    h = shut.result()[0]
+    check(h.msg == "vesna: locked. what's a mayor hiding?" and cell(h, 20, 6) == T['DESK'], f'the desk: {h.msg}')
+    got = desk.result()
+    check(said(got) == ['dials: a ledger. forty barrels a week!', 'the desk drawer hangs open.', "vesna: corwin's own hand. every week."] and
+          got[0].lit == 'ledger' and 'LEDGER' in got[0].known, f'Dials, twice, then Vesna: {said(got)}')
+    check([cell(got[-1], x, 6) for x in (19, 20, 21)] == [T['DESK_OPEN']] * 3, 'the whole desk is open')
+
+
 def main():
-    with ThreadPoolExecutor(7) as pool:
+    with ThreadPoolExecutor(8) as pool:
+        doors(pool)
+        house(pool)
+        hall(pool)
         storehouse(pool)
 
 

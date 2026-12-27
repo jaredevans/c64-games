@@ -4,7 +4,7 @@
 person c
 name CORWIN
 role MAYOR OF CINDERHILL
-greet The mayor rises from behind a polished desk with open arms. Friends! Welcome to Cinderhill!
+greet The mayor comes down the town hall steps with open arms. Friends! Welcome to Cinderhill!
 deflect Ha! Another time, friend.
 unknown I'm afraid I can't help you there, friend.
 
@@ -56,3 +56,10 @@ topic LIGHTS,GHOST
   say Ghost stories. Pip's been at you, I see.
 topic HATCH
   say There's no hatch. Well. None that anyone uses.
+
+; what the squad finds
+topic LEDGER
+  needs LEDGER
+  say Where did you get that? That desk is locked. It's grain, friend. Forty barrels of grain.
+  else The town's books are in good order, friend.
+  hint That was quick. I'd like a look at his desk.

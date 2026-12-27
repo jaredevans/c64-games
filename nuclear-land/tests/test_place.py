@@ -65,17 +65,20 @@ def main():
         ('ROOK', 'beside', ['RUTS_H', 'RUTS_V'], [], False, 'TRACKS', None, [], 'rook: cart tracks lead to the storehouse', None),
         ('ROOK', 'beside', ['PLANK', 'GAP'], ['TRACKS'], False, None, None, [(43, 40, t['GAP'])],
          'rook pulls a loose board. a way in.', 'the loose board hangs open.'),
+        ('DIALS', 'beside', ['DESK', 'DESK_OPEN'], [], False, 'LEDGER', None,
+         [(x, make_place.rows_of([r['key'] for r in p['rooms']].index('HALL') + 1) + 6, t['DESK_OPEN']) for x in (19, 20, 21)],
+         'dials: a ledger. forty barrels a week!', 'the desk drawer hangs open.'),
         ('MAREN', 'beside', ['DRUM'], [], False, 'DRUMS', None, [], "maren: warm drums. it's reactor water.", "still warm. this week's water."),
     ]
     for g, w in zip(got, want, strict=True):
         check(g == w, f'spot: {w[0]} {w[1]} {" ".join(w[2])}' + ('' if g == w else f': {g}'))
     kw = p['keywords']
-    check(kw[:3] == ['NAME', 'JOB', 'CINDERHILL'] and len(kw) == 16 + 32 and kw[16:18] == ['REACTOR', 'VOSS'],
+    check(kw[:3] == ['NAME', 'JOB', 'CINDERHILL'] and len(kw) == 16 + 35 and kw[16:18] == ['REACTOR', 'VOSS'],
           'shared words have ids 0-15, Cinderhill\'s own 16 and up')
     check([kw[i] for i in p['known_ids']] == ['NAME', 'JOB', 'REACTOR', 'VOSS'], 'known on arrival: NAME JOB REACTOR VOSS')
     check(p['flags'] == ['TREATED'], 'one named flag')
     e = p['ending']
-    check((e['who'], e['topic'], e['proofs'], e['need']) == ('v', 'CORWIN', ['CARTS', 'BARRELS', 'TRACKS', 'TAPPED', 'DRUMS'], 2), 'the ending')
+    check((e['who'], e['topic'], e['proofs'], e['need']) == ('v', 'CORWIN', ['CARTS', 'BARRELS', 'TRACKS', 'TAPPED', 'DRUMS', 'LEDGER'], 2), 'the ending')
     check([c['letter'] for c in p['cast']] == list('hbtjopcv') and p['cast'][7]['tiles'] == ['VOSS_BODY', 'VOSS_HEAD'], 'the cast')
     check(make_place.place_list() == ['cinderhill'], 'Cinderhill is place 0, and the only one on the disk')
     size = len(make_disk.place_file(p, 0, {'cinderhill': 0})) - 2
@@ -91,7 +94,7 @@ def main():
     broken('9 in the cast', 'cast v VOSS', 'cast w WALT colour 1\ncast v VOSS', '8 cast', line=15)
     broken('17 spots', '; outside the back fence\n', 'use ROOK on ROAD\n  say x\n' * 11, '16 spots', line=False)
     broken('49 local words', 'known REACTOR VOSS', 'known REACTOR VOSS ' + ' '.join(f'W{chr(65 + i // 26)}{chr(65 + i % 26)}'
-                                                                                 for i in range(17)), '49', line=False)
+                                                                                 for i in range(14)), '49', line=False)
     broken('an ending on a topic that does not exist', 'after v CORWIN', 'after v MONEY', 'MONEY')
     broken('something to open that is not on the map', 'open GATE', 'open HATCH_OPEN', 'nothing on the map',
            line=next(s['line'] for s in p['spots']))
@@ -107,7 +110,7 @@ def main():
     broken('a way from nowhere', down, 'way ATTIC 8 4 to BASEMENT 8 5\n', 'ATTIC')
     broken('a way to nowhere', down, 'way 34 4 to ATTIC 8 5\n', 'ATTIC')
     broken('a way out of a wall', down, 'way 40 40 to BASEMENT 8 5\n', 'never opens')
-    for why, to, word in (('a wall', '40 40', 'stand'), ('a hot spot', '7 5', 'hot'), ("Corwin's place", '30 40', 'CORWIN'),
+    for why, to, word in (('a wall', '40 40', 'stand'), ('a hot spot', '7 5', 'hot'), ("Corwin's place", '31 40', 'CORWIN'),
                           ("Pip's round", '10 24', 'PIP'), ('another way', '34 4', 'a way too'), ('off the map', '64 5', 'off the map')):
         broken(f'a way into {why}', down, f'way 21 24 to {to}\n  say x\n' + down, word, line=False)
     broken('a way without a message', '  say the squad climbs down into the dark.\n', '', 'no say', line=False)

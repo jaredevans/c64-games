@@ -58,9 +58,11 @@ def something_everywhere():
 def main():
     p = make_place.load('cinderhill')
     f = {x['word']: x for x in p['finds']}
-    check(set(f) == {'GAUGE', 'RUNOFF', 'STAMP', 'BOLT', 'BISCUIT'}, f'five finds: {" ".join(f)}')
+    check(set(f) == {'GAUGE', 'RUNOFF', 'STAMP', 'BOLT', 'BISCUIT', 'LOGBOOK', 'KNOCK'}, f'seven finds: {" ".join(f)}')
     check([(f[w]['x'], f[w]['y'], f[w]['by']) for w in ('GAUGE', 'RUNOFF', 'STAMP', 'BOLT', 'BISCUIT')] ==
           [(7, 16, 'DIALS'), (47, 33, 'MAREN'), (58, 25, 'VESNA'), (15, 6, None), (42, 42, 'ROOK')], 'where they are, and whose')
+    check([(p['rooms'][f[w]['room'] - 1]['key'], f[w]['x'], f[w]['y'], f[w]['by']) for w in ('LOGBOOK', 'KNOCK')] ==
+          [('HOUSE', 16, 8, None), ('HOUSE', 15, 4, 'VESNA')], "two of them in Voss's house")
     check(f['GAUGE']['say'] == 'chalk on the gauge. going down.' and f['GAUGE']['again'] == 'same marks. still going down.', 'their lines')
     check(all(w in p['keywords'] for w in f), 'their words belong to the location')
     look = next(k for k in p['looks'] if (k['x'], k['y']) == (52, 41))

@@ -44,7 +44,8 @@ def main():
           'every text line fits 24 columns')
     # the skill spots' words have ids after every answer's word, and no topic reveals them
     kw = d['keywords']
-    check(kw[-7:] == ['TAPPED', 'TRACKS', *(f['word'] for f in d['finds'])], f'TAPPED, TRACKS and the finds end the dictionary ({len(kw)} words)')
+    last = ['TAPPED', 'TRACKS', 'LEDGER', 'DRUMS', *(f['word'] for f in d['finds'])]
+    check(kw[-len(last):] == last, f'what the skill spots teach and the finds end the dictionary ({len(kw)} words)')
     check(not any(w in t['reveals'] for p in d['people'].values() for t in p['topics'].values()
                   for w in ('TRACKS', 'TAPPED')), 'no answer reveals TRACKS or TAPPED')
 

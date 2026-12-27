@@ -37,11 +37,10 @@ topic CORWIN,MAYOR
 topic GHOST
   say Pip's ghost. Banging under the yard at night. Old pipes settling. Nothing more.
 topic VOSS
-  needs TRACKS
+  needs TRACKS LOGBOOK
   say The night Voss vanished, Voss came to this gate and I let him in. He never came back out. By morning the reactor was barred from the inside. So we sealed the whole compound. Nobody has gone in since.
   else Voss is Keeper business.
   hint That's a sore spot. Rook should look along the back fence.
-  ; stage 2: also needs LOGBOOK
 topic LIGHTS
   say Lights? The reactor is sealed. If there are lights in there, nobody I know is carrying them.
 topic COOLANT
@@ -57,3 +56,10 @@ topic TRACKS
   say Tracks round the back? We don't use the back.
 topic TAPPED
   say Tapped. The line was tapped, and my Keepers walked past it every night. Someone will answer for that.
+
+; what the squad finds
+topic LOGBOOK
+  needs LOGBOOK
+  say That's Voss's hand. Less coolant every night, and he never told me. Ask me about VOSS.
+  else What logbook?
+  hint Voss would have kept one. His house is on Market Row.

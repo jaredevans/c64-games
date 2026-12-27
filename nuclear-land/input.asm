@@ -739,6 +739,22 @@ walk_script
         +idle 4
         +use
 }
+!if AUTOWALK = 74 {             ; below a door: in and out
+        +idle 4
+        +steps 1, K4_I, K_NONE
+        +idle 4
+        +steps 1, K4_K, K_NONE
+        +idle 1
+}
+!if AUTOWALK = 75 {             ; the desk: Dials twice, then Vesna
+        +idle 4
+        +press 2, 7, K7_2
+        +idle 4
+        +uses 2
+        +press 2, 7, K7_1
+        +idle 4
+        +use
+}
 !if AUTOWALK = 40 {             ; tests/test_ending.py: Dials finds the tap on the way, then down to Voss, T
         +into_yard
         +to_valve
