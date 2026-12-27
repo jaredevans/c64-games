@@ -4,7 +4,6 @@ MAP_START_Y = 24
 PLACE_N = 11
 map_data !binary "gen/cinderhill.bin"
 map_below !binary "gen/cinderhill_below.bin"
-map_rad !binary "gen/cinderhill_rad.bin"
 HAS_BASEMENT = 1
 DOWN_X = 20
 DOWN_Y = 53

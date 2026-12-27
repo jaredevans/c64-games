@@ -3,7 +3,6 @@ MAP_START_X = 29
 MAP_START_Y = 19
 PLACE_N = 2
 map_data !binary "gen/testmap.bin"
-map_rad !binary "gen/testmap_rad.bin"
 HAS_BASEMENT = 0
 DOWN_X = 0
 DOWN_Y = 0

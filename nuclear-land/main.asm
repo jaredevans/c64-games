@@ -16,7 +16,7 @@ basic_end
 * = $080d
 start
         sei
-        lda #$36                ; BASIC ROM out (COLBUF at $B800 must read back as RAM), KERNAL+I/O in
+        lda #$36                ; BASIC ROM out (RAM up to $BFFF), KERNAL+I/O in
         sta $01
         lda #COL_DGREY
         sta VIC_BORDER
@@ -62,7 +62,11 @@ start
         jsr people_init
         jsr squad_init
         jsr hud_draw            ; needs the squad (squad_init)
-        jsr status_init         ; needs the leader's cell (walk_init)
+        jsr rad_update          ; needs the leader's cell (walk_init)
+        jsr status_init
+!ifdef RADTEST {
+        jsr radtest_run
+}
 !ifdef STRESS {                 ; test mode: 7 more sprites whose DMA covers lines 212-213
         ldx #1
 -       lda #SPR_LEADER_PTR
@@ -292,6 +296,6 @@ timing_job !byte 0
 PORTRAIT_BUF  = *
 PORTRAIT_EYES = PORTRAIT_BUF + 2736             ; after the 2432 bitmap + 304 colour bytes
 PORTRAIT_END  = PORTRAIT_EYES + 1 + 4 * 68      ; sprite count, up to 4 sprites of 68 bytes
-!if PORTRAIT_END > COLBUF {
-        !error "code/data overran COLBUF ($B800)"
+!if PORTRAIT_END > VIC_BANK {
+        !error "code/data overran the VIC bank ($C000)"
 }

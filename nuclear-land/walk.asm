@@ -139,6 +139,7 @@ walk_update
 ; on_step_end: once per completed step (scrolling or sprite glide), on its last glide frame - never
 ; a buffer-flip frame
 on_step_end
+        jsr rad_update
         jsr squad_step          ; radiation, Maren's recovery, heal cooldown
         jsr level_check         ; onto the open hatch / the stairs: the other level
         jmp status_draw
@@ -211,6 +212,7 @@ level_check
 ; (display off meanwhile, as talk_leave does). Only called with the leader standing still.
 !zone travel
 travel
+        jsr rad_update
         ldx underground
         lda lvl_lo_x,x
         sta cam_lo_x

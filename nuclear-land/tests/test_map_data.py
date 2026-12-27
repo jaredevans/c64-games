@@ -1,7 +1,6 @@
 """M2 Task 1: generated map data obeys the spec's rules (pure Python, no VICE).
 
-Both maps: 2-row blocked top/bottom border, radiation field = max(0, 8 - 2*chebyshev distance to the
-nearest hot tile), an unclamped start, hot tiles never cut off any reachable cell (gate shut or open),
+Both maps: 2-row blocked top/bottom border, an unclamped start, hot tiles never cut off any reachable cell (gate shut or open),
 every reachable cell has a place name, the charset budget holds. Cinderhill: the seven townspeople in
 sprite order, each reachable without crossing a hot tile, Pip's wander box, hot-spot clusters, the
 reactor dome. Test map: the M1 layout plus two hot tiles and no people."""
@@ -42,10 +41,9 @@ def check_map(name):
     tiles = inc_consts(gen / 'tiles.inc')
     bb = tiles['BLOCK_BASE']
     mp = (gen / f'{name}.bin').read_bytes()
-    rad = (gen / f'{name}_rad.bin').read_bytes()
     js = json.loads((gen / f'{name}.json').read_text())
     check(js == json.loads(json.dumps(meta)), f'{name}: json matches convert() result')
-    check(len(mp) == W * H and len(rad) == W * H, f'{name}: 64x48 map and radiation field')
+    check(len(mp) == W * H, f'{name}: 64x48 map')
 
     gate = {tiles[k] for k in tiles if k.startswith('T_GATE')}
 
@@ -60,11 +58,6 @@ def check_map(name):
     border = [(x, y) for y in range(H) for x in range(W) if x in (0, W - 1) or y in (0, 1, H - 2, H - 1)]
     check(all(blocked(x, y) for x, y in border), f'{name}: border (cols 0/63, rows 0,1,46,47) all blocked')
     check(all(not blocked(x, y) for x, y in hot), f'{name}: hot tiles are passable')
-
-    def cheb(a, b):
-        return max(abs(a[0] - b[0]), abs(a[1] - b[1]))
-    want = [max(0, 8 - 2 * min((cheb((x, y), h) for h in hot), default=99)) for y in range(H) for x in range(W)]
-    check(list(rad) == want, f'{name}: radiation field = max(0, 8 - 2*chebyshev distance)')
 
     sx, sy = meta['start']
     check(not blocked(sx, sy) and 19 <= sx <= 44 and 9 <= sy <= 39, f'{name}: start {sx},{sy} passable, camera unclamped')

@@ -171,8 +171,9 @@ people_try_step
         lda (zp_src),y
         cmp #BLOCK_BASE
         bcs .no
-        jsr rad_at              ; not hot
-        cmp #8
+        cmp #T_HOT0             ; not hot
+        beq .no
+        cmp #T_HOT1
         beq .no
         ldx pp_i                ; go: from-cell = old cell, offset = -8 * direction
         ldy pp_dir

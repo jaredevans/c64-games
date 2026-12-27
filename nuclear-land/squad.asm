@@ -389,7 +389,7 @@ maren_use
         lda #<msg_jory
         ldx #>msg_jory
         jmp msg_set
-.squad  jsr leader_rad
+.squad  lda rad_now
         cmp #8
         bne +
         lda #<msg_too_hot
@@ -641,7 +641,7 @@ game_over   !byte 0
 ; squad_step: once per completed step (from on_step_end) - radiation, Maren's recovery, cooldown
 !zone squad_step
 squad_step
-        jsr leader_rad
+        lda rad_now
         cmp #8
         bne .nothot
         ldx #3                  ; on a hot spot: everyone takes HOT_DAMAGE, floored at 0
@@ -679,14 +679,6 @@ squad_step
 +       lda #1
         sta hud_dirty
         rts
-
-; leader_rad: A = radiation level at the leader's cell
-leader_rad
-        lda leader_x
-        sta zp_tmp
-        lda leader_y
-        sta zp_row
-        jmp rad_at
 
 ; leader_colour: squad sprite colour = leader's colour
 leader_colour

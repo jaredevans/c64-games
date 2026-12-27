@@ -155,4 +155,4 @@ ACT_NONE  = $ff
 MODE_WALK = 0
 MODE_TALK = 1
 
-COLBUF      = $b800     ; 1 KB colour staging buffer, same layout as colour RAM
+COLBUF      = $0400     ; 1 KB colour staging buffer, same layout as colour RAM (the C64's own screen, unused here)
