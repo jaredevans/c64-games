@@ -13,6 +13,7 @@ topic JOB,WORK
   say I buy cheap and sell dear. Cinderhill sells water cheaper than anywhere on the road.
 topic CARAVAN
   say Six wagons, twelve drivers, one boss. Me. We leave when the drums are full.
+  aside ROOK Twelve drivers, and nobody's watching the drums.
 topic VOSS
   say Never met anyone by that name.
 topic REACTOR
@@ -24,10 +25,16 @@ topic KEEPERS
 topic DIMMERS
   say If the Dimmers shut that reactor down, I lose my best supplier.
 topic WATER
+  needs STAMP BISCUIT
   say All right. It doesn't come from the pump. I buy it by the barrel, forty a week, and it comes from the back of the reactor. Men from town roll the BARRELS up to my wagons after dark. Who they work for is their business.
-  ; stage 1: needs STAMP or BISCUIT - else Water's water. I buy it, I sell it.
+  else Water's water. I buy it, I sell it.
+  hint Traders talk once you already know. I want a look at those drums.
 topic BARRELS,DRUMS
+  needs STAMP BISCUIT
   say Old pre-war drums, stamped with the town hall's mark. I bring them back empty. They come back full.
+  else Drums are drums, friend.
+  hint I'd like a closer look at one of those drums.
+  aside VESNA Town hall drums. So somebody at the town hall knows.
 topic CORWIN,MAYOR
   say The mayor is a fine host. Very fine. Ask the mayor yourself.
 topic TANKS
@@ -35,4 +42,19 @@ topic TANKS
 topic CARTS
   say Not mine. Mine are wagons. Tanker carts belong to the town.
 topic COOLANT
+  needs STAMP BISCUIT
   say Coolant? It's water. Clean, warm, and nobody misses it. That's what I was told.
+  else Coolant? I sell salt.
+  hint Too quick, that answer. The drums will tell us more.
+
+; what the squad finds
+topic STAMP,MARK
+  needs STAMP
+  say So you can read. Yes, that's the town hall's mark. Go on, ask me about the WATER.
+  else Every drum has some mark on it.
+  hint I'd like a closer look at one of those drums.
+topic BISCUIT,DOG
+  needs BISCUIT
+  say Biscuit came home, all mud and burrs! I owe you one, friend. Ask me about the WATER.
+  else My dog. Two nights gone now. If you find Biscuit, I'd owe you.
+  hint Rook could track a dog.

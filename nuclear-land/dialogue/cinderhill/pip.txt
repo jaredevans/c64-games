@@ -12,15 +12,20 @@ topic NAME
 topic JOB,WORK
   say I'm a kid. My job is finding stuff. I found a GHOST once.
 topic GHOST
+  needs BOLT
   say It lives in a hole behind the big dome, in the reactor yard. There's a metal HATCH in the weeds. It bangs at night, like somebody hitting pipes. I'm not scared.
-  ; stage 1: needs BOLT - else I only tell friends about the ghost.
+  else I only tell friends about the ghost.
+  hint Pip lost something out by the wrecks. Let's find it.
 topic HATCH
+  needs BOLT
   say Round the back of the dome, by the fat pipe. You need a tinker to open it. I tried with a stick.
-  ; stage 1: needs BOLT - else What hatch? I don't know any hatch.
+  else What hatch? I don't know any hatch.
+  hint Pip knows. Find what Pip lost, and we're friends.
+  aside DIALS Rusted shut? That's my favourite kind of shut.
 topic REACTOR
   say The Warden won't let me in. I climb the back fence, though. There's a hole only I fit through.
 topic VOSS
-  say Mister Voss gave me a bolt once. Now he's gone. Maybe the ghost ate him.
+  say Mister Voss gave me a lucky bolt once. I lost it, out by the wrecks. Now he's lost too. Maybe the ghost ate him.
 topic BRANDT,WARDEN
   say The Warden's scary. Don't tell the Warden I was on the fence.
 topic TAMSIN
@@ -33,6 +38,7 @@ topic ODALYS,SWEETS
   say Odalys has real sweets! From the road!
 topic CORWIN,MAYOR
   say The mayor pats my head. I hate it. The mayor's men push carts around at night and they're so loud.
+  aside ROOK Loud carts are heavy carts. They'll have left marks.
 topic CARTS
   say Big squeaky carts. They go to the storehouse.
 topic LIGHTS
@@ -44,4 +50,11 @@ topic KEEPERS
 topic DIMMERS
   say Tamsin's friends. They want to turn the reactor off. Then it's dark at night. I don't like that.
 topic CARAVAN
-  say The caravan has a dog! Its name is Biscuit.
+  say The caravan has a dog! Its name is Biscuit. It ran off, and nobody can find it.
+
+; what the squad finds
+topic BOLT
+  needs BOLT
+  say My bolt! You found it! For that you get a secret. Ask me about the GHOST.
+  else Mister Voss gave it to me. I lost it, playing in the wrecks.
+  hint Then let's go and search those wrecks.

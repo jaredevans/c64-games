@@ -18,10 +18,12 @@ topic OUTSIDERS,SABOTAGE
   say Raiders, drifters, who knows? Not you, of course. You have honest faces.
 topic VOSS
   say Poor Abel. Wandered off into the wastes, I fear. That reactor was his whole life.
+  aside VESNA "Was", he said. Did you hear that?
 topic WATER
   say Plenty for everyone, if people are sensible. I've asked the town to use less.
 topic TANKS
   say Hesper frets. Hesper always frets. Evaporation, friend. A hot summer.
+  aside DIALS Evaporation. From covered tanks.
 topic CARAVAN
   say The caravans keep us alive! Salt, tools, medicine. I welcome them all.
 topic ODALYS,FINCH

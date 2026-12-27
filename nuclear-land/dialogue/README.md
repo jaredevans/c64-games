@@ -18,12 +18,16 @@ Each file is one person, in the same format as `dialogue/cinderhill/hesper.txt`:
   the squad has done instead. `needs` before the first topic counts for all of them.
 - `else` is what the person says to a secret until then. Without one they say their `deflect` line.
   After being asked, the header shows `holding something back` until the secret is out.
+- `hint` is what Vesna can say after that brush-off, if the player presses `1`. Every secret has one: it says
+  where to look or whom to send, and teaches no word. `hint` before the first topic goes with a `needs` there.
+- `aside ROOK ...` is what a squad member can add to an answer, once the player presses their number.
+  One per topic. The game prints the name in front. An aside may teach a word in CAPITALS, but not a find's and
+  not one of the ending's proofs. In Cinderhill each person has two asides, by different members.
 
-An `else` line behind `;` isn't used yet. `; stage 1: needs GAUGE - ...` names the find it's waiting
-for; `; spare: ...` waits for nothing.
+An `else` line behind `; spare:` isn't used. `; stage 2: ...` says what a later find will add.
 
-Words in CAPITALS in a `say` line join the squad's Known list when the answer is given. Nothing
-else is capitalised, so no word gets added by accident. All text wraps to 24 columns in the game.
+Words in CAPITALS in a `say` line join the squad's Known list when the answer is given, those in an
+`aside` when it is spoken. Nothing else is capitalised, so no word gets added by accident. All text wraps to 24 columns in the game.
 
 `hesper.txt` is the M3 file plus new topics at the end, marked NEW. The M3 lines are unchanged.
 The new topics answer words the squad learns from other people.
@@ -32,12 +36,12 @@ The new topics answer words the squad learns from other people.
 
 | Who | Where | What they give up |
 |---|---|---|
-| Hesper | pump house | TANKS: the tanks drain too fast, which points to CORWIN and the CARAVAN |
+| Hesper | pump house | TANKS, once Dials has read the GAUGE on the pump: the tanks drain too fast, which points to CORWIN and the CARAVAN |
 | Brandt | reactor gate | VOSS, once the squad has found the TRACKS: Voss went into the compound that night and the Keepers sealed it. Also names PIP, who climbs the back fence |
-| Tamsin | greenhouse | REACTOR: the runoff kills the plants. VOSS: there are LIGHTS in the reactor at night |
+| Tamsin | greenhouse | REACTOR: the runoff kills the plants. VOSS, once Maren has looked at the RUNOFF: there are LIGHTS in the reactor at night |
 | Jory | west-edge shack | Only after Maren's treatment: the mayor's men filling tanker CARTS at the COOLANT VALVE |
-| Odalys | caravan camp | WATER: it's bought by the barrel from the back of the reactor, so BARRELS. Asked about the barrels, Odalys adds that they're stamped with the town hall's mark |
-| Pip | Market Row | JOB gives the GHOST. GHOST gives the HATCH behind the dome. Also names JORY and ODALYS |
+| Odalys | caravan camp | WATER, once Vesna has seen the STAMP on the drums or Rook has found the dog BISCUIT: it's bought by the barrel from the back of the reactor, so BARRELS. Asked about the barrels, Odalys adds that they're stamped with the town hall's mark |
+| Pip | Market Row | JOB gives the GHOST. GHOST gives the HATCH behind the dome, once somebody has found the lost BOLT. Also names JORY and ODALYS |
 | Corwin | town hall | Answers everything warmly and lies. Blames OUTSIDERS. Never confesses |
 | Voss | basement | The tapped coolant line, and names Corwin. PROOF says what the town would need |
 
@@ -73,7 +77,7 @@ These are the `use` and `ending` lines of `places/cinderhill.txt`.
    | Rook, back of the compound fence | `rook: cart tracks lead to the storehouse` | TRACKS joins Known |
    | Dials, the coolant valve (inside the grounds) | `dials: someone tapped the coolant line!` | TAPPED joins Known |
    | Dials, the hatch, HATCH known | `dials forces the hatch. stairs go down.` | The hatch opens to the basement |
-   | Dials, the hatch, HATCH not known | `dials finds nothing to fix.` (as now) | Nothing |
+   | Dials, the hatch, HATCH not known | `dials: a rusted plate. ask around first.` | Nothing |
    | Vesna, next to Brandt | `vesna talks brandt into opening up.` | The gate opens |
    | Maren, next to Jory | `maren treats jory's fever.` | The TREATED flag is set, and Jory talks |
 
@@ -104,14 +108,14 @@ These are the `use` and `ending` lines of `places/cinderhill.txt`.
 
 ## Numbers
 
-- **Keywords:** Cinderhill has 26 words of its own, of at most 48: 2 known at the start (besides the shared
-  NAME and JOB), 22 from answers and 2 from skill spots. The two Known rows show about the newest dozen.
+- **Keywords:** Cinderhill has 31 words of its own, of at most 48: 2 known at the start (besides the shared
+  NAME and JOB), 22 from answers, 2 from skill spots and 5 finds. The two Known rows show about the newest dozen.
   Older words stay known and still work when typed.
-- **Topics:** 155 across the 8 people. Hesper has the most at 27, under the limit of 32.
+- **Topics:** 159 across the 8 people. Hesper has the most at 28, under the limit of 32.
 - **Size:** each person's part of the talk file may be 4.6 KB; the largest is Hesper's.
 - **Checks:** the draft passes all of the tool's own limits:
   - 24 columns per line;
-  - 14 lines per answer;
+  - 15 lines for a question, its answer and the aside;
   - no two keywords sharing their first 4 letters within one person;
   - only characters the font has.
 

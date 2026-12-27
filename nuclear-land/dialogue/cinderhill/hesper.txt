@@ -13,10 +13,12 @@ topic JOB,WORK
   say I work the PUMP. Every drop in Cinderhill passes through my hands first.
 topic PUMP
   say Pre-war pump. The REACTOR drives it. When the reactor coughs, the pump coughs.
+  aside DIALS A fine old pump. Somebody chalks marks on the gauge, too.
 topic WATER
   say Clean water is the only thing worth a fight out here. We keep it in the TANKS.
 topic KEEPERS
   say Warden Brandt's people. Stiff necks, but they keep thieves away from the reactor.
+  aside VESNA So it's BRANDT at the gate. Leave the talking there to me.
 topic REACTOR
   say It runs the lights, the pump and the greenhouse. Lately it sputters. The KEEPERS pray to it. The DIMMERS curse it.
   ; spare: else Ask the Keepers. They think they own it.
@@ -28,8 +30,10 @@ topic DIMMERS
 topic CARAVAN
   say Traders come up the east road and camp past the square. They pay well for water. Too well.
 topic TANKS
+  needs GAUGE
   say I measure the tanks every night. They drain faster than this town can drink. Someone is taking it. The mayor's caravan friends, I'd bet. Ask CORWIN about his CARAVAN deals.
-  ; stage 1: needs GAUGE - else Tanks are tanks. Why do you care?
+  else Tanks are tanks. Why do you care?
+  hint There's a gauge on that pump. Let Dials read it, then ask again.
 topic CORWIN,MAYOR
   say The mayor smiles a lot for a man in a dry town. Corwin gets his water first. Always has.
   ; spare: else The mayor is the mayor.
@@ -70,3 +74,10 @@ topic CARTS
   say I hear wheels some nights, heavy ones, going south. I don't go out after dark. Not any more.
 topic BARRELS
   say Barrels of water? Not from my pump. I'd know. I count every drop.
+
+; what the squad finds
+topic GAUGE
+  needs GAUGE
+  say Chalk marks, one a night. You've got good eyes. Now ask me about the TANKS.
+  else It's a gauge. It points at things.
+  hint Dials would get more out of that gauge than we do.

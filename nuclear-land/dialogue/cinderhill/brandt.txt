@@ -33,6 +33,7 @@ topic WATER,TANKS
   say Water is Hesper's business, not mine.
 topic CORWIN,MAYOR
   say The mayor sends my Keepers bread every week and asks how the reactor is doing. Every week. Very kind.
+  aside VESNA Free bread, and always the same question. That's not kindness.
 topic GHOST
   say Pip's ghost. Banging under the yard at night. Old pipes settling. Nothing more.
 topic VOSS
@@ -40,10 +41,12 @@ topic VOSS
   say The night Voss vanished, Voss came to this gate and I let him in. He never came back out. By morning the reactor was barred from the inside. So we sealed the whole compound. Nobody has gone in since.
   else Voss is Keeper business.
   hint That's a sore spot. Rook should look along the back fence.
+  ; stage 2: also needs LOGBOOK
 topic LIGHTS
   say Lights? The reactor is sealed. If there are lights in there, nobody I know is carrying them.
 topic COOLANT
   say The cooling water comes up from the town tanks to a valve in the yard. My Keepers walk the fence. There are six of us. It is a long fence.
+  aside ROOK A long fence and six people. I'd come in from the back.
 topic VALVE
   say The coolant valve is in the yard, behind the dome. Shut tight, last time I looked.
 topic CARTS

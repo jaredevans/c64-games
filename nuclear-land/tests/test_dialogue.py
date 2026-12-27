@@ -59,7 +59,7 @@ def main():
     def topic(who, name):
         return d['people'][who]['topics'][name]
 
-    t = Talk('h')
+    t = Talk('h', known=[*d['known_ids'], kw.index('GAUGE')])
     known0 = list(t.known)
     ans = t.ask('TANKS')
     check(ans == h['topics']['TANKS']['say'] and kw.index('CORWIN') in t.known and kw.index('CARAVAN') in t.known
@@ -81,8 +81,6 @@ def main():
     check(j.ask('CARTS') == j.p['deflect'] and kw.index('CARTS') not in j.known, 'Jory is locked by the fever')
     j = Talk('j', flags=('TREATED',))
     check(j.ask('CARTS') == topic('j', 'CARTS')['say'], 'treated, Jory talks')
-    locked = sorted((c, n) for c, p in d['people'].items() if c != 'j' for n, t in p['topics'].items() if t['needs'])
-    check(locked == [('b', 'VOSS')], f'nothing else is locked yet ({locked})')
 
     # the squad speaks up: an aside after an answer, Vesna's hint after a brush-off
     with tempfile.TemporaryDirectory() as td:

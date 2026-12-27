@@ -14,10 +14,12 @@ topic NAME,ABEL,VOSS
   say Abel Voss. I've kept this reactor going for twenty years. The last few weeks, by hand.
 topic JOB,WORK
   say Every two hours I bleed the pressure and top up the core by hand from the old cistern. I haven't slept a night through in a month.
+  aside MAREN You need sleep. We'll watch the dials for an hour.
 topic REACTOR
   say It isn't broken. It's thirsty. Someone has been drawing off its cooling water. Short of coolant, the core runs hot and it sputters. One day it won't.
 topic COOLANT
   say It comes from Hesper's tanks, up the line to the valve in the yard. Somebody fitted a second outlet to that line. A neat job. Not an outsider's.
+  aside DIALS I'd like to meet whoever fitted that. Then I'd like a word.
 topic VALVE
   say Look at the valve behind the dome. There's a tap on it I never put there.
 topic CORWIN,MAYOR

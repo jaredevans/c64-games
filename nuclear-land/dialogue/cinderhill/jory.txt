@@ -15,8 +15,10 @@ topic NAME
   say Jory Platt. I work the pump with Hesper. Worked. Thank you for the medicine.
 topic JOB,WORK
   say Night shift at the pump. That's how I saw them. The mayor's men, three nights running, filling tanker CARTS at the COOLANT VALVE up in the yard. They saw me too. Two days later the fever came.
+  aside MAREN Drink clean water and stay warm. You'll mend.
 topic CARTS
   say Tanker carts, pulled by hand. Full, they went south, towards the town hall.
+  aside ROOK Full carts leave deep marks. I'll find them.
 topic VALVE
   say The valve is behind the dome. They came in through the back fence. The Keepers only watch the front.
 topic COOLANT

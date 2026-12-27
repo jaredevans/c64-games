@@ -12,6 +12,7 @@ topic NAME
   say Tamsin Reyes. I grow what this town eats, in the GREENHOUSE. What's left of it.
 topic JOB,WORK
   say Beans, squash, a little corn. Half the beds by the runoff ditch are dead this year.
+  aside MAREN Drought doesn't kill one bed and spare the next. I want to see that ditch.
 topic GREENHOUSE
   say Pre-war glass, patched with plastic. The reactor heats it. Some days I wish it didn't.
 topic DIMMERS
@@ -46,10 +47,17 @@ topic BARRELS
 topic JORY
   say Poor Jory. Worked nights at the pump, then the fever took hold. Send your medic, if you have one.
 topic VOSS
+  needs RUNOFF
   say Everyone says Voss is gone, and nobody asks. All I know is what I see from my window. LIGHTS in the reactor, at night.
-  ; stage 1: needs RUNOFF or LOGBOOK - else Voss was a good man. Was. That's all.
+  else Voss was a good man. Was. That's all.
+  hint It's the ditch that matters here. Maren should look at it first.
+  ; stage 2: also needs LOGBOOK
 topic LIGHTS
+  needs RUNOFF
   say A lamp, low down by the dome, after midnight. The Keepers don't go in there. So who does?
+  else Lights? I'm asleep by dark.
+  hint Not true. Let Maren look at that ditch, then ask again.
+  aside ROOK A lamp doesn't light itself.
 topic COOLANT
   say Coolant is just water through the core. Short of it, the reactor runs hot, and hot reactors sputter. Ask a tinker.
 topic VALVE

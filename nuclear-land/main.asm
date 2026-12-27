@@ -91,6 +91,14 @@ start
         lda #KW_HATCH
         jsr known_add
 }
+!ifdef KNOW_FINDS {             ; tests about something else: the squad has made every find here
+        ldy #0
+-       lda find_word,y
+        jsr known_add           ; (keeps Y)
+        iny
+        cpy find_n
+        bne -
+}
 !ifdef KNOW_TRACKS {            ; tests/test_talk_rules.py: Brandt held back on VOSS, then Rook found the tracks
         lda #KW_TRACKS
         jsr known_add

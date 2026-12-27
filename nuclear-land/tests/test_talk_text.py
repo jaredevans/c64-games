@@ -10,7 +10,7 @@ import vice  # noqa: E402
 import make_portrait  # noqa: E402
 import talkview  # noqa: E402
 from c64render import nearest_index, set_palette  # noqa: E402
-from talksim import Talk  # noqa: E402
+from talksim import Talk, data  # noqa: E402
 
 WORDS = ['water', 'pump', 'name', 'job', 'keepers', 'reactor', 'voss', 'tanks']   # TYPESCRIPT 4
 AT = 5_009_500 + 1400 * vice.CYCLES_PER_FRAME
@@ -18,7 +18,7 @@ AT = 5_009_500 + 1400 * vice.CYCLES_PER_FRAME
 
 def main():
     set_palette(vice.palette())
-    prg = vice.build({'AUTOWALK': 18, 'TYPESCRIPT': 4})
+    prg = vice.build({'AUTOWALK': 18, 'TYPESCRIPT': 4, 'KNOW_FINDS': 1})
     lab = vice.labels(prg)
     font, redraws = vice.memread(prg, lab['talk_font'], 1024, wait_s=8.0, extra_reads=[(8.0, lab['conv_redraws'], 1)])
     # review #3: a full redraw of the area takes ~6 frames, so it happens at most once per question
@@ -27,6 +27,7 @@ def main():
     shot = vice.screenshot(prg, AT)
     shot.save(vice.BUILD / 'talk_text.png')
     t = Talk('h')
+    t.known += [t.keywords.index(f['word']) for f in data()['finds']]
     entries = [(ln, talkview.LGREY) for ln in t.enter()]
     for w in WORDS:
         entries.append(('> ' + w.upper(), talkview.YELLOW))

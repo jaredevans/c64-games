@@ -15,8 +15,8 @@ Say the new location is called `reservoir`.
    areas, people and exits. The README's "Building the assets" lists the characters, and
    `tools/make_map.py` starts with the exact format. Add 18 more rows for a basement.
 2. **`places/reservoir.txt`** has the title (10 characters at most), the message on arriving, the words the
-   squad knows from the start, the cast, what each squad member can do where, and the ending if the game
-   can end here. The format is at the top of `tools/make_place.py`.
+   squad knows from the start, the cast, what each squad member can do where, what there is to find, what
+   the squad says about things (see below), and the ending if the game can end here. The format is at the top of `tools/make_place.py`.
 3. **`dialogue/reservoir/<person>.txt`**, one for each person who talks. `dialogue/README.md` explains
    them.
 4. **A portrait** for each person who talks, as in the README's "Portraits". The cast line names it.
@@ -36,6 +36,33 @@ Say the new location is called `reservoir`.
    topic, skill spot or person can never be reached, or which exit has no way back. The tests do this too.
    With a name (`solve_place.py reservoir`) it plays that location alone.
 
+## Something to look at
+
+`U` should have an answer almost everywhere. Three kinds of lines in the place file give it one:
+
+```
+find GAUGE at 7 16 by DIALS
+  say chalk on the gauge. going down.
+  again same marks. still going down.
+look at 40 40
+  DIALS good lock. too good for grain.
+  ALL locked.
+kind BARREL
+  ROOK fresh mud. these barrels move.
+  ALL a drum.
+```
+
+- A **`find`** teaches its word, which no answer, known word or other find may teach as well. The word has to be
+  in the `say` line, where it lights up. Without `by`, any leader makes it; with it, the others say whose it is.
+  Topics and skill spots can need the word.
+- A **`look`** is about one cell, a **`kind`** about every tile of these kinds (the names in
+  `tools/make_tiles.py`, or `DOME`). Both have a line for each member; `ALL` is for those without one.
+- They all work from the cell itself and the four beside it. A find or look goes on something the player
+  can see: plain ground, road and floor are refused.
+- `U` goes through what is there one press at a time: new things, then used skill spots, finds, looks,
+  and kinds in the order of the file. So put rare kinds first and fences last.
+- The game puts the speaker's name in front (`dials: `), and name and line together have 40 characters.
+
 ## What the squad takes along
 
 Each location remembers what the squad did there: who it met and what they were asked, the skill spots
@@ -53,6 +80,10 @@ have something learned in one place matter in another.
 | Cast, figures on the map included | 8 |
 | Skill spots | 16 |
 | Map cells that one skill spot changes | 85 |
+| Finds | 16 |
+| Looks | 16 |
+| Looks and kinds together | 32 |
+| Tiles in all kinds together | 64 |
 | Exits | 8 |
 | Named areas | 16 |
 | Words of its own | 48 |

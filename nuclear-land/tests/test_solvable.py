@@ -67,10 +67,9 @@ def main():
 
     text = (NL / place).read_text()
     bolt = text[text.index('find BOLT'):text.index('find BISCUIT')]
-    need = (pip, 'topic LIGHTS\n', 'topic LIGHTS\n  needs BOLT\n  hint Look.\n')
-    broken('nobody can find the bolt', ['BOLT'], (place, bolt, ''), need)
-    broken('the bolt is where nobody gets', ['find BOLT', 'PIP: LIGHTS'], (place, 'find BOLT at 15 6', 'find BOLT at 35 5'),
-           (place, '  open GATE\n', ''), need)
+    broken('nobody can find the bolt', ['BOLT'], (place, bolt, ''))
+    broken('the bolt is where nobody gets', ['find BOLT', 'PIP: GHOST'], (place, 'find BOLT at 15 6', 'find BOLT at 35 5'),
+           (place, '  open GATE\n', ''))
 
     # two locations: Pip's ROAD needs CINDERHILL, a shared word that only the keeper of the test road says
     both = ('cinderhill', 'testroad')

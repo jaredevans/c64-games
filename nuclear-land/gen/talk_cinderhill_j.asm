@@ -39,9 +39,9 @@ dlg_j_topics
         !byte 64, 255, 255
         !word dlg_j_t0_say, dlg_j_deflect, dlg_j_t0_rev, 0, dlg_j_t0_hint
         !byte 64, 255, 255
-        !word dlg_j_t1_say, dlg_j_deflect, dlg_j_t1_rev, 0, dlg_j_t1_hint
+        !word dlg_j_t1_say, dlg_j_deflect, dlg_j_t1_rev, dlg_j_t1_aside, dlg_j_t1_hint
         !byte 64, 255, 255
-        !word dlg_j_t2_say, dlg_j_deflect, dlg_j_t2_rev, 0, dlg_j_t2_hint
+        !word dlg_j_t2_say, dlg_j_deflect, dlg_j_t2_rev, dlg_j_t2_aside, dlg_j_t2_hint
         !byte 64, 255, 255
         !word dlg_j_t3_say, dlg_j_deflect, dlg_j_t3_rev, 0, dlg_j_t3_hint
         !byte 64, 255, 255
@@ -83,6 +83,12 @@ dlg_j_t1_say
         !byte 3, 1, 13, 5, 46, 0
         !byte 0
 dlg_j_t1_rev !byte 31, 32, 33, $ff
+dlg_j_t1_aside !byte 2
+        !byte 77, 1, 18, 5, 14, 58, 32, 68, 18, 9, 14, 11, 32, 3, 12, 5, 1, 14, 32, 23, 1, 20, 5, 18, 0
+        !byte 1, 14, 4, 32, 19, 20, 1, 25, 32, 23, 1, 18, 13, 46, 32, 89, 15, 21, 39, 12, 12, 0
+        !byte 13, 5, 14, 4, 46, 0
+        !byte 0
+        !byte $ff
 dlg_j_t1_hint !byte 0
         !byte 86, 5, 19, 14, 1, 58, 32, 84, 1, 12, 11, 9, 14, 7, 32, 23, 15, 14, 39, 20, 0
         !byte 8, 5, 12, 16, 46, 32, 84, 8, 1, 20, 39, 19, 32, 1, 32, 6, 5, 22, 5, 18, 46, 0
@@ -96,6 +102,12 @@ dlg_j_t2_say
         !byte 8, 1, 12, 12, 46, 0
         !byte 0
 dlg_j_t2_rev !byte $ff
+dlg_j_t2_aside !byte 3
+        !byte 82, 15, 15, 11, 58, 32, 70, 21, 12, 12, 32, 3, 1, 18, 20, 19, 32, 12, 5, 1, 22, 5, 0
+        !byte 4, 5, 5, 16, 32, 13, 1, 18, 11, 19, 46, 32, 73, 39, 12, 12, 32, 6, 9, 14, 4, 0
+        !byte 20, 8, 5, 13, 46, 0
+        !byte 0
+        !byte $ff
 dlg_j_t2_hint !byte 0
         !byte 86, 5, 19, 14, 1, 58, 32, 84, 1, 12, 11, 9, 14, 7, 32, 23, 15, 14, 39, 20, 0
         !byte 8, 5, 12, 16, 46, 32, 84, 8, 1, 20, 39, 19, 32, 1, 32, 6, 5, 22, 5, 18, 46, 0

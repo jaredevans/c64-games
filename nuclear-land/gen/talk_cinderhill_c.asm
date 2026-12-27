@@ -61,11 +61,11 @@ dlg_c_topics
         !byte 255, 255, 255
         !word dlg_c_t3_say, dlg_c_deflect, dlg_c_t3_rev, 0, 0
         !byte 255, 255, 255
-        !word dlg_c_t4_say, dlg_c_deflect, dlg_c_t4_rev, 0, 0
+        !word dlg_c_t4_say, dlg_c_deflect, dlg_c_t4_rev, dlg_c_t4_aside, 0
         !byte 255, 255, 255
         !word dlg_c_t5_say, dlg_c_deflect, dlg_c_t5_rev, 0, 0
         !byte 255, 255, 255
-        !word dlg_c_t6_say, dlg_c_deflect, dlg_c_t6_rev, 0, 0
+        !word dlg_c_t6_say, dlg_c_deflect, dlg_c_t6_rev, dlg_c_t6_aside, 0
         !byte 255, 255, 255
         !word dlg_c_t7_say, dlg_c_deflect, dlg_c_t7_rev, 0, 0
         !byte 255, 255, 255
@@ -135,6 +135,11 @@ dlg_c_t4_say
         !byte 23, 8, 15, 12, 5, 32, 12, 9, 6, 5, 46, 0
         !byte 0
 dlg_c_t4_rev !byte $ff
+dlg_c_t4_aside !byte 0
+        !byte 86, 5, 19, 14, 1, 58, 32, 34, 87, 1, 19, 34, 44, 32, 8, 5, 32, 19, 1, 9, 4, 46, 0
+        !byte 68, 9, 4, 32, 25, 15, 21, 32, 8, 5, 1, 18, 32, 20, 8, 1, 20, 63, 0
+        !byte 0
+        !byte $ff
 dlg_c_t5_say
         !byte 80, 12, 5, 14, 20, 25, 32, 6, 15, 18, 32, 5, 22, 5, 18, 25, 15, 14, 5, 44, 32, 9, 6, 0
         !byte 16, 5, 15, 16, 12, 5, 32, 1, 18, 5, 32, 19, 5, 14, 19, 9, 2, 12, 5, 46, 0
@@ -149,6 +154,11 @@ dlg_c_t6_say
         !byte 8, 15, 20, 32, 19, 21, 13, 13, 5, 18, 46, 0
         !byte 0
 dlg_c_t6_rev !byte $ff
+dlg_c_t6_aside !byte 1
+        !byte 68, 9, 1, 12, 19, 58, 32, 69, 22, 1, 16, 15, 18, 1, 20, 9, 15, 14, 46, 32, 70, 18, 15, 13, 0
+        !byte 3, 15, 22, 5, 18, 5, 4, 32, 20, 1, 14, 11, 19, 46, 0
+        !byte 0
+        !byte $ff
 dlg_c_t7_say
         !byte 84, 8, 5, 32, 3, 1, 18, 1, 22, 1, 14, 19, 32, 11, 5, 5, 16, 32, 21, 19, 0
         !byte 1, 12, 9, 22, 5, 33, 32, 83, 1, 12, 20, 44, 32, 20, 15, 15, 12, 19, 44, 0

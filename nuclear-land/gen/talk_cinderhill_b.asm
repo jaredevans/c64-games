@@ -64,7 +64,7 @@ dlg_b_topics
         !byte 255, 255, 255
         !word dlg_b_t9_say, dlg_b_deflect, dlg_b_t9_rev, 0, 0
         !byte 255, 255, 255
-        !word dlg_b_t10_say, dlg_b_deflect, dlg_b_t10_rev, 0, 0
+        !word dlg_b_t10_say, dlg_b_deflect, dlg_b_t10_rev, dlg_b_t10_aside, 0
         !byte 255, 255, 255
         !word dlg_b_t11_say, dlg_b_deflect, dlg_b_t11_rev, 0, 0
         !byte 41, 255, 255
@@ -72,7 +72,7 @@ dlg_b_topics
         !byte 255, 255, 255
         !word dlg_b_t13_say, dlg_b_deflect, dlg_b_t13_rev, 0, 0
         !byte 255, 255, 255
-        !word dlg_b_t14_say, dlg_b_deflect, dlg_b_t14_rev, 0, 0
+        !word dlg_b_t14_say, dlg_b_deflect, dlg_b_t14_rev, dlg_b_t14_aside, 0
         !byte 255, 255, 255
         !word dlg_b_t15_say, dlg_b_deflect, dlg_b_t15_rev, 0, 0
         !byte 255, 255, 255
@@ -165,6 +165,13 @@ dlg_b_t10_say
         !byte 86, 5, 18, 25, 32, 11, 9, 14, 4, 46, 0
         !byte 0
 dlg_b_t10_rev !byte $ff
+dlg_b_t10_aside !byte 0
+        !byte 86, 5, 19, 14, 1, 58, 32, 70, 18, 5, 5, 32, 2, 18, 5, 1, 4, 44, 32, 1, 14, 4, 0
+        !byte 1, 12, 23, 1, 25, 19, 32, 20, 8, 5, 32, 19, 1, 13, 5, 0
+        !byte 17, 21, 5, 19, 20, 9, 15, 14, 46, 32, 84, 8, 1, 20, 39, 19, 32, 14, 15, 20, 0
+        !byte 11, 9, 14, 4, 14, 5, 19, 19, 46, 0
+        !byte 0
+        !byte $ff
 dlg_b_t11_say
         !byte 80, 9, 16, 39, 19, 32, 7, 8, 15, 19, 20, 46, 32, 66, 1, 14, 7, 9, 14, 7, 0
         !byte 21, 14, 4, 5, 18, 32, 20, 8, 5, 32, 25, 1, 18, 4, 32, 1, 20, 32, 14, 9, 7, 8, 20, 46, 0
@@ -209,6 +216,12 @@ dlg_b_t14_say
         !byte 21, 19, 46, 32, 73, 20, 32, 9, 19, 32, 1, 32, 12, 15, 14, 7, 32, 6, 5, 14, 3, 5, 46, 0
         !byte 0
 dlg_b_t14_rev !byte $ff
+dlg_b_t14_aside !byte 3
+        !byte 82, 15, 15, 11, 58, 32, 65, 32, 12, 15, 14, 7, 32, 6, 5, 14, 3, 5, 32, 1, 14, 4, 0
+        !byte 19, 9, 24, 32, 16, 5, 15, 16, 12, 5, 46, 32, 73, 39, 4, 32, 3, 15, 13, 5, 32, 9, 14, 0
+        !byte 6, 18, 15, 13, 32, 20, 8, 5, 32, 2, 1, 3, 11, 46, 0
+        !byte 0
+        !byte $ff
 dlg_b_t15_say
         !byte 84, 8, 5, 32, 3, 15, 15, 12, 1, 14, 20, 32, 22, 1, 12, 22, 5, 32, 9, 19, 32, 9, 14, 0
         !byte 20, 8, 5, 32, 25, 1, 18, 4, 44, 32, 2, 5, 8, 9, 14, 4, 32, 20, 8, 5, 0

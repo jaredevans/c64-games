@@ -29,8 +29,15 @@ Combat and saving are out of scope for the prototype — the point is the town a
 locations can be added as data files, with exits between them ([`places/README.md`](places/README.md));
 so far Cinderhill is the only one.
 
-A skill can be used again at its spot: a word joins the Known list only once, and an open gate or
-hatch just stands open.
+**Looking around.** `U` has the leader look at whatever is beside or under the squad. Skill spots and new
+finds come first. A find is a word for the Known list: it lights up in yellow in the message, and somebody
+in town may talk about something else once you know it. Some finds only one of the four can make; the others say
+whose it is. After that, each press of `U` gives the next thing there is to say about the place, and every
+member sees it differently.
+
+**The squad in conversations.** Sometimes the bottom line says that one of the four wants to speak, for
+example `rook wants to speak (4)`. Press the number and they do: a remark, or Vesna's hint when somebody
+is hiding something. `1`–`4` also change the leader there, as in town.
 
 Step onto the open hatch and the squad climbs down into the **basement** under the dome, a sealed
 cellar where the camera holds still and the squad walks around inside one screen. Voss is down
@@ -72,9 +79,9 @@ relative path isn't found. The game is PAL-only; keep `-pal` if your VICE is set
 |-----|--------|
 | Cursor keys | Move up / down / left / right |
 | `I` / `K` / `J` / `L` | Move up / down / left / right |
-| `1` `2` `3` `4` | Choose the leader: Vesna, Dials, Maren, Rook |
+| `1` `2` `3` `4` | Choose the leader: Vesna, Dials, Maren, Rook. While talking, also let them speak |
 | `T` | Talk to the person next to you |
-| `U` | Use the leader's skill at a skill spot (Maren: also treat the squad) |
+| `U` | Look around: use the leader's skill, find something, or remark on what is here (Maren: also treat the squad) |
 | Letters, `DEL`, `RETURN` | While talking: type a keyword (up to 12 letters) and ask; `RETURN` on an empty line leaves |
 | `RETURN` | On the ending screen: start a new game |
 
@@ -89,7 +96,7 @@ portraits have a step of their own, below.
 
 **Maps.** A map is 48 rows of 64 legend characters followed by meta lines (`start`, `place`, `person`,
 `wander`, `exit`). Ground and roads are passable: `.` ground, `=` road, `-` and `|` lane markings, `%`
-cracked road, `^` hot spot, `,` and `'` cart tracks (across and down). Everything else blocks: `#`
+cracked road, `^` hot spot, `,` and `'` cart tracks (across and down), `~` runoff ditch. Everything else blocks: `#`
 brick wall, `C` concrete, `W` broken window, `D` door, `R`/`E` tin roof and its edge, `F`/`V`
 chain-link fence, `+` fence post, `G` gate (Vesna opens it: each cell becomes the tile below it),
 `!` hazard sign, `o` barrel, `g` greenhouse glass, `*` plants, `[` `]` wrecked car, `P` pump, `S`
@@ -101,7 +108,7 @@ rules: no hot spot ever cuts off part of the town, everyone can be reached, and 
 hatch can only be reached through the open gate.
 
 **Locations.** `places/cinderhill.txt` says who lives in Cinderhill, what each squad member's skill does
-where, and how the game ends. [`places/README.md`](places/README.md) explains how to add a location.
+where, what there is to find, what the squad says about things, and how the game ends. [`places/README.md`](places/README.md) explains how to add a location.
 
 **Portraits.** Each portrait is a 128×152 PNG in the C64 palette with at most two colours in every
 8×8 block, saved as `assets/<name>_c64_128x152.png`. Convert it with:
@@ -124,7 +131,8 @@ previews of the finished faces, eyes included, to `assets/original/c64_preview/`
 
 **Dialogue.** Each person's conversation is a plain text file, for example
 `dialogue/cinderhill/hesper.txt`. It sets their name and role, and lists topics, each with a keyword, the
-answer and, for a secret, the find it `needs` and what the person says until then.
+answer and, for a secret, the find it `needs`, what the person says until then and Vesna's hint. A squad
+member can have an aside to an answer.
 [`dialogue/README.md`](dialogue/README.md) explains the format.
 
 `tests/talksim.py` holds the same conversation rules in Python, and the talking-screen tests compare
@@ -210,14 +218,15 @@ add load so every frame of a glide can be checked.
 | `squad.asm` | Health, leader, actions, radiation, healing, messages, the ending |
 | `place.asm` | Loading a location, setting the squad down in it, exits |
 | `locfmt.inc` | The layout of a location in memory, shared by the game and the location files |
-| `spots.asm` | Skill spots: what U does where |
+| `spots.asm` | Skill spots: what a member's skill does where |
+| `examine.asm` | What U does: finds, looks and remarks, one after the other |
 | `state.asm` | What the squad has found out and done, per location |
 | `hud.asm` | Squad strip: names, health bars, message line |
 | `charset.asm` | Builds the character set (ROM font + tiles) |
 | `talk.asm` | Talking screen: entering, the portrait, the raster split, leaving |
 | `disk.asm` | Loading files from disk, the loading screen, the REU cache |
 | `talktext.asm` | Bitmap text: the font, header, scrolling conversation, typing |
-| `talkrules.asm` | Keyword matching, answers that need a find, flags, the Known list |
+| `talkrules.asm` | Keyword matching, answers that need a find, flags, the Known list, the squad's asides |
 | `hw.inc` | Hardware registers and memory map |
 
 - **Memory:** the program runs from `$0801` to about `$36B0`, followed by what the squad has done in each
@@ -267,8 +276,9 @@ two** of the four proofs: CARTS, BARRELS, TRACKS and TAPPED. **U** is the leader
 and **1–4** choose the leader (Vesna, Dials, Maren, Rook). In a conversation you type a word and
 press RETURN; you can type any word, even one that isn't on the Known list.
 
-1. **Pip** (Market Row, wandering): ask NAME, then GHOST. Pip tells you about the HATCH behind the
-   dome, which Dials needs to know about before forcing it.
+1. **Pip** (Market Row, wandering) wants the lucky bolt back. It is in the wrecked car in Old Lots, in the
+   north-west: press U next to it, whoever leads: **BOLT**. Then ask Pip about the GHOST, and Pip tells you
+   about the HATCH behind the dome, which Dials needs to know about before forcing it.
 2. **Brandt** (the reactor gate): with **Vesna** leading, press U next to Brandt. The Warden opens the
    gate. Talking alone never does.
 3. **The valve** (inside the yard, behind the dome, at the left end of the pipe): with **Dials**
@@ -277,14 +287,18 @@ press RETURN; you can type any word, even one that isn't on the Known list.
    **Rook** leading, stand on them and press U: **TRACKS**.
 5. **Jory** (the west-edge shack, West Shacks): with **Maren** leading, press U next to Jory to treat
    the fever, then talk and ask JOB: **CARTS**.
-6. **Odalys** (the caravan camp): ask WATER: **BARRELS**.
+6. **Odalys** (the caravan camp) needs a reason to talk. Either will do: with **Vesna** leading, press U next
+   to the drums at the camp (**STAMP**), or with **Rook** leading, press U next to the cart by the
+   storehouse, where the dog hides (**BISCUIT**). Then ask WATER: **BARRELS**.
 7. **The hatch** (behind the dome, at the right end of the pipe): with **Dials** leading, press U next
    to it to force it open, then step onto it to climb down into the basement.
 8. **Voss** (the basement): press T next to Voss and ask CORWIN (MAYOR works too). Then press RETURN
    on an empty line to leave the conversation, and the ending plays.
 
-Hesper, Tamsin and Corwin aren't needed, but they fill in the story. Hesper, asked about TANKS, knows that
-the town's water tanks are draining too fast. Tamsin has seen lights in the reactor at night. Corwin is
+Hesper, Tamsin and Corwin aren't needed, but they fill in the story. Hesper knows that the town's water tanks
+are draining too fast, and says so about TANKS once Dials has read the pump's gauge (**GAUGE**). Tamsin has
+seen lights in the reactor at night, and says so about VOSS once Maren has looked at the ditch by the
+greenhouse (**RUNOFF**). Corwin is
 friendly and lies about everything; his answers can be caught against what the others say. Brandt holds
 something back about VOSS until Rook has found the tracks.
 

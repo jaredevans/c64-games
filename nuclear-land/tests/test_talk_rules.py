@@ -61,7 +61,11 @@ def run(who, letter, defines, words, known=(), flags=(), held=()):
 
 
 def main():
-    run('Hesper', 'h', {'AUTOWALK': 18, 'TYPESCRIPT': 5}, WORDS)
+    m = run('Hesper', 'h', {'AUTOWALK': 18, 'TYPESCRIPT': 5}, WORDS)
+    vice.check(m.held == {'TANKS'}, 'without the GAUGE nothing about the TANKS')
+    m = run('Hesper, everything found', 'h', {'AUTOWALK': 18, 'TYPESCRIPT': 5, 'KNOW_FINDS': 1}, WORDS,
+            known=[f['word'] for f in make_place.load('cinderhill')['finds']])
+    vice.check('TANKS' in m.asked and not m.held, 'with it they answer')
     brandt = 'voss gate job tamsin'.split()                             # TYPESCRIPT 14
     m = run('Brandt', 'b', {'AUTOWALK': 27, 'TYPESCRIPT': 14}, brandt)
     vice.check(m.held == {'VOSS'}, 'Brandt held back on VOSS')
