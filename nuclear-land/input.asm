@@ -556,6 +556,14 @@ walk_script
         +use
         +use
 }
+!if AUTOWALK = 61 {             ; Rook beside the cart tracks, at (43,19)
+        +steps 4, K4_I, K_NONE
+        +steps 11, K_NONE, K5_L
+        +steps 1, K4_I, K_NONE
+        +press 2, 1, K1_4
+        +idle 4
+        +use
+}
 !if AUTOWALK = 30 {             ; Vesna: bump the shut gate, open it, walk in
         +to_brandt
         +idle 4

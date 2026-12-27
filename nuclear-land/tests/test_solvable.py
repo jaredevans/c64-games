@@ -55,8 +55,8 @@ def main():
     check(order == sorted(order), 'the gate comes before the hatch, and the hatch before Voss')
 
     place, pip = 'places/cinderhill.txt', 'dialogue/cinderhill/pip.txt'
-    broken('TRACKS needs what only the answer it opens reveals', ['ROOK on RUTS_H', 'BRANDT: VOSS'],
-           (place, 'use ROOK on RUTS_H RUTS_V', 'use ROOK on RUTS_H RUTS_V needs CIRCLE'),
+    broken('TRACKS needs what only the answer it opens reveals', ['ROOK beside RUTS_H', 'BRANDT: VOSS'],
+           (place, 'use ROOK beside RUTS_H RUTS_V', 'use ROOK beside RUTS_H RUTS_V needs CIRCLE'),
            ('dialogue/cinderhill/brandt.txt', 'topic VOSS\n', 'topic VOSS\n'),
            ('dialogue/cinderhill/brandt.txt', 'needs TRACKS\n  say ', 'needs TRACKS\n  say CIRCLE. '))
     broken("nobody treats Jory", ['TREATED', 'JORY'],

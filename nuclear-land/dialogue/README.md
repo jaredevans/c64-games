@@ -29,7 +29,8 @@ An `else` line behind `; spare:` isn't used. `; stage 2: ...` says what a later 
 Words in CAPITALS in a `say` line join the squad's Known list when the answer is given, those in an
 `aside` when it is spoken. Nothing else is capitalised, so no word gets added by accident. All text wraps to 24 columns in the game.
 
-`hesper.txt` is the M3 file plus new topics at the end, marked NEW. The M3 lines are unchanged.
+`hesper.txt` is the M3 file plus new topics at the end, marked NEW. The M3 answers are unchanged; TANKS is
+now a secret, and two of them have asides.
 The new topics answer words the squad learns from other people.
 
 ## Cinderhill: the clue chain

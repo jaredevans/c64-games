@@ -62,7 +62,7 @@ def main():
         ('DIALS', 'beside', ['HATCH', 'HATCH_OPEN'], ['HATCH'], False, None, None, [(34, 4, t['HATCH_OPEN'])],
          'dials forces the hatch. stairs go down.', 'the hatch stands open.'),
         ('MAREN', 'person', ['j'], [], True, None, 'TREATED', [], "maren treats jory's fever.", None),
-        ('ROOK', 'on', ['RUTS_H', 'RUTS_V'], [], False, 'TRACKS', None, [], 'rook: cart tracks lead to the storehouse', None),
+        ('ROOK', 'beside', ['RUTS_H', 'RUTS_V'], [], False, 'TRACKS', None, [], 'rook: cart tracks lead to the storehouse', None),
     ]
     for g, w in zip(got, want, strict=True):
         check(g == w, f'spot: {w[0]} {w[1]} {" ".join(w[2])}' + ('' if g == w else f': {g}'))
@@ -93,7 +93,7 @@ def main():
     broken('something to open that is not on the map', 'open GATE', 'open HATCH_OPEN', 'nothing on the map',
            line=next(s['line'] for s in p['spots']))
     broken('a spot that changes 86 cells or more', 'learn TRACKS', 'learn TRACKS\n  become ROAD_CRACK', '85', line=False,
-           also=('use ROOK on RUTS_H RUTS_V', 'use ROOK on ROAD'))
+           also=('use ROOK beside RUTS_H RUTS_V', 'use ROOK on ROAD'))
     broken('an unknown line', 'learn TRACKS', 'teach TRACKS', 'teach')
 
     # exits are checked with every location at hand

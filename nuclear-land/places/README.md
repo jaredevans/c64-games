@@ -4,8 +4,8 @@ Everything about a location is in data files, so adding one needs no assembly. T
 locations that `list.txt` names, in that order: the first is where the game starts. There can be eight.
 
 The smallest complete example is the tests' second location, a stretch of road with a keeper on it:
-`places/testroad.txt` and `dialogue/testroad/keeper.txt`. (It borrows the test map, and isn't in
-`list.txt`.) Cinderhill, `places/cinderhill.txt`, uses everything there is.
+`places/testroad.txt` and `dialogue/testroad/keeper.txt`. (Its map is
+`maps/testroad.txt`, and it isn't in `list.txt`.) Cinderhill, `places/cinderhill.txt`, uses everything there is.
 
 ## Adding one, file by file
 
@@ -92,5 +92,5 @@ have something learned in one place matter in another.
 | Everything one person says | 4.6 KB |
 | Map, texts and words together | 18.5 KB |
 
-The disk is the tightest one. A person takes about 21 of its 664 blocks and a location's map and texts
-about 26, so a town with eight talking people needs roughly 200.
+The disk is the tightest one. A person takes about 23 of its 664 blocks and a location's map and texts
+about 39, so a town with eight talking people needs roughly 225.

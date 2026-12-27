@@ -64,6 +64,11 @@ def main():
     gate = [(31, 13), (32, 13), (33, 13)]
     hatch, valve = (34, 4), (31, 4)
 
+    # Rook beside the tracks, at (43,19): that will do, or the remark about them would pass for the find
+    _, lab, msg, (at, kn, kids) = run(61, [('leader_x', 0, 2), ('known_n', 0, 1), ('known_ids', 0, 32)])
+    vice.check(list(at) == [43, 19] and msg == line('rook: cart tracks lead to the storehouse') and
+               KW.index('TRACKS') in kids[:kn[0]], f'Rook beside the tracks, at {list(at)}: {msg!r}')
+
     # Rook: to the tracks at (44,19), Rook leads, U twice
     prg, lab, msg, (kn, kids) = run(29, [('known_n', 0, 1), ('known_ids', 0, 32)])
     vice.check(msg == line('rook: cart tracks lead to the storehouse'), f'Rook on the tracks: {msg!r}')

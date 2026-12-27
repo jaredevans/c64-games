@@ -12,7 +12,7 @@ places/<name>.txt (';' starts a comment):
   person|wander|place|exit ...        more lines for the end of the map file (tools/make_map.py)
   cast h HESPER colour 3 shape adult portrait hesper     a townsperson (shape adult or kid); letter,
   cast v VOSS tiles VOSS_BODY VOSS_HEAD portrait Abel-Voss   name, look: a sprite, or tiles on the map
-  use ROOK on RUTS_H RUTS_V           what U does for this leader: on a tile, beside a tile (up to
+  use ROOK on ROAD                    what U does for this leader: on a tile, beside a tile (up to
   use DIALS beside HATCH needs HATCH    three) or next to 'person <letter>'. 'needs' as in a dialogue
   use MAREN person j once               script. 'once': no spot any more after the first use
     learn TRACKS                        a word joins the Known list (of several uses in one spot, U makes
@@ -134,7 +134,7 @@ def _parse(path, tiles):
             if find is not None:
                 if word not in ('say', 'again'):
                     bad(f'unknown line {raw.strip()!r}')
-                find[word] = message(rest, find['by'] or max(MEMBERS, key=len))
+                find[word] = message(rest, word == 'say' and find['by'] or max(MEMBERS, key=len))
             elif remarks is not None:
                 who = word.upper()
                 if who not in MEMBERS and who != 'ALL' or who in remarks['lines']:
@@ -253,7 +253,7 @@ def _parse(path, tiles):
         n = x['line']
         if x['say'] is None:
             bad('this find has no say')
-        x['again'] = x['again'] or x['say']
+        x['again'] = x['again'] or message(x['say'], max(MEMBERS, key=len))      # (anyone can say it)
     for r in [*p['looks'], *p['kinds']]:
         n, every = r['line'], r['lines'].pop('ALL', None)
         r['lines'] = {m: r['lines'].get(m, every) for m in MEMBERS}

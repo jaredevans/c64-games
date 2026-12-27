@@ -34,7 +34,7 @@ use MAREN person j once
   set TREATED
   say maren treats jory's fever.
 ; outside the back fence
-use ROOK on RUTS_H RUTS_V
+use ROOK beside RUTS_H RUTS_V
   learn TRACKS
   say rook: cart tracks lead to the storehouse
 
@@ -117,7 +117,7 @@ kind VALVE
   DIALS a second outlet. neat work.
   MAREN so this is what cools it.
   ROOK boot prints. more than one man.
-kind HATCH HATCH_OPEN
+kind HATCH
   VESNA who would know about this?
   DIALS a rusted plate. ask around first.
   MAREN warm air round the edges.

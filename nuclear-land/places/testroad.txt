@@ -1,4 +1,4 @@
-; A second location for the tests (not in list.txt): a stretch of the test map with a keeper on it, who
+; A second location for the tests (not in list.txt): a stretch of road with a keeper on it, who
 ; knows one word everybody shares (CINDERHILL) and one of the road's own (TOLL). The three nobodies make
 ; the keeper cast number 3, like Jory in Cinderhill.
 title TESTROAD

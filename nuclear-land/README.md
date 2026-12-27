@@ -67,7 +67,7 @@ x64sc -pal +drive8truedrive -trapdevice8 -autostart "$PWD/build/nland.d64"
 
 The town, and each person's portrait and everything they say, load from the disk the game was started
 from, so run the D64, not the PRG on its own. On a real C64 with a stock 1541 the town takes about
-18 seconds and each conversation about 16; a fastload cartridge helps, and with an REU each person
+27 seconds and each conversation about 17; a fastload cartridge helps, and with an REU each person
 loads only once.
 
 Pass an **absolute** path — on macOS the `x64sc` wrapper starts VICE from inside the app bundle, so a
@@ -229,8 +229,8 @@ add load so every frame of a glide can be checked.
 | `talkrules.asm` | Keyword matching, answers that need a find, flags, the Known list, the squad's asides |
 | `hw.inc` | Hardware registers and memory map |
 
-- **Memory:** the program runs from `$0801` to about `$36B0`, followed by what the squad has done in each
-  location (up to `$3CFF`); it may grow to `$57FF`. The location is at `$5800`–`$A1FF`: map, header with
+- **Memory:** the program runs from `$0801` to about `$3A20`, followed by what the squad has done in each
+  location (up to `$40FF`); it may grow to `$57FF`. The location is at `$5800`–`$A1FF`: map, header with
   tables, texts and words. `$A200`–`$BFFF` holds the file of the person being talked to: portrait, eye
   sprites and everything they say. VIC bank 3 has two screen buffers at `$C000` / `$C400`, the character
   set at `$C800` and the squad sprite at `$E000`. The colour buffer is at `$0400`. BASIC ROM is banked out.
@@ -284,7 +284,7 @@ press RETURN; you can type any word, even one that isn't on the Known list.
 3. **The valve** (inside the yard, behind the dome, at the left end of the pipe): with **Dials**
    leading, press U next to it: **TAPPED**.
 4. **The cart tracks** (outside the compound, along the back fence and down its east side): with
-   **Rook** leading, stand on them and press U: **TRACKS**.
+   **Rook** leading, stand on or next to them and press U: **TRACKS**.
 5. **Jory** (the west-edge shack, West Shacks): with **Maren** leading, press U next to Jory to treat
    the fever, then talk and ask JOB: **CARTS**.
 6. **Odalys** (the caravan camp) needs a reason to talk. Either will do: with **Vesna** leading, press U next

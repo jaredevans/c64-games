@@ -69,10 +69,15 @@ def main():
           'test road. drive slowly.', 'a named member goes before ALL')
     check(next(x for x in road['finds'] if x['word'] == 'NAIL')['again'] == 'a nail, bent but good.', 'no again: say again')
     something_everywhere()
+    check(not any('HATCH_OPEN' in k['tiles'] for k in p['kinds'] if 'HATCH' in k['tiles']), 'nobody calls the open hatch shut')
 
     # 33 letters fit after "dials: ", 34 don't
     refused('41 columns with the name', '41', (PLACE, 'say chalk on the gauge. going down.', 'say chalk on the gauge. ' + 'x' * 14), line='  say chalk on')
     refused('a remark of 41 columns', '41', (PLACE, 'ROOK fresh mud. these barrels move.', 'ROOK ' + 'x' * 35), line='  ROOK xxx')
+    # (anyone can come across a find that is made: the longest name has to fit)
+    refused('an again of 41 columns with another name', '41', (PLACE, 'again paw prints. the dog went home.', 'again ' + 'x' * 34), line='  again xxx')
+    refused('a say of 41 columns with another name, said again', '41', (PLACE, '  say biscuit! come out of there, dog.\n  again paw prints. the dog went home.',
+            '  say biscuit! ' + 'x' * 25), line='find BISCUIT')
     refused('a find on plain ground', 'nothing to see', (PLACE, 'GAUGE at 7 16', 'GAUGE at 6 16'), line='find GAUGE')
     refused('a look at plain road', 'nothing to see', (PLACE, 'look at 52 41', 'look at 32 22'), line='look at 32')
     refused('a find nobody gets to', 'stand', (PLACE, 'GAUGE at 7 16', 'GAUGE at 32 7'), line='find GAUGE')
