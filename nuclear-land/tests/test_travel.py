@@ -22,8 +22,8 @@ BLOCKS = [('squad_hp', 4), ('known_ids', 64), ('met', 8), ('asked', 32), ('held'
           ('map_data', 3072)]
 
 
-def state(autowalk, extra=()):
-    prg = vice.build({'AUTOWALK': autowalk, 'TYPESCRIPT': 15, 'HURT': 1}, extra_places=('testroad',), extra_meta=EXIT)
+def state(autowalk, extra=(), **defines):
+    prg = vice.build({'AUTOWALK': autowalk, 'TYPESCRIPT': 15, 'HURT': 1, **defines}, extra_places=('testroad',), extra_meta=EXIT)
     lab = vice.labels(prg)
     got = vice.memread(prg, 0xc000, 0x800, wait_s=WAIT, extra=extra, extra_reads=[(WAIT, lab[n], 1) for n in NAMES] +
                        [(WAIT, lab[n], ln) for n, ln in BLOCKS])
@@ -65,7 +65,7 @@ def on_the_road(st):
     check(st['squad_hp'] == [20, 21, 22, 23] and st['leader'] == 2, f"health {st['squad_hp']} and leader as before")
 
 
-def back_home(st):
+def back_home(st, loads=3):
     check = vice.check
     t = TOWN['tiles']
     check(st['loc_place'] == 0 and (st['leader_x'], st['leader_y']) == (6, 41) and st['game_mode'] == 0, 'back in Cinderhill')
@@ -81,15 +81,19 @@ def back_home(st):
     words = list(dict.fromkeys(['NAME', 'JOB', 'REACTOR', 'VOSS', *gate, 'TRACKS', 'CINDERHILL']))
     check(st['known'] == ids(TOWN, words), f"Known: what was found here, and the shared word {[TOWN['keywords'][i] for i in st['known']]}")
     check(st['squad_hp'] == [20, 21, 22, 23] and st['leader'] == 2, f"health {st['squad_hp']} and leader as before")
-    check(st['place_loads'] == 3, 'three places loaded')
+    check(st['place_loads'] == loads, f"{st['place_loads']} times a place was loaded")
 
 
 def main():
     vice.check(TOWN['map']['exits'] == [], 'the game itself has no exit yet')
-    with ThreadPoolExecutor(3) as pool:
-        road, home, reu = pool.map(lambda a: state(*a), ((50,), (51,), (52, ['-reu', '-reusize', '512'])))
+    with ThreadPoolExecutor(4) as pool:
+        road, home, reu, failed = [j.result() for j in (
+            pool.submit(state, 50), pool.submit(state, 51), pool.submit(state, 52, ['-reu', '-reusize', '512']),
+            pool.submit(state, 51, LOADFAIL_FIRST=2, LOADFAIL=3))]
     on_the_road(road)
     back_home(home)
+    # the road can't be read twice (and a key is pressed each time): nothing is lost
+    back_home(failed, loads=5)
     # the face in the talk buffer (or the REU) is the road keeper's (cast 3), not Jory's (cast 3 too)
     vice.check(reu['loc_place'] == 0 and reu['game_mode'] == 1 and reu['talk_disk_loads'] == 3 and
                reu['met'] == met(TOWN, 'bj'), f"with an REU: after the trip Jory's own file is read ({reu['talk_disk_loads']} reads)")

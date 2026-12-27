@@ -25,8 +25,9 @@ people hold something back until you have found the right thing somewhere else. 
 | **Sister Maren** | Medic |
 | **Rook** | Scout |
 
-Combat, an overworld and saving are out of scope for the prototype — the point is the town and
-its people.
+Combat and saving are out of scope for the prototype — the point is the town and its people. Other
+locations can be added as data files, with exits between them ([`places/README.md`](places/README.md));
+so far Cinderhill is the only one.
 
 A skill can be used again at its spot: a word joins the Known list only once, and an open gate or
 hatch just stands open.
@@ -45,21 +46,25 @@ in the [Spoiler](#spoiler) section at the bottom.
 ## Running it
 
 The quick way: `./run_me.sh` builds the game and its disk and starts it in VICE. It uses `$X64SC`
-if set, else `x64sc` on your PATH, else `/Applications/vice-arm64-gtk3-3.10/bin/x64sc`.
+if set, else `x64sc` on your PATH, else `/Applications/vice-arm64-gtk3-3.10/bin/x64sc`. It turns VICE's
+true drive emulation off, so loading takes next to no time.
 
 By hand, from `nuclear-land/`:
 
 ```sh
-mkdir -p build
-acme -f cbm -o build/nland.prg main.asm
-python3 tools/make_disk.py            # build/nland.d64: the game plus one file per person
-x64sc -pal -autostart "$PWD/build/nland.d64"
+python3 tools/build_game.py           # build/nland.d64 (the build needs Python 3 and ACME)
+x64sc -pal +drive8truedrive -trapdevice8 -autostart "$PWD/build/nland.d64"
 ```
 
-A person's portrait and everything they say come from the disk the game was started from, so run
-the D64, not the PRG on its own (without the disk nobody can be talked to). Pass an **absolute** path — on
-macOS the `x64sc` wrapper starts VICE from inside the app bundle, so a relative path isn't found. The game is PAL-only; keep `-pal` if your VICE is
-set to NTSC.
+(Before VICE 3.8 the last switch is called `-virtualdev8`.)
+
+The town, and each person's portrait and everything they say, load from the disk the game was started
+from, so run the D64, not the PRG on its own. On a real C64 with a stock 1541 the town takes about
+18 seconds and each conversation about 16; a fastload cartridge helps, and with an REU each person
+loads only once.
+
+Pass an **absolute** path — on macOS the `x64sc` wrapper starts VICE from inside the app bundle, so a
+relative path isn't found. The game is PAL-only; keep `-pal` if your VICE is set to NTSC.
 
 ### Controls
 
@@ -77,16 +82,13 @@ Both sets of movement keys always work. There is no joystick support.
 
 ## Building the assets
 
-The tile graphics and map data in `gen/` are generated and committed. To rebuild them after
-editing the tile art in `tools/make_tiles.py` or a map in `maps/`:
+`tools/build_game.py` turns the data files into everything the game loads, and assembles it. So after
+editing the tile art in `tools/make_tiles.py`, a map in `maps/`, a location in `places/` or what somebody
+says in `dialogue/`, just build again. What it generates is in `gen/`, which is committed. Only the
+portraits have a step of their own, below.
 
-```sh
-python3 tools/make_map.py cinderhill  # also regenerates gen/tiles.bin, tilecolors.bin, tiles.inc
-python3 tools/make_map.py testmap     # the engine tests' map
-```
-
-A map is 48 rows of 64 legend characters followed by meta lines (`start`, `place`, `person`,
-`wander`). Ground and roads are passable: `.` ground, `=` road, `-` and `|` lane markings, `%`
+**Maps.** A map is 48 rows of 64 legend characters followed by meta lines (`start`, `place`, `person`,
+`wander`, `exit`). Ground and roads are passable: `.` ground, `=` road, `-` and `|` lane markings, `%`
 cracked road, `^` hot spot, `,` and `'` cart tracks (across and down). Everything else blocks: `#`
 brick wall, `C` concrete, `W` broken window, `D` door, `R`/`E` tin roof and its edge, `F`/`V`
 chain-link fence, `+` fence post, `G` gate (Vesna opens it: each cell becomes the tile below it),
@@ -94,10 +96,12 @@ chain-link fence, `+` fence post, `G` gate (Vesna opens it: each cell becomes th
 market stall, `T` tent, `K` cart, `:` rubble, `Q` pipe, `Y` coolant valve, `H` service hatch, and
 `@` for the 6×4 reactor dome. Cinderhill has 18 more rows below the town for the basement, with `f`
 cellar floor and `U` stairs up (passable), `X` darkness, `L` lamp, and `a`/`b` for Voss's head and
-body; its `down`, `up` and `bcam` meta lines give the two arrival cells and the pinned camera. The tool also writes each map's place table, gate
-table and people table, and `tests/test_map_data.py` checks the map's
+body; its `down`, `up` and `bcam` meta lines give the two arrival cells and the pinned camera. `tests/test_map_data.py` checks the map's
 rules: no hot spot ever cuts off part of the town, everyone can be reached, and the valve and
 hatch can only be reached through the open gate.
+
+**Locations.** `places/cinderhill.txt` says who lives in Cinderhill, what each squad member's skill does
+where, and how the game ends. [`places/README.md`](places/README.md) explains how to add a location.
 
 **Portraits.** Each portrait is a 128×152 PNG in the C64 palette with at most two colours in every
 8×8 block, saved as `assets/<name>_c64_128x152.png`. Convert it with:
@@ -118,17 +122,16 @@ Both PNGs are made from the painted sources in `assets/original/` by
 `assets/original/convert_c64.py`, which has one settings block per character. It writes 4x
 previews of the finished faces, eyes included, to `assets/original/c64_preview/`.
 
-**Dialogue.** Each person's conversation is a plain text file in `dialogue/`, for example
-`dialogue/hesper.txt`. It sets their name and role, and lists topics, each with a keyword, the answer
-and, for a secret, the find it `needs` and what the person says until then.
-The format is described at the top of `tools/make_dialogue.py`. Rebuild with:
-
-```sh
-python3 tools/make_dialogue.py
-```
+**Dialogue.** Each person's conversation is a plain text file, for example
+`dialogue/cinderhill/hesper.txt`. It sets their name and role, and lists topics, each with a keyword, the
+answer and, for a secret, the find it `needs` and what the person says until then.
+[`dialogue/README.md`](dialogue/README.md) explains the format.
 
 `tests/talksim.py` holds the same conversation rules in Python, and the talking-screen tests compare
 the game against it.
+
+**Dead ends.** `python3 tools/solve_place.py` plays every location on paper and lists what can be found, in
+an order that works. If something can never be reached, it says what. The tests run it too.
 
 ## Tests
 
@@ -202,9 +205,13 @@ add load so every frame of a glide can be checked.
 | `walk.asm` | Step glide, camera, collision, edge clamp, down the hatch and back up |
 | `view.asm` | Draws the map into the back screen buffer |
 | `input.asm` | Keyboard matrix scan: movement and action keys |
-| `people.asm` | Townspeople sprites: placement, visibility, blocking, Pip's wander |
-| `status.asm` | Status line: place name and Geiger meter |
-| `squad.asm` | Health, leader, actions, the skill spots (gate, valve, hatch, Jory, tracks), radiation, healing, messages, the ending |
+| `people.asm` | Townspeople sprites: placement, visibility, blocking, wandering |
+| `status.asm` | Status line: location, area and Geiger meter |
+| `squad.asm` | Health, leader, actions, radiation, healing, messages, the ending |
+| `place.asm` | Loading a location, setting the squad down in it, exits |
+| `locfmt.inc` | The layout of a location in memory, shared by the game and the location files |
+| `spots.asm` | Skill spots: what U does where |
+| `state.asm` | What the squad has found out and done, per location |
 | `hud.asm` | Squad strip: names, health bars, message line |
 | `charset.asm` | Builds the character set (ROM font + tiles) |
 | `talk.asm` | Talking screen: entering, the portrait, the raster split, leaving |
@@ -213,11 +220,16 @@ add load so every frame of a glide can be checked.
 | `talkrules.asm` | Keyword matching, answers that need a find, flags, the Known list |
 | `hw.inc` | Hardware registers and memory map |
 
-- **Memory:** VIC bank 3 — two screen buffers at `$C000` / `$C400`, the character set at
-  `$C800`, the squad sprite at `$E000`. BASIC ROM is banked out, so RAM runs up to `$BFFF`;
-  the colour buffer is at `$0400`. Radiation is computed from the hot spots near the squad.
-  `$A200`–`$BFFF` holds the file of the person being talked to: portrait, eye sprites and
-  everything they say.
+- **Memory:** the program runs from `$0801` to about `$36B0`, followed by what the squad has done in each
+  location (up to `$3CFF`); it may grow to `$57FF`. The location is at `$5800`–`$A1FF`: map, header with
+  tables, texts and words. `$A200`–`$BFFF` holds the file of the person being talked to: portrait, eye
+  sprites and everything they say. VIC bank 3 has two screen buffers at `$C000` / `$C400`, the character
+  set at `$C800` and the squad sprite at `$E000`. The colour buffer is at `$0400`. BASIC ROM is banked out.
+  Radiation is computed from the hot spots near the squad.
+- **Disk:** the program, then for each location a file `PLACE <n>` (map, texts, words) and a file
+  `TALK <n><letter>` for each person who talks. Going somewhere loads the one, starting a conversation
+  the other. Without its location the game can't go on, so it waits for the disk; a conversation that
+  can't be loaded just doesn't start.
 - **Character set:** codes 0–63 are the C64 ROM font, copied in at start-up. Tiles start at
   `$40`, and every tile code from `$80` up is impassable, so collision is a single compare.
 - **Split screen:** a three-stage raster interrupt chain runs the status line and HUD at
@@ -256,7 +268,7 @@ and **1–4** choose the leader (Vesna, Dials, Maren, Rook). In a conversation y
 press RETURN; you can type any word, even one that isn't on the Known list.
 
 1. **Pip** (Market Row, wandering): ask NAME, then GHOST. Pip tells you about the HATCH behind the
-   dome, which Dials needs to know about before forcing it. With Vesna leading, GHOST works at once.
+   dome, which Dials needs to know about before forcing it.
 2. **Brandt** (the reactor gate): with **Vesna** leading, press U next to Brandt. The Warden opens the
    gate. Talking alone never does.
 3. **The valve** (inside the yard, behind the dome, at the left end of the pipe): with **Dials**
@@ -265,18 +277,15 @@ press RETURN; you can type any word, even one that isn't on the Known list.
    **Rook** leading, stand on them and press U: **TRACKS**.
 5. **Jory** (the west-edge shack, West Shacks): with **Maren** leading, press U next to Jory to treat
    the fever, then talk and ask JOB: **CARTS**.
-6. **Odalys** (the caravan camp): with **Vesna** leading, ask WATER: **BARRELS**. With anyone else
-   leading, ask one other topic first (NAME, say).
+6. **Odalys** (the caravan camp): ask WATER: **BARRELS**.
 7. **The hatch** (behind the dome, at the right end of the pipe): with **Dials** leading, press U next
    to it to force it open, then step onto it to climb down into the basement.
 8. **Voss** (the basement): press T next to Voss and ask CORWIN (MAYOR works too). Then press RETURN
    on an empty line to leave the conversation, and the ending plays.
 
-Hesper, Tamsin and Corwin aren't needed, but they fill in the story. Hesper, with Maren leading,
-answers NAME and then TANKS: the town's water tanks are draining too fast. Tamsin, once Open, has seen
-lights in the reactor at night. Corwin is friendly and lies about everything; his answers
-can be caught against what the others say.
-
-
+Hesper, Tamsin and Corwin aren't needed, but they fill in the story. Hesper, asked about TANKS, knows that
+the town's water tanks are draining too fast. Tamsin has seen lights in the reactor at night. Corwin is
+friendly and lies about everything; his answers can be caught against what the others say. Brandt holds
+something back about VOSS until Rook has found the tracks.
 
 The quickest good ending uses the two skill proofs: steps 1–4, then 7 and 8.

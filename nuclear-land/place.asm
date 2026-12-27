@@ -31,13 +31,21 @@ place_load
         ldy #>LOC_BASE
         jsr disk_load
         inc place_loads
-!ifdef LOADFAIL {               ; tests/test_place_load.py: the first LOADFAIL loads fail
+!ifdef LOADFAIL {               ; tests/test_place_load.py: the first LOADFAIL loads fail (test_travel.py:
+!ifndef LOADFAIL_FIRST {        ; number LOADFAIL_FIRST to LOADFAIL)
+LOADFAIL_FIRST = 1
+}
+        php
         lda place_loads
+        cmp #LOADFAIL_FIRST
+        bcc ++
         cmp #LOADFAIL + 1
         bcs +
+        plp
         sec
         bcs .fail
-+       clc
+++
++       plp
 }
         bcs .fail
         lda loc_magic

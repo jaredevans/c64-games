@@ -1,13 +1,13 @@
-# Dialogue (milestone 4)
+# Dialogue
 
-The whole cast's conversations, one file per person, built into the game by
-`tools/make_dialogue.py` (it reads `dialogue/*.txt`). Written as a draft for review, then moved
-in as it was. The milestone 5 mechanics below are built too: the skill lines and the ending in
-squad.asm, the way down the hatch to Voss in walk.asm, and the ending texts in ending.txt.
+Every conversation, one file per person, in a folder per location: `dialogue/cinderhill/`.
+`tools/build_game.py` builds them into the game. The skill spots and the ending they lead to are in
+`places/cinderhill.txt`, the ending's text in `dialogue/cinderhill/ending.txt`. `shared.txt` lists the few
+words that mean the same in every location (see `places/README.md`).
 
 ## How to read a script
 
-Each file is one person, in the same format as the built `dialogue/hesper.txt`:
+Each file is one person, in the same format as `dialogue/cinderhill/hesper.txt`:
 
 - `greet` is the opening line.
 - `unknown` is the reply to a word the person knows nothing about.
@@ -28,7 +28,7 @@ else is capitalised, so no word gets added by accident. All text wraps to 24 col
 `hesper.txt` is the M3 file plus new topics at the end, marked NEW. The M3 lines are unchanged.
 The new topics answer words the squad learns from other people.
 
-## The clue chain
+## Cinderhill: the clue chain
 
 | Who | Where | What they give up |
 |---|---|---|
@@ -43,7 +43,7 @@ The new topics answer words the squad learns from other people.
 
 Nobody in town knows where Voss is, and no line may say so outright.
 
-The four proofs each come from exactly one place, and the check script enforces this:
+The four proofs each come from exactly one place:
 
 - **CARTS:** Jory.
 - **BARRELS:** Odalys.
@@ -59,11 +59,11 @@ Corwin's lies can be caught against the others:
 - "My men take a short cut", against the tracks.
 - "Brandt guards it day and night", against Brandt's "it's a long fence".
 
-## Milestone 5 mechanics this text assumes
+## Cinderhill: what the squad's skills add
 
-The script format doesn't express these. They're written here so the review covers the whole story.
+These are the `use` and `ending` lines of `places/cinderhill.txt`.
 
-1. **Skill lines on the squad strip (built).** These are the message line in the HUD, 40 columns
+1. **Skill lines on the squad strip.** These are the message line in the HUD, 40 columns
    max. TRACKS and TAPPED are in the keyword dictionary after every answer's word. U again at a
    spot is harmless: the word is already known, or `the gate stands open.` / `the hatch stands
    open.` Maren next to a treated Jory treats the squad.
@@ -104,14 +104,11 @@ The script format doesn't express these. They're written here so the review cove
 
 ## Numbers
 
-- **Keywords:** 28 of the 32 the Known list can hold. That's the 4 known at the start, 22 from
-  answers and 2 from skill spots. The two Known rows show about the newest dozen. Older words stay
-  known and still work when typed.
+- **Keywords:** Cinderhill has 26 words of its own, of at most 48: 2 known at the start (besides the shared
+  NAME and JOB), 22 from answers and 2 from skill spots. The two Known rows show about the newest dozen.
+  Older words stay known and still work when typed.
 - **Topics:** 155 across the 8 people. Hesper has the most at 27, under the limit of 32.
-- **Size:** about 14.7 KB of text plus 2.4 KB of tables. That and all eight portraits didn't fit
-  in memory together, so portraits now load from disk when a conversation opens. With the whole
-  cast's dialogue built in, about 8 KB was left for milestone 5; after the skill spots, about
-  7 KB.
+- **Size:** each person's part of the talk file may be 4.6 KB; the largest is Hesper's.
 - **Checks:** the draft passes all of the tool's own limits:
   - 24 columns per line;
   - 14 lines per answer;
