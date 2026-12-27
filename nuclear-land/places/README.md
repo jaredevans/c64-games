@@ -13,7 +13,7 @@ Say the new location is called `reservoir`.
 
 1. **`maps/reservoir.txt`** is the map: 48 rows of 64 characters, then lines for the start cell, named
    areas, people and exits. The README's "Building the assets" lists the characters, and
-   `tools/make_map.py` starts with the exact format. Add 18 more rows for a basement.
+   `tools/make_map.py` starts with the exact format. A room of it is a file of its own, `maps/reservoir-<room>.txt` (see below).
 2. **`places/reservoir.txt`** has the title (10 characters at most), the message on arriving, the words the
    squad knows from the start, the cast, what each squad member can do where, what there is to find, what
    the squad says about things (see below), and the ending if the game can end here. The format is at the top of `tools/make_place.py`.
@@ -35,6 +35,41 @@ Say the new location is called `reservoir`.
    going through the exits. It lists what can be found, in an order that works, or says which location,
    topic, skill spot or person can never be reached, or which exit has no way back. The tests do this too.
    With a name (`solve_place.py reservoir`) it plays that location alone.
+
+## Rooms
+
+A room is one screen, `maps/<map>-<room>.txt`: 18 rows of 40 characters. Column 0 and the last two are dark (`X`), and the
+squad can only be in rows 2 to 15. The place file names it and says how to get in and out, one `way` for each
+direction. Cells in a room have its key in front:
+
+```
+room CELLAR DAMP CELLAR
+way 34 4 to CELLAR 9 4
+  say the squad climbs down into the dark.
+way CELLAR 8 4 to 35 4
+  say the squad climbs back up into the yard.
+```
+
+- A step onto the first cell leads to the second. That one can't be a way itself, a hot spot, or somebody's place.
+- To shut a way, put something solid on its cell and have a skill spot change that (`become`). A spot can only
+  change tiles that are all in the town, or all in the same room.
+- What the squad opened in a room is still open when it comes back. There is no radiation in rooms, and no
+  townspeople; somebody drawn on the map, as Voss is, can be there.
+- Skill spots work in rooms as in town. `find` and `look` take `in`: `find RAG in CELLAR at 12 4`.
+
+Two more things for skill spots: `use ANY ...` is for whoever leads, and `else`, in a spot with `needs`, is what `U` says
+until one of them is met.
+
+## Something to hear
+
+```
+hear in CELLAR 3 3 9 5 until flag SHUT
+  say drip. drip. somewhere below.
+```
+
+The line comes up when the squad enters the rectangle (without `in`: of the town), and not again until it has
+left it. `until` takes a word or a flag that ends it for good. Where rectangles overlap, the first in the file counts, so put the
+smallest first. After a step through a way, its own message stays up, and the sound comes with the next step.
 
 ## Something to look at
 
@@ -82,15 +117,18 @@ have something learned in one place matter in another.
 | Map cells that one skill spot changes | 85 |
 | Finds | 16 |
 | Looks | 16 |
-| Looks and kinds together | 32 |
+| Looks and kinds together | 48 |
 | Tiles in all kinds together | 64 |
 | Exits | 8 |
+| Rooms | 8 |
+| Ways | 24 |
+| Rectangles with something to hear | 16 |
 | Named areas | 16 |
 | Words of its own | 48 |
 | Flags, one for each skill spot and each `set` | 64 |
 | Topics per person | 32 |
 | Everything one person says | 4.6 KB |
-| Map, texts and words together | 18.5 KB |
+| Tables, texts, words and packed maps together | 14.3 KB |
 
-The disk is the tightest one. A person takes about 23 of its 664 blocks and a location's map and texts
-about 39, so a town with eight talking people needs roughly 225.
+The disk is the tightest one. A person takes about 23 of its 664 blocks and a town like Cinderhill
+about 44, so a town with eight talking people needs roughly 230.

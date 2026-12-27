@@ -39,13 +39,13 @@ member sees it differently.
 example `rook wants to speak (4)`. Press the number and they do: a remark, or Vesna's hint when somebody
 is hiding something. `1`–`4` also change the leader there, as in town.
 
-Step onto the open hatch and the squad climbs down into the **basement** under the dome, a sealed
-cellar where the camera holds still and the squad walks around inside one screen. Voss is down
-there: **T** next to him opens his conversation. The stairs in the corner lead back up to the yard,
-beside the hatch.
+**Going inside.** A dark, open doorway can be walked into; a brown door is only a door. Other ways in have to be
+found and opened first. Each room is one screen, where the camera holds still, and the status line says where
+you are. Let go of the direction key once you are through: the squad waits for that, so it doesn't walk
+straight back. What you opened stays open. In some places there is something to hear.
 
 **The ending.** Once Voss has named Corwin, leaving the conversation ends the game. With two or more
-of the four proofs on the Known list (CARTS, BARRELS, TRACKS, TAPPED) the town hears the truth;
+of the six proofs on the Known list (CARTS, BARRELS, TRACKS, TAPPED, DRUMS, LEDGER) the town hears the truth;
 with fewer, Voss is back but the theft is never proved. The ending screen says how many proofs the
 squad found, then THE END. Press RETURN there to start a new game. How to get there is
 in the [Spoiler](#spoiler) section at the bottom.
@@ -67,7 +67,7 @@ x64sc -pal +drive8truedrive -trapdevice8 -autostart "$PWD/build/nland.d64"
 
 The town, and each person's portrait and everything they say, load from the disk the game was started
 from, so run the D64, not the PRG on its own. On a real C64 with a stock 1541 the town takes about
-27 seconds and each conversation about 17; a fastload cartridge helps, and with an REU each person
+30 seconds and each conversation about 17; a fastload cartridge helps, and with an REU each person
 loads only once.
 
 Pass an **absolute** path — on macOS the `x64sc` wrapper starts VICE from inside the app bundle, so a
@@ -101,10 +101,12 @@ brick wall, `C` concrete, `W` broken window, `D` door, `R`/`E` tin roof and its 
 chain-link fence, `+` fence post, `G` gate (Vesna opens it: each cell becomes the tile below it),
 `!` hazard sign, `o` barrel, `g` greenhouse glass, `*` plants, `[` `]` wrecked car, `P` pump, `S`
 market stall, `T` tent, `K` cart, `:` rubble, `Q` pipe, `Y` coolant valve, `H` service hatch, and
-`@` for the 6×4 reactor dome. Cinderhill has 18 more rows below the town for the basement, with `f`
-cellar floor and `U` stairs up (passable), `X` darkness, `L` lamp, and `a`/`b` for Voss's head and
-body; its `down`, `up` and `bcam` meta lines give the two arrival cells and the pinned camera. `tests/test_map_data.py` checks the map's
-rules: no hot spot ever cuts off part of the town, everyone can be reached, and the valve and
+`@` for the 6×4 reactor dome. `O` is a doorway (passable) and `p` the loose board in the storehouse wall.
+
+A room is a file of its own, `maps/<map>-<room>.txt`: 18 rows of 40 characters. `f` floor, `U` stairs up and `O`
+are passable; `X` darkness, `x` rock, `L` lamp, `B` bolted door, `d` desk, `t` table, `j` table with a book, `s` shelf,
+`u` bed, `e` note on the wall, `c` sacks, `n` full drum, `k` tins, `r` grate and `a`/`b` (Voss's head and body) are not.
+`tests/test_map_data.py` checks the rules for maps and rooms: no hot spot ever cuts off part of the town, everyone can be reached, and the valve and
 hatch can only be reached through the open gate.
 
 **Locations.** `places/cinderhill.txt` says who lives in Cinderhill, what each squad member's skill does
@@ -210,13 +212,14 @@ add load so every frame of a glide can be checked.
 |------|------|
 | `main.asm` | Start-up, memory setup, main loop |
 | `irq.asm` | Raster interrupt chain: status line, map band, HUD |
-| `walk.asm` | Step glide, camera, collision, edge clamp, down the hatch and back up |
+| `walk.asm` | Step glide, camera, collision, edge clamp |
 | `view.asm` | Draws the map into the back screen buffer |
 | `input.asm` | Keyboard matrix scan: movement and action keys |
 | `people.asm` | Townspeople sprites: placement, visibility, blocking, wandering |
 | `status.asm` | Status line: location, area and Geiger meter |
 | `squad.asm` | Health, leader, actions, radiation, healing, messages, the ending |
 | `place.asm` | Loading a location, setting the squad down in it, exits |
+| `room.asm` | Rooms and the ways between them, unpacking maps, things to hear |
 | `locfmt.inc` | The layout of a location in memory, shared by the game and the location files |
 | `spots.asm` | Skill spots: what a member's skill does where |
 | `examine.asm` | What U does: finds, looks and remarks, one after the other |
@@ -229,9 +232,10 @@ add load so every frame of a glide can be checked.
 | `talkrules.asm` | Keyword matching, answers that need a find, flags, the Known list, the squad's asides |
 | `hw.inc` | Hardware registers and memory map |
 
-- **Memory:** the program runs from `$0801` to about `$3A20`, followed by what the squad has done in each
-  location (up to `$40FF`); it may grow to `$57FF`. The location is at `$5800`–`$A1FF`: map, header with
-  tables, texts and words. `$A200`–`$BFFF` holds the file of the person being talked to: portrait, eye
+- **Memory:** the program runs from `$0801` to about `$3BF0`, followed by what the squad has done in each
+  location (up to `$41FF`); it may grow to `$57FF`. The location is at `$5800`–`$917F`: header with tables,
+  texts, words and the packed maps. The town's map is unpacked to `$9180`, and the room the squad is in to
+  `$9D80`, the 18 map rows below the town. `$A200`–`$BFFF` holds the file of the person being talked to: portrait, eye
   sprites and everything they say. VIC bank 3 has two screen buffers at `$C000` / `$C400`, the character
   set at `$C800` and the squad sprite at `$E000`. The colour buffer is at `$0400`. BASIC ROM is banked out.
   Radiation is computed from the hot spots near the squad.
@@ -268,11 +272,11 @@ add load so every frame of a glide can be checked.
 
 Corwin, the mayor, has been stealing the reactor's coolant. His men tapped the coolant line at the
 valve behind the dome, filled tanker carts at night through the compound's back fence, stored the
-water in the storehouse and sold it to the caravan by the barrel. Voss caught them and hid in the
-sealed basement under the dome, keeping the reactor alive by hand.
+water in the storehouse and sold it to the caravan by the barrel. Voss caught them and hid
+under the dome, behind the tunnels and a door he bolted himself, keeping the reactor alive by hand.
 
 To finish the game, find Voss and hear him name Corwin. For the good ending, also find **at least
-two** of the four proofs: CARTS, BARRELS, TRACKS and TAPPED. **U** is the leader's skill, **T** talks,
+two** of the six proofs: CARTS, BARRELS, TRACKS, TAPPED, DRUMS and LEDGER. **U** is the leader's skill, **T** talks,
 and **1–4** choose the leader (Vesna, Dials, Maren, Rook). In a conversation you type a word and
 press RETURN; you can type any word, even one that isn't on the Known list.
 
@@ -290,16 +294,25 @@ press RETURN; you can type any word, even one that isn't on the Known list.
 6. **Odalys** (the caravan camp) needs a reason to talk. Either will do: with **Vesna** leading, press U next
    to the drums at the camp (**STAMP**), or with **Rook** leading, press U next to the cart by the
    storehouse, where the dog hides (**BISCUIT**). Then ask WATER: **BARRELS**.
-7. **The hatch** (behind the dome, at the right end of the pipe): with **Dials** leading, press U next
-   to it to force it open, then step onto it to climb down into the basement.
-8. **Voss** (the basement): press T next to Voss and ask CORWIN (MAYOR works too). Then press RETURN
-   on an empty line to leave the conversation, and the ending plays.
+7. **Voss's house** (Market Row, the open doorway in the north-west): the **LOGBOOK** is on the table, for any leader.
+   With **Vesna** leading, press U below the note on the wall: **KNOCK**. Nobody gets to Voss without it.
+8. **The storehouse** (next to the town hall): the door stays locked. Once the squad knows TRACKS, press U with
+   **Rook** leading below the crooked board at the right end of the front wall, and step in. In there, with
+   **Maren** leading, press U next to a drum: **DRUMS**. This opens Odalys, too.
+9. **The town hall** (the open doorway beside Corwin): with **Dials** leading, press U at the desk: **LEDGER**.
+10. **The hatch** (behind the dome, at the right end of the pipe): with **Dials** leading, press U next
+    to it to force it open, then step onto it to climb down into the cellar.
+11. **The cellar** looks empty. With **Rook** leading, press U below the grate in the pipes on the back wall, and step in.
+12. **The old tunnels**: follow the banging, which gets louder, to the bolted door on the far right.
+    With KNOCK known, press U next to it, whoever leads.
+13. **Voss** (under the dome): press T next to Voss and ask CORWIN (MAYOR works too). Then press RETURN
+    on an empty line to leave the conversation, and the ending plays.
 
 Hesper, Tamsin and Corwin aren't needed, but they fill in the story. Hesper knows that the town's water tanks
 are draining too fast, and says so about TANKS once Dials has read the pump's gauge (**GAUGE**). Tamsin has
 seen lights in the reactor at night, and says so about VOSS once Maren has looked at the ditch by the
-greenhouse (**RUNOFF**). Corwin is
+greenhouse (**RUNOFF**). The logbook opens both Tamsin and Brandt, too. Corwin is
 friendly and lies about everything; his answers can be caught against what the others say. Brandt holds
-something back about VOSS until Rook has found the tracks.
+something back about VOSS until Rook has found the tracks or somebody the logbook.
 
-The quickest good ending uses the two skill proofs: steps 1–4, then 7 and 8.
+The quickest good ending uses the two skill proofs of steps 3 and 4: steps 1–4, the note of step 7, then 10–13.

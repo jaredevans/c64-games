@@ -24,7 +24,7 @@ Each file is one person, in the same format as `dialogue/cinderhill/hesper.txt`:
   One per topic. The game prints the name in front. An aside may teach a word in CAPITALS, but not a find's and
   not one of the ending's proofs. In Cinderhill each person has two asides, by different members.
 
-An `else` line behind `; spare:` isn't used. `; stage 2: ...` says what a later find will add.
+An `else` line behind `; spare:` isn't used.
 
 Words in CAPITALS in a `say` line join the squad's Known list when the answer is given, those in an
 `aside` when it is spoken. Nothing else is capitalised, so no word gets added by accident. All text wraps to 24 columns in the game.
@@ -37,23 +37,25 @@ The new topics answer words the squad learns from other people.
 
 | Who | Where | What they give up |
 |---|---|---|
-| Hesper | pump house | TANKS, once Dials has read the GAUGE on the pump: the tanks drain too fast, which points to CORWIN and the CARAVAN |
-| Brandt | reactor gate | VOSS, once the squad has found the TRACKS: Voss went into the compound that night and the Keepers sealed it. Also names PIP, who climbs the back fence |
-| Tamsin | greenhouse | REACTOR: the runoff kills the plants. VOSS, once Maren has looked at the RUNOFF: there are LIGHTS in the reactor at night |
+| Hesper | pump house | VOSS: his house on Market Row stands open. TANKS, once Dials has read the GAUGE on the pump: the tanks drain too fast, which points to CORWIN and the CARAVAN. LEDGER, once Dials has found it: forty barrels a week is the missing water |
+| Brandt | reactor gate | VOSS, once the squad has found the TRACKS or the LOGBOOK: Voss went into the compound that night and the Keepers sealed it. Also names PIP, who climbs the back fence |
+| Tamsin | greenhouse | REACTOR: the runoff kills the plants. VOSS, once Maren has looked at the RUNOFF or somebody has found the LOGBOOK: there are LIGHTS in the reactor at night |
 | Jory | west-edge shack | Only after Maren's treatment: the mayor's men filling tanker CARTS at the COOLANT VALVE |
-| Odalys | caravan camp | WATER, once Vesna has seen the STAMP on the drums or Rook has found the dog BISCUIT: it's bought by the barrel from the back of the reactor, so BARRELS. Asked about the barrels, Odalys adds that they're stamped with the town hall's mark |
+| Odalys | caravan camp | WATER, once Vesna has seen the STAMP on the drums or Rook has found the dog BISCUIT, or Maren knows what is in the DRUMS: it's bought by the barrel from the back of the reactor, so BARRELS. Asked about the barrels, Odalys adds that they're stamped with the town hall's mark |
 | Pip | Market Row | JOB gives the GHOST. GHOST gives the HATCH behind the dome, once somebody has found the lost BOLT. Also names JORY and ODALYS |
-| Corwin | town hall | Answers everything warmly and lies. Blames OUTSIDERS. Never confesses |
-| Voss | basement | The tapped coolant line, and names Corwin. PROOF says what the town would need |
+| Corwin | town hall | Answers everything warmly and lies. Blames OUTSIDERS. Shown the LEDGER, says it's grain. Never confesses |
+| Voss | under the dome | The tapped coolant line, and names Corwin. PROOF says what the town would need |
 
 Nobody in town knows where Voss is, and no line may say so outright.
 
-The four proofs each come from exactly one place:
+The six proofs each come from exactly one place:
 
 - **CARTS:** Jory.
 - **BARRELS:** Odalys.
 - **TRACKS:** Rook's skill at the back fence.
 - **TAPPED:** Dials's skill at the valve.
+- **DRUMS:** Maren's skill at the drums in the storehouse.
+- **LEDGER:** Dials's skill at the desk in the town hall.
 
 Voss and everyone else mention these things in lower case, so talking can't count as finding
 proof.
@@ -69,7 +71,7 @@ Corwin's lies can be caught against the others:
 These are the `use` and `ending` lines of `places/cinderhill.txt`.
 
 1. **Skill lines on the squad strip.** These are the message line in the HUD, 40 columns
-   max. TRACKS and TAPPED are in the keyword dictionary after every answer's word. U again at a
+   max. What they teach is in the keyword dictionary after every answer's word. U again at a
    spot is harmless: the word is already known, or `the gate stands open.` / `the hatch stands
    open.` Maren next to a treated Jory treats the squad.
 
@@ -77,14 +79,20 @@ These are the `use` and `ending` lines of `places/cinderhill.txt`.
    |---|---|---|
    | Rook, back of the compound fence | `rook: cart tracks lead to the storehouse` | TRACKS joins Known |
    | Dials, the coolant valve (inside the grounds) | `dials: someone tapped the coolant line!` | TAPPED joins Known |
-   | Dials, the hatch, HATCH known | `dials forces the hatch. stairs go down.` | The hatch opens to the basement |
+   | Dials, the hatch, HATCH known | `dials forces the hatch. stairs go down.` | The hatch opens to the cellar |
    | Dials, the hatch, HATCH not known | `dials: a rusted plate. ask around first.` | Nothing |
+   | Rook, the loose board, TRACKS known | `rook pulls a loose board. a way in.` | The way into the storehouse opens |
+   | Maren, a drum in the storehouse | `maren: warm drums. it's reactor water.` | DRUMS joins Known |
+   | Dials, the desk in the town hall | `dials: a ledger. forty barrels a week!` | LEDGER joins Known |
+   | Rook, the grate in the cellar | `rook shifts a grate behind the pipes.` | The way into the tunnels opens |
+   | Anyone, the bolted door, KNOCK known | `two knocks, then three. bolts slide.` | The way to Voss opens, and the banging stops |
+   | Anyone, the bolted door, KNOCK not known | `something moves inside. then silence.` | Nothing |
    | Vesna, next to Brandt | `vesna talks brandt into opening up.` | The gate opens |
    | Maren, next to Jory | `maren treats jory's fever.` | The TREATED flag is set, and Jory talks |
 
 2. **Jory is locked.** Every topic needs the TREATED flag, which only Maren's treatment sets.
 3. **The ending.** Once Voss has answered CORWIN, leaving the conversation runs the ending. It
-   counts how many of CARTS, BARRELS, TRACKS and TAPPED are on the Known list.
+   counts how many of CARTS, BARRELS, TRACKS, TAPPED, DRUMS and LEDGER are on the Known list.
 
    **Two or more proofs:**
 
@@ -109,10 +117,10 @@ These are the `use` and `ending` lines of `places/cinderhill.txt`.
 
 ## Numbers
 
-- **Keywords:** Cinderhill has 31 words of its own, of at most 48: 2 known at the start (besides the shared
-  NAME and JOB), 22 from answers, 2 from skill spots and 5 finds. The two Known rows show about the newest dozen.
+- **Keywords:** Cinderhill has 35 words of its own, of at most 48: 2 known at the start (besides the shared
+  NAME and JOB), 22 from answers, 4 from skill spots and 7 finds. The two Known rows show about the newest dozen.
   Older words stay known and still work when typed.
-- **Topics:** 159 across the 8 people. Hesper has the most at 28, under the limit of 32.
+- **Topics:** 167 across the 8 people. Hesper has the most at 29, under the limit of 32.
 - **Size:** each person's part of the talk file may be 4.6 KB; the largest is Hesper's.
 - **Checks:** the draft passes all of the tool's own limits:
   - 24 columns per line;

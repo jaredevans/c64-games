@@ -1,6 +1,6 @@
 """Radiation is computed from the hot spots around a cell (status.asm rad_at), not stored: every cell of
 both maps gives max(0, 8 - 2 * distance to the nearest hot spot), diagonals counting as one step, and
-the rows below the town (the basement) give 0. RADTEST=1 calls rad_at for every cell at boot and
+the rows below the town (a room) give 0. RADTEST=1 calls rad_at for every cell at boot and
 stores the results at $9000."""
 import json
 import sys
