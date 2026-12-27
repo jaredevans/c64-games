@@ -243,6 +243,7 @@ ml_scores                       ; high-score page of the title screen
 ; start_game: per-run gameplay setup (called on TITLE->PLAY).
 start_game                      ; per-run init called on TITLE->PLAY transition
         lda #0                  ; value 0
+        sta tsOn                ; no ship from the title screen
         sta score               ; clear BCD score byte 0 (ones/tens)
         sta score+1             ; clear BCD score byte 1 (hundreds/thousands)
         sta score+2             ; clear BCD score byte 2 (ten-thousands/hundred-thousands)
@@ -340,8 +341,10 @@ ss_w2   cmp RASTER              ; ...then spin until it moves off the line,
 ; enter_title: set up the 8 logo sprites and enter GS_TITLE.
 enter_title                     ; called from start (boot) and from over_update (attract loop)
         jsr rebuild_playfield    ; wipe the frozen GAME OVER table; fresh starfield
+        jsr terr_title          ; rocks along the bottom
 title_show                      ; same, but keep the starfield (coming from the score page)
         lda #0                  ; value 0
+        sta tsOn                ; no ship yet
         sta titleFrame          ; reset frame counter so animations restart from frame 0
         sta titlePhase           ; 0 = slide-in entrance
         ; clear stale mux schedule (Amendment C: stale schedule clobbers logo sprites)
@@ -366,6 +369,8 @@ et_ptr  lda logoPtrs,x         ; load sprite block pointer for logo letter X
         ; they enter one at a time (slideIdx counts 7 -> 0, last E first)
         ldx #7                  ; start seed loop at letter index 7 (rightmost letter E)
         stx slideIdx            ; slideIdx = 7: letter 7 (E, rightmost) starts sliding first
+        lda #TS_FIRST           ; the ship comes a little later
+        sta tsWait              ; store
 et_seed lda #0                  ; all letters start at X=0 (hidden behind the left border)
         sta logoCurX,x          ; set current X for letter X to 0 (off-screen left)
         dex                     ; next letter
@@ -420,6 +425,7 @@ tu_sl_store                     ; letter still en route: save updated X and fall
         sta logoCurX,x          ; store updated sliding X for the active letter
 tu_pos_setup                    ; place all 8 logo sprites each frame (whether sliding or steady)
         ; --- precompute logoShift = titleFrame >> 2 (rainbow roll speed) ---
+        jsr title_ship          ; first of all: sprite 0 back to its letter, ship one step on
         lda titleFrame          ; load frame counter
         lsr                     ; divide by 2
         lsr                     ; divide by 4: slow the rainbow roll to one color step per 4 frames
@@ -888,8 +894,18 @@ sp_armok                       ; mux burst then programs late entries immediatel
         lda spArm               ; via its behind-check.
         sta RASTER               ; arm raster IRQ: max(schY-MUX_LEAD, beam+2) — always ahead of beam
         jmp sp_exit              ; sprites exist: skip no-sprites fallback path
-sp_nosprites                     ; no sprites this frame: bypass mux chain entirely
-        lda #<scroll_irq         ; point IRQ vector straight back to scroll_irq (no mux needed)
+sp_nosprites
+        lda tsOn                ; ship on the title screen?
+        beq sp_noship           ; no
+        lda #<title_irq         ; yes: it needs a sprite
+        sta IRQVEC              ; below the logo
+        lda #>title_irq         ; high byte
+        sta IRQVEC+1            ; vector is set
+        lda #TS_LINE            ; line below the logo
+        sta RASTER              ; arm it
+        jmp sp_exit             ; done
+sp_noship
+        lda #<scroll_irq        ; no sprites at all: straight to line 250
         sta IRQVEC               ; restore IRQ vector low byte to scroll_irq
         lda #>scroll_irq         ; high byte of scroll_irq
         sta IRQVEC+1             ; restore IRQ vector high byte to scroll_irq
@@ -5704,6 +5720,10 @@ tsS8        !byte  4,$00        ; stage 8
 tsL8        !byte 4,$66, 5,$92, 6,$56, PODS+10,$56, 5,$29, 5,$56
             !byte MACH+10,$56, 4,$74, 5,$39, 4,$66, 4,$84
             !byte 0,tsL8-tsData
+tsTitle     !byte  1,$01        ; title screen: only a floor, at most 3 rows (the ship
+tsLT        !byte 4,$03, 3,$01, 4,$03,PODS+10,$03, 3,$01 ; and the score table are above it)
+            !byte 4,$02, 3,$00, 4,$03,MACH+10,$03, 3,$01
+            !byte 0,tsLT-tsData
 !if * - tsData > 255 { !error "terrain scripts too long" }
 
 ; what stands in each of the 10 columns: 0 rock, 1-8 machine, 9-11 pod
@@ -5991,6 +6011,17 @@ terr_stage
         lda #1                  ; read the first step
         sta trLen               ; at the next column
         jsr terr_colors         ; rock colors of this stage
+        lda #0                  ; not off
+        sta trOff               ; go
+        rts                     ; done
+
+; terr_title: rocks along the bottom of the title screen (from enter_title, the
+; playfield is freshly built; colors are those of stage 1).
+terr_title
+        lda #tsTitle-tsData     ; its own script
+        sta trPos               ; from the beginning
+        lda #1                  ; read the first step
+        sta trLen               ; at the next column
         lda #0                  ; not off
         sta trOff               ; go
         rts                     ; done
@@ -6554,6 +6585,8 @@ shs_nd  lda pwShield            ; shield on?
 shs_set lda shipPtr,y           ; sprite block
         sta BUF_A+$3f8          ; sprite 0
         sta BUF_B+$3f8          ; in both buffers
+; ship_flame: one frame of the engine flame (the title screen uses it too). Keeps X.
+ship_flame
         inc shipTick            ; engine clock
         lda shipTick            ; it ticks once per frame
         and #3                  ; new flame every 4th frame
@@ -6582,4 +6615,110 @@ shipPtr     !byte PLAYER_PTR,SHIELD_PTR,252,253,254,255 ; level, up, down; each 
 flameTop    !byte $5e,$16,$56,$d6     ; 4 flames: short, ragged, long, long with red
 flameLow    !byte $5e,$d6,$16,$56
 shipTick    !byte 0
+
+; ---------------------------------------------------------------------
+;  The ship on the title screen. The logo needs all 8 sprites, so title_irq
+;  turns sprite 0 (the letter A) into the ship once the beam is below the
+;  logo, and title_ship turns it back before the next frame.
+; ---------------------------------------------------------------------
+TS_LINE     = 160               ; below the logo: its last line is LOGO_Y+16+42
+TS_Y        = 180               ; middle of its path; it weaves 12 lines up and down,
+                                ; above the rocks (their peaks are at line 211)
+TS_FIRST    = 40                ; frames before it comes the first time
+TS_PAUSE    = 136               ; and before the second: just when the logo is complete
+
+; title_ship: from title_update, every frame (the beam is in the lower border).
+title_ship
+        lda #0                  ; sprite 0 is a letter again:
+        sta SPMC                ; single color
+        sta $d010               ; X below 256
+        lda #255                ; all letters
+        sta YXPAND              ; double height
+        lda #7                  ; the ship's shared colors, not set before
+        sta SPMC0               ; the first game: yellow
+        lda #2                  ; and
+        sta SPMC1               ; red
+        lda logoPtrs            ; the A
+        sta BUF_A+$3f8          ; in both
+        sta BUF_B+$3f8          ; buffers
+        lda tsOn                ; ship under way?
+        bne tsh_fly             ; yes
+        dec tsWait              ; time for it?
+        bne tsh_ret             ; not yet
+        lda #0                  ; behind the left border
+        sta tsXlo               ; X low
+        sta tsXhi               ; X high
+        inc tsOn                ; go
+tsh_fly lda tsXlo               ; X
+        clc                     ; clear carry for add
+        adc #2                  ; 2 pixels per frame
+        sta tsXlo               ; store
+        bcc tsh_x               ; no carry
+        inc tsXhi               ; carry
+tsh_x   lda tsXhi               ; past 255?
+        beq tsh_y               ; no
+        lda tsXlo               ; low byte
+        cmp #<344               ; behind the right border?
+        bcc tsh_y               ; no
+        lda #TS_PAUSE           ; until the next time
+        sta tsWait              ; store
+        dec tsOn                ; gone
+        rts                     ; done
+tsh_y   inc tsPhase             ; along the wave
+        lda tsPhase             ; position
+        lsr                     ; 128 frames for a full wave
+        and #63                 ; 64 steps
+        tax                     ; index
+        clc                     ; clear carry for add
+        adc #12                 ; for the tilt: 8 parts of 8 steps
+        and #63                 ; wrap
+        lsr                     ; divide
+        lsr                     ; by
+        lsr                     ; eight
+        tay                     ; index
+        lda sineTable,x         ; -16 to 16
+        cmp #$80                ; sign into carry
+        ror                     ; half of it
+        sta tsY                 ; keep
+        cmp #$80                ; sign into carry
+        ror                     ; a quarter
+        clc                     ; clear carry for add
+        adc tsY                 ; three quarters: -12 to 12
+        clc                     ; clear carry for add
+        adc #TS_Y               ; around the middle
+        sta tsY                 ; store
+        lda tsTilt,y            ; diving, level or climbing
+        sta tsPtr               ; store
+        jmp ship_flame          ; flicker (returns for us)
+tsh_ret rts                     ; done
+
+; title_irq: raster interrupt at TS_LINE, only while the ship is under way.
+title_irq
+        lda VICIRQ              ; acknowledge
+        sta VICIRQ              ; the interrupt
+        lda tsXlo               ; position
+        sta VIC                 ; X low
+        lda tsY                 ; line
+        sta VIC+1               ; Y
+        lda tsXhi               ; 0 or 1
+        sta $d010               ; X high (the letters are below 256)
+        lda #%00000001          ; sprite 0
+        sta SPMC                ; multicolor
+        lda #SHIP_COLOR_NORMAL  ; white hull
+        sta SP0COL              ; its color
+        lda #%11111110          ; not sprite 0
+        sta YXPAND              ; normal height
+        lda tsPtr               ; shape
+        sta BUF_A+$3f8          ; in both
+        sta BUF_B+$3f8          ; buffers
+        jmp mux_done            ; next: scroll_irq at line 250
+
+tsTilt      !byte 254,254,254,PLAYER_PTR,252,252,252,PLAYER_PTR ; down, level, up, level
+tsOn        !byte 0             ; 1 = under way
+tsWait      !byte TS_FIRST      ; frames until it comes
+tsXlo       !byte 0             ; position
+tsXhi       !byte 0
+tsY         !byte TS_Y
+tsPhase     !byte 0             ; position on the wave
+tsPtr       !byte PLAYER_PTR    ; shape
 !if * > $9000 { !error "terrain code too long" }

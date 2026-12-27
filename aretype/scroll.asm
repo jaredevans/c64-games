@@ -243,6 +243,7 @@ ml_scores
 ; start_game: per-run gameplay setup (called on TITLE->PLAY).
 start_game
         lda #0
+        sta tsOn
         sta score
         sta score+1
         sta score+2
@@ -340,8 +341,10 @@ ss_w2   cmp RASTER
 ; enter_title: set up the 8 logo sprites and enter GS_TITLE.
 enter_title
         jsr rebuild_playfield    ; wipe the frozen GAME OVER table; fresh starfield
+        jsr terr_title
 title_show                      ; same, but keep the starfield (coming from the score page)
         lda #0
+        sta tsOn
         sta titleFrame
         sta titlePhase           ; 0 = slide-in entrance
         ; clear stale mux schedule (Amendment C: stale schedule clobbers logo sprites)
@@ -366,6 +369,8 @@ et_ptr  lda logoPtrs,x
         ; they enter one at a time (slideIdx counts 7 -> 0, last E first)
         ldx #7
         stx slideIdx
+        lda #TS_FIRST
+        sta tsWait
 et_seed lda #0
         sta logoCurX,x
         dex
@@ -420,6 +425,7 @@ tu_sl_store
         sta logoCurX,x
 tu_pos_setup
         ; --- precompute logoShift = titleFrame >> 2 (rainbow roll speed) ---
+        jsr title_ship
         lda titleFrame
         lsr
         lsr
@@ -890,6 +896,16 @@ sp_armok                       ; mux burst then programs late entries immediatel
         sta RASTER
         jmp sp_exit
 sp_nosprites
+        lda tsOn
+        beq sp_noship
+        lda #<title_irq
+        sta IRQVEC
+        lda #>title_irq
+        sta IRQVEC+1
+        lda #TS_LINE
+        sta RASTER
+        jmp sp_exit
+sp_noship
         lda #<scroll_irq
         sta IRQVEC
         lda #>scroll_irq
@@ -5645,6 +5661,10 @@ tsS8        !byte  4,$00        ; stage 8
 tsL8        !byte 4,$66, 5,$92, 6,$56, PODS+10,$56, 5,$29, 5,$56
             !byte MACH+10,$56, 4,$74, 5,$39, 4,$66, 4,$84
             !byte 0,tsL8-tsData
+tsTitle     !byte  1,$01        ; title screen: only a floor, at most 3 rows (the ship
+tsLT        !byte 4,$03, 3,$01, 4,$03,PODS+10,$03, 3,$01 ; and the score table are above it)
+            !byte 4,$02, 3,$00, 4,$03,MACH+10,$03, 3,$01
+            !byte 0,tsLT-tsData
 !if * - tsData > 255 { !error "terrain scripts too long" }
 
 ; what stands in each of the 10 columns: 0 rock, 1-8 machine, 9-11 pod
@@ -5932,6 +5952,17 @@ terr_stage
         lda #1
         sta trLen
         jsr terr_colors
+        lda #0
+        sta trOff
+        rts
+
+; terr_title: rocks along the bottom of the title screen (from enter_title, the
+; playfield is freshly built; colors are those of stage 1).
+terr_title
+        lda #tsTitle-tsData
+        sta trPos
+        lda #1
+        sta trLen
         lda #0
         sta trOff
         rts
@@ -6495,6 +6526,8 @@ shs_nd  lda pwShield
 shs_set lda shipPtr,y
         sta BUF_A+$3f8
         sta BUF_B+$3f8
+; ship_flame: one frame of the engine flame (the title screen uses it too). Keeps X.
+ship_flame
         inc shipTick
         lda shipTick
         and #3
@@ -6523,4 +6556,110 @@ shipPtr     !byte PLAYER_PTR,SHIELD_PTR,252,253,254,255 ; level, up, down; each 
 flameTop    !byte $5e,$16,$56,$d6     ; 4 flames: short, ragged, long, long with red
 flameLow    !byte $5e,$d6,$16,$56
 shipTick    !byte 0
+
+; ---------------------------------------------------------------------
+;  The ship on the title screen. The logo needs all 8 sprites, so title_irq
+;  turns sprite 0 (the letter A) into the ship once the beam is below the
+;  logo, and title_ship turns it back before the next frame.
+; ---------------------------------------------------------------------
+TS_LINE     = 160               ; below the logo: its last line is LOGO_Y+16+42
+TS_Y        = 180               ; middle of its path; it weaves 12 lines up and down,
+                                ; above the rocks (their peaks are at line 211)
+TS_FIRST    = 40                ; frames before it comes the first time
+TS_PAUSE    = 136               ; and before the second: just when the logo is complete
+
+; title_ship: from title_update, every frame (the beam is in the lower border).
+title_ship
+        lda #0
+        sta SPMC
+        sta $d010
+        lda #255
+        sta YXPAND
+        lda #7
+        sta SPMC0
+        lda #2
+        sta SPMC1
+        lda logoPtrs
+        sta BUF_A+$3f8
+        sta BUF_B+$3f8
+        lda tsOn
+        bne tsh_fly
+        dec tsWait
+        bne tsh_ret
+        lda #0
+        sta tsXlo
+        sta tsXhi
+        inc tsOn
+tsh_fly lda tsXlo
+        clc
+        adc #2
+        sta tsXlo
+        bcc tsh_x
+        inc tsXhi
+tsh_x   lda tsXhi
+        beq tsh_y
+        lda tsXlo
+        cmp #<344
+        bcc tsh_y
+        lda #TS_PAUSE
+        sta tsWait
+        dec tsOn
+        rts
+tsh_y   inc tsPhase
+        lda tsPhase
+        lsr
+        and #63
+        tax
+        clc
+        adc #12
+        and #63
+        lsr
+        lsr
+        lsr
+        tay
+        lda sineTable,x
+        cmp #$80
+        ror
+        sta tsY
+        cmp #$80
+        ror
+        clc
+        adc tsY
+        clc
+        adc #TS_Y
+        sta tsY
+        lda tsTilt,y
+        sta tsPtr
+        jmp ship_flame
+tsh_ret rts
+
+; title_irq: raster interrupt at TS_LINE, only while the ship is under way.
+title_irq
+        lda VICIRQ
+        sta VICIRQ
+        lda tsXlo
+        sta VIC
+        lda tsY
+        sta VIC+1
+        lda tsXhi
+        sta $d010
+        lda #%00000001
+        sta SPMC
+        lda #SHIP_COLOR_NORMAL
+        sta SP0COL
+        lda #%11111110
+        sta YXPAND
+        lda tsPtr
+        sta BUF_A+$3f8
+        sta BUF_B+$3f8
+        jmp mux_done
+
+tsTilt      !byte 254,254,254,PLAYER_PTR,252,252,252,PLAYER_PTR ; down, level, up, level
+tsOn        !byte 0             ; 1 = under way
+tsWait      !byte TS_FIRST      ; frames until it comes
+tsXlo       !byte 0             ; position
+tsXhi       !byte 0
+tsY         !byte TS_Y
+tsPhase     !byte 0             ; position on the wave
+tsPtr       !byte PLAYER_PTR    ; shape
 !if * > $9000 { !error "terrain code too long" }

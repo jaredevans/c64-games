@@ -42,7 +42,8 @@ another run.
 - **Animated title screen** — "ARE-TYPE" spelled out in all 8 hardware sprites, one letter per
   sprite. The letters glide in one at a time (last letter first), then ride a sine-wave bob with a
   rolling rainbow color cycle and a beat pulse, over the still-scrolling starfield. A blinking
-  `PRESS FIRE TO START` prompt sits in the status bar.
+  `PRESS FIRE TO START` prompt sits in the status bar. Rocks roll by along the bottom, and your ship
+  flies past above them: it borrows the letter A's sprite once the beam is below the logo.
 - **Game states & attract loop** — a TITLE → PLAY → GAME OVER state machine: lose the last ship and
   a flashing `GAME OVER` (plus a red border blip) shows before the game returns to the title. Left
   alone, the title screen alternates between the logo and the high scores; Space starts a game from
