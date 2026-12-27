@@ -31,15 +31,10 @@ MUX_LEAD = 16               ; raster lead before sprite Y: must be big enough to
                             ; missing their turn-on line, not short of hw slots.
 SPRSPAN  = 37               ; min Y gap to safely reuse a hw sprite (21 tall + MUX_LEAD)
 
-ENEMY_SPEED   = 2
-SPAWN_INTERVAL = 45
 EXPLODE_FRAMES = 8
-ENEMY_COLOR   = 2          ; red
 EXPLODE_COLOR = 1          ; white
 HITW          = 12         ; hit box half-width (pixels)
 HITH          = 12         ; hit box half-height (pixels)
-ENEMY_FIRE_INTERVAL = 30
-EBULLET_SPEED = 3
 EBULLET_COLOR = 3          ; cyan
 
 D016_HUD      = $18        ; MCM=1, 40-col, fine=0  (HUD rows)
@@ -49,13 +44,11 @@ HUD_COLOR     = 1          ; HUD band color (white)
 DIGIT_BASE    = 16         ; screen codes for digit 0..9 (16-25)
 SCORE_PER_KILL = $10       ; 10 points per kill (BCD)
 
-BOSS_KILL_THRESHOLD = 5
-BOSS_HP       = 5
-BOSS_COLOR    = 4          ; purple
+BOSS_COLOR    = 4          ; purple armor
+CORE_COLOR    = 13         ; light green weak point
 BOSS_ENTER_SPEED = 2
-BOSS_FIRE_INTERVAL = 50
-BOSS_DEATH_FRAMES = 30
-BOSS_FLASH_FRAMES = 4
+BOSS_DEATH_FRAMES = 60          ; frames the boss death animation runs
+BOSS_FLASH_FRAMES = 4           ; frames the boss flashes white when hurt
 BS_INACTIVE = 0
 BS_ENTER    = 1
 BS_FIGHT    = 2
@@ -211,6 +204,7 @@ main_loop
         jsr check_player_hit
         jsr sound_update
         jsr draw_hud
+        jsr stage_hud
         jsr sort_sprites
         jsr build_schedule
         jmp main_loop
@@ -233,21 +227,13 @@ start_game
         sta score+1
         sta score+2
         sta bossState
-        sta killCount
         sta chargeTimer          ; reset charge so a leftover charge can't fire on first release
         jsr rebuild_playfield    ; sei-guarded (see helper); boot uses raw calls
         jsr init_hud_bar         ; rows 0-1 only, absolute writes — no guard needed
         jsr init_sprites
         lda #PLAYER_LIVES
         sta lives
-        lda #30
-        sta spawnTimer
-        lda #0
-        sta spawnIndex
-        lda #ENEMY_FIRE_INTERVAL
-        sta enemyFireTimer
-        lda #6
-        sta enemyFireIndex
+        jsr stage_reset
         lda #PS_ALIVE
         sta playerState
         lda #60
@@ -899,8 +885,8 @@ mx_hwok
                                 ; ON would not fire until NEXT frame -> program now
         sta RASTER              ; arm next IRQ
         cmp RASTER              ; re-read current raster (race check)
-        bcc mux_ltramp          ; still behind -> loop
-        beq mux_ltramp          ; raster reached the armed line as we wrote it ->
+        bcc mux_lstale          ; still behind -> loop
+        beq mux_lstale          ; raster reached the armed line as we wrote it ->
                                 ; its compare already passed -> program now
         jmp mux_exit
 mux_done
@@ -920,6 +906,10 @@ mux_exit
         rti
 mux_ltramp                      ; trampoline: mux_loop out of short-branch range after expand insert
         jmp mux_loop
+mux_lstale                      ; the beam reached the line we just armed, so its IRQ is already
+        lda #1                  ; latched. Drop it: we program that sprite now, and left
+        sta VICIRQ              ; pending it would fire as scroll_irq in mid-screen.
+        jmp mux_loop            ; (kept off the path above: a full band has no cycles to spare)
 
 ; --- init_hud_bar: fill rows 0-1 of BOTH buffers with char 2 + HUD color ---
 ; (temporary HUD marker; Task 2 replaces with score/lives digits)
@@ -1586,474 +1576,6 @@ bs_cnt0
         sta schFront
         rts
 
-; ---------------------------------------------------------------------
-; spawn_enemies: countdown; on 0, spawn one enemy into a free slot 6..10
-; from the wave tables, then reset the timer.
-; ---------------------------------------------------------------------
-spawn_enemies
-        lda bossState
-        beq se_go
-        rts
-se_go
-        dec spawnTimer
-        beq se_fire
-        rts
-se_fire
-        ldx #6                  ; find free enemy slot
-se_find
-        cpx #11
-        bcs se_reset            ; none free -> just reset timer
-        lda vsActive,x
-        beq se_spawn
-        inx
-        jmp se_find
-se_spawn
-        ldy spawnIndex
-        lda #$54                ; X = 340 ($154): lo=$54, hi=1 (right edge)
-        sta vsXlo,x
-        lda #1
-        sta vsXhi,x
-        lda waveY,y
-        sta vsY,x
-        sta vsBaseY,x
-        lda wavePattern,y
-        sta vsPattern,x
-        lda #0
-        sta vsPhase,x
-        sta vsState,x
-        lda #ENEMY_COLOR
-        sta vsColor,x
-        lda #1
-        sta vsActive,x
-        sta vsVY,x              ; default zigzag velocity = +1
-        iny                     ; advance wave index (wrap at waveN)
-        cpy #waveN
-        bcc se_idxok
-        ldy #0
-se_idxok
-        sty spawnIndex
-se_reset
-        lda #SPAWN_INTERVAL
-        sta spawnTimer
-        rts
-
-; ---------------------------------------------------------------------
-; update_enemies: slots 6..10. Exploding -> count down & despawn.
-; Alive -> move left by ENEMY_SPEED, despawn off left edge. Vertical
-; movement by pattern is added in Task 2 (ue_vert is straight/no-op here).
-; ---------------------------------------------------------------------
-update_enemies
-        lda bossState
-        beq ue_go
-        rts
-ue_go
-        ldx #6
-ue_loop
-        cpx #11
-        bcc ue_notdone
-        jmp ue_done
-ue_notdone
-        lda vsActive,x
-        bne ue_isactive
-        jmp ue_next
-ue_isactive
-        lda vsState,x
-        beq ue_alive
-        ; exploding: count down, despawn at 0
-        dec vsExplodeTimer,x
-        bne ue_next
-        jsr ue_despawn
-        jmp ue_next
-ue_alive
-        ; X -= ENEMY_SPEED (16-bit, move left)
-        lda vsXlo,x
-        sec
-        sbc #ENEMY_SPEED
-        sta vsXlo,x
-        lda vsXhi,x
-        sbc #0
-        sta vsXhi,x
-        ; off-left despawn: hi==0 and lo<20, or hi==$ff (underflow)
-        lda vsXhi,x
-        bne ue_xhi
-        lda vsXlo,x
-        cmp #20
-        bcs ue_vert             ; still on screen -> vertical move
-        jsr ue_despawn
-        jmp ue_next
-ue_xhi
-        cmp #$ff                ; A = vsXhi
-        bne ue_vert             ; hi==1 -> on right of screen
-        jsr ue_despawn
-        jmp ue_next
-ue_vert
-        lda vsPattern,x
-        beq ue_next             ; 0 = straight -> no vertical
-        cmp #1
-        beq ue_sine
-        ; --- pattern 2: zigzag (Y += vsVY, bounce [54,210]) ---
-        lda vsY,x
-        clc
-        adc vsVY,x
-        sta vsY,x
-        cmp #70
-        bcs ue_zz_top
-        lda #70
-        sta vsY,x
-        jsr ue_negVY
-        jmp ue_next
-ue_zz_top
-        cmp #211
-        bcc ue_next
-        lda #210
-        sta vsY,x
-        jsr ue_negVY
-        jmp ue_next
-ue_sine
-        ; phase = (phase+1)&63; Y = vsBaseY + sineTable[phase]
-        lda vsPhase,x
-        clc
-        adc #1
-        and #63
-        sta vsPhase,x
-        tay
-        lda sineTable,y
-        clc
-        adc vsBaseY,x
-        sta vsY,x
-        jmp ue_next
-ue_next
-        inx
-        jmp ue_loop
-ue_done
-        rts
-
-; despawn enemy in X: inactive + park Y off-screen
-ue_despawn
-        lda #0
-        sta vsActive,x
-        lda #255
-        sta vsY,x
-        rts
-
-; negate vsVY[x] (zigzag bounce)
-ue_negVY
-        lda #0
-        sec
-        sbc vsVY,x
-        sta vsVY,x
-        rts
-
-; ---------------------------------------------------------------------
-; enemy_fire: countdown; on 0, fire a straight-left bullet from a live
-; enemy (cycling via enemyFireIndex 6..10) into a free enemy-bullet slot
-; (11..14). X = enemy-bullet slot, Y = enemy slot.
-; ---------------------------------------------------------------------
-enemy_fire
-        lda bossState
-        beq ef_go
-        rts
-ef_go
-        dec enemyFireTimer
-        beq ef_fire
-        rts
-ef_fire
-        ldx #11                 ; find free enemy-bullet slot 11..14
-ef_findbul
-        cpx #15
-        bcs ef_reset            ; none free
-        lda vsActive,x
-        beq ef_havebul
-        inx
-        jmp ef_findbul
-ef_havebul
-        ; scan up to 5 enemies starting at enemyFireIndex for a live one
-        ldy enemyFireIndex
-        lda #5
-        sta ef_scan
-ef_findenemy
-        cpy #11                 ; wrap y into 6..10
-        bcc ef_yok
-        ldy #6
-ef_yok
-        lda vsActive,y
-        beq ef_skipenemy
-        lda vsState,y
-        beq ef_spawn            ; live enemy at y
-ef_skipenemy
-        iny
-        dec ef_scan
-        bne ef_findenemy
-        jmp ef_reset            ; no live enemy
-ef_spawn
-        lda vsXlo,y             ; spawn enemy bullet at enemy position
-        sta vsXlo,x
-        lda vsXhi,y
-        sta vsXhi,x
-        lda vsY,y
-        sta vsY,x
-        lda #EBULLET_COLOR
-        sta vsColor,x
-        lda #1
-        sta vsActive,x
-        iny                     ; advance fire index past this enemy (wrap)
-        cpy #11
-        bcc ef_idxok
-        ldy #6
-ef_idxok
-        sty enemyFireIndex
-ef_reset
-        lda #ENEMY_FIRE_INTERVAL
-        sta enemyFireTimer
-        rts
-
-; place the 5 boss pieces (slots 6..10) at the anchor: same X, Y spread by bossOffY.
-; color = white while bossFlash>0, else BOSS_COLOR.
-boss_place_pieces
-        ldx #0                  ; piece index 0..4
-bpp_loop
-        cpx #5
-        bcs bpp_done
-        txa
-        clc
-        adc #6
-        tay                     ; y = slot 6..10
-        lda bossXlo
-        sta vsXlo,y
-        lda bossXhi
-        sta vsXhi,y
-        lda bossY
-        clc
-        adc bossOffY,x          ; signed Y offset
-        sta vsY,y
-        lda bossFlash
-        beq bpp_normalcol
-        lda #1                  ; white (flash)
-        jmp bpp_setcol
-bpp_normalcol
-        lda #BOSS_COLOR
-bpp_setcol
-        sta vsColor,y
-        lda #1
-        sta vsActive,y
-        lda #0
-        sta vsState,y
-        inx
-        jmp bpp_loop
-bpp_done
-        rts
-
-; bob the anchor Y around bossYCenter via the sine table
-boss_bob
-        inc bossPhase
-        lda bossPhase
-        and #63
-        sta bossPhase
-        tay
-        lda sineTable,y
-        clc
-        adc bossYCenter
-        sta bossY
-        rts
-
-; boss_fire: on timer, spawn straight-left bullets into free slots 11..14
-; from successive boss-piece Y positions (a vertical volley).
-boss_fire
-        dec bossFireTimer
-        beq bf_fire
-        rts
-bf_fire
-        ldx #11                 ; enemy-bullet slot
-        ldy #6                  ; boss piece slot
-bf_loop
-        cpx #15
-        bcs bf_done
-        lda vsActive,x
-        bne bf_nextbul          ; bullet slot occupied
-        lda vsXlo,y             ; spawn from piece y
-        sta vsXlo,x
-        lda vsXhi,y
-        sta vsXhi,x
-        lda vsY,y
-        sta vsY,x
-        lda #EBULLET_COLOR
-        sta vsColor,x
-        lda #1
-        sta vsActive,x
-        iny                     ; next piece (wrap 6..10)
-        cpy #11
-        bcc bf_nextbul
-        ldy #6
-bf_nextbul
-        inx
-        jmp bf_loop
-bf_done
-        lda #BOSS_FIRE_INTERVAL
-        sta bossFireTimer
-        rts
-
-; boss_take_hit: despawn the player bullet (slot X), drain HP, flash;
-; HP 0 -> dying. Only counts while fighting.
-boss_take_hit
-        lda #0
-        sta vsActive,x
-        lda #255
-        sta vsY,x
-        ; fall through: drain HP without another despawn
-boss_drain_hp
-        lda bossState
-        cmp #BS_FIGHT
-        bne bth_ret
-        dec bossHP
-        lda #BOSS_FLASH_FRAMES
-        sta bossFlash
-        lda bossHP
-        bne bth_ret
-        lda #BS_DYING
-        sta bossState
-        lda #BOSS_DEATH_FRAMES
-        sta bossDeathTimer
-bth_ret
-        rts
-
-; boss_spawn: initialise an entering boss
-boss_spawn
-        lda #BS_ENTER
-        sta bossState
-        lda #BOSS_HP
-        sta bossHP
-        lda #$54                ; X = 340 (hi=1, lo=$54)
-        sta bossXlo
-        lda #1
-        sta bossXhi
-        lda #130
-        sta bossY
-        sta bossYCenter
-        lda #0
-        sta bossPhase
-        sta bossFlash
-        lda #BOSS_FIRE_INTERVAL
-        sta bossFireTimer
-        jsr sfx_boss
-        jsr boss_place_pieces
-        rts
-
-; boss_update: state machine, called each frame from main_loop.
-boss_update
-        lda bossState
-        bne bu_active
-        ; inactive: trigger after enough kills
-        lda killCount
-        cmp #BOSS_KILL_THRESHOLD
-        bcc bu_ret
-        jsr boss_spawn
-bu_ret
-        rts
-bu_active
-        cmp #BS_ENTER
-        beq bu_enter
-        cmp #BS_FIGHT
-        beq bu_fight
-        jmp bu_dying            ; BS_DYING
-bu_enter
-        lda bossXlo             ; slide left (hi stays 1 from 340->300)
-        sec
-        sbc #BOSS_ENTER_SPEED
-        sta bossXlo
-        lda bossXhi
-        sbc #0
-        sta bossXhi
-        lda bossXlo
-        cmp #$2d                ; lo < $2d -> reached fight X (300=$12c)
-        bcs bu_enter_place
-        lda #BS_FIGHT
-        sta bossState
-bu_enter_place
-        jsr boss_place_pieces
-        rts
-bu_fight
-        jsr boss_bob
-        jsr boss_fire
-        lda bossFlash
-        beq bu_fight_place
-        dec bossFlash
-bu_fight_place
-        jsr boss_place_pieces
-        rts
-
-bu_dying
-        dec bossDeathTimer
-        beq bd_done
-        ; keep pieces flashing white during the explosion
-        lda #BOSS_FLASH_FRAMES
-        sta bossFlash
-        jsr boss_place_pieces
-        rts
-bd_done
-        ; despawn boss pieces
-        ldx #6
-bd_clear
-        cpx #11
-        bcs bd_cleared
-        lda #0
-        sta vsActive,x
-        lda #255
-        sta vsY,x
-        inx
-        jmp bd_clear
-bd_cleared
-        lda #0
-        sta bossState
-        sta killCount
-        jsr sfx_explosion
-        ; +1000 score bonus (BCD, IRQ-safe)
-        php
-        sei
-        sed
-        clc
-        lda score+1
-        adc #$10
-        sta score+1
-        lda score+2
-        adc #0
-        sta score+2
-        plp
-        rts
-
-; ---------------------------------------------------------------------
-; update_enemy_bullets: slots 11..14 move LEFT; despawn off the left edge.
-; ---------------------------------------------------------------------
-update_enemy_bullets
-        ldx #11
-ueb_loop
-        cpx #15
-        bcs ueb_done
-        lda vsActive,x
-        beq ueb_next
-        lda vsXlo,x             ; X -= EBULLET_SPEED (16-bit, move left)
-        sec
-        sbc #EBULLET_SPEED
-        sta vsXlo,x
-        lda vsXhi,x
-        sbc #0
-        sta vsXhi,x
-        lda vsXhi,x             ; off-left despawn
-        bne ueb_hi
-        lda vsXlo,x
-        cmp #8
-        bcs ueb_next            ; lo>=8 -> on screen
-        jsr ue_despawn
-        jmp ueb_next
-ueb_hi
-        cmp #$ff                ; A = vsXhi; $ff = underflow -> despawn; 1 = on right
-        bne ueb_next
-        jsr ue_despawn
-ueb_next
-        inx
-        jmp ueb_loop
-ueb_done
-        rts
-
 ; update_bullets: edge-based firing with charge state; move live bullets
 ; right; despawn past the right edge (X > 344 = $158).
 update_bullets
@@ -2277,29 +1799,18 @@ ch_ypos
         cmp #HITH
         bcs ch_enext            ; |dY| >= HITH -> no hit
         ; --- HIT ---
-        lda vsExpand,x
-        bne ch_beamhit          ; piercing beam
-        ; ---- normal shot ----
         lda bossState
-        beq ch_normalkill
-        jsr boss_take_hit       ; despawn bullet + drain 1 HP
+        beq ch_enemy
+        jsr boss_hit            ; damage by weak point; uses up the bullet
         jmp ch_bnext
-ch_normalkill
-        jsr kill_enemy_y        ; explode enemy Y + score + killCount
-        lda #0
-        sta vsActive,x          ; despawn this bullet
+ch_enemy
+        jsr kill_enemy_y        ; explode enemy Y + score
+        lda vsExpand,x
+        bne ch_enext            ; beam survives -> test next enemy
+        sta vsActive,x
         lda #255
         sta vsY,x
         jmp ch_bnext            ; this bullet consumed -> next bullet
-ch_beamhit
-        lda bossState
-        beq ch_beam_enemy
-        ; beam vs boss: drain once, DO NOT despawn beam, move to next bullet
-        jsr boss_drain_hp
-        jmp ch_bnext
-ch_beam_enemy
-        jsr kill_enemy_y        ; explode enemy Y + score
-        jmp ch_enext            ; beam survives -> test next enemy
 ch_enext
         iny
         jmp ch_eloop
@@ -2309,7 +1820,7 @@ ch_bnext
 ch_done
         rts
 
-; kill_enemy_y: Y = enemy slot. Explode + SFX + BCD score + killCount.
+; kill_enemy_y: Y = enemy slot. Explode + SFX + BCD score.
 ; Preserves X and Y.
 kill_enemy_y
         lda #1
@@ -2333,7 +1844,6 @@ kill_enemy_y
         adc #0
         sta score+2
         plp
-        inc killCount
         rts
 
 ; =====================================================================
@@ -2752,13 +2262,13 @@ bc_let
         inx
         cpx #104
         bne bc_let
-        ; --- uppercase glyphs at codes 39..50 (A E F G I M O P R T V C) ---
+        ; --- uppercase glyphs at codes 39..52 (A E F G I M O P R T V C B, bar) ---
         ldx #0
 bc_upper
         lda upper_glyphs,x
         sta CHARSET + 39*8, x
         inx
-        cpx #96
+        cpx #112
         bne bc_upper
         rts
 
@@ -2963,7 +2473,7 @@ letter_glyphs
         !byte %00110000,%00110000,%01111100,%00110000,%00110000,%00110110,%00011100,%00000000  ; 37 t
         !byte %00000000,%00011000,%00011000,%00000000,%00000000,%00011000,%00011000,%00000000  ; 38 :
 
-; uppercase glyphs at codes 39..50 : A E F G I M O P R T V C
+; uppercase glyphs at codes 39..52 : A E F G I M O P R T V C B, bar
 upper_glyphs
         !byte %00111100,%01100110,%01100110,%01111110,%01100110,%01100110,%01100110,%00000000  ; 39 A
         !byte %01111110,%01100000,%01100000,%01111100,%01100000,%01100000,%01111110,%00000000  ; 40 E
@@ -2977,6 +2487,8 @@ upper_glyphs
         !byte %01111110,%00011000,%00011000,%00011000,%00011000,%00011000,%00011000,%00000000  ; 48 T
         !byte %01100110,%01100110,%01100110,%01100110,%01100110,%00111100,%00011000,%00000000  ; 49 V
         !byte %00111100,%01100110,%01100000,%01100000,%01100000,%01100110,%00111100,%00000000  ; 50 C
+        !byte %01111100,%01100110,%01100110,%01111100,%01100110,%01100110,%01111100,%00000000  ; 51 B
+        !byte %00000000,%11111111,%11111111,%11111111,%11111111,%11111111,%11111111,%00000000  ; 52 health bar
 
 ; HUD label strings (screen codes; space = code 0)
 label_score !byte 26,27,28,29,30,38,0              ; "Score: "
@@ -3073,15 +2585,11 @@ vsExplodeTimer !fill 15,0  ; frames left in explosion
 vsBaseY   !fill 15,0       ; sine vertical center
 vsExpand !fill 15,0        ; 1 = X-expanded piercing beam; 0 = normal
 spawnTimer !byte 30
-spawnIndex !byte 0
 enemyFireTimer !byte 30
 enemyFireIndex !byte 6
 ef_scan        !byte 0
 chDlo      !byte 0        ; check_hits scratch: dX low byte
 chDhi      !byte 0        ; check_hits scratch: dX high byte
-waveY       !byte 90,120,150,100,140,95,170,110
-wavePattern !byte 0,1,2,1,0,2,1,0    ; straight/sine/zigzag mix
-waveN = 8
 sineTable
         !byte $00,$02,$03,$05,$06,$08,$09,$0a,$0b,$0c,$0d,$0e,$0f,$0f,$10,$10
         !byte $10,$10,$10,$0f,$0f,$0e,$0d,$0c,$0b,$0a,$09,$08,$06,$05,$03,$02
@@ -3141,7 +2649,6 @@ hsChar      !byte 0        ; hs_put scratch: char being written
 hsHi        !byte 0        ; hs_put scratch: saved BUF_A page
 siStop      !byte 0        ; score_insert scratch: byte offset of the insertion slot
 score       !byte 0,0,0   ; 3-byte BCD, low byte first (6 digits)
-killCount   !byte 0
 bossState   !byte 0
 bossHP      !byte 0
 bossXlo     !byte 0
@@ -3474,6 +2981,1132 @@ mus_drum_data
          !byte 1,5,0,5,3,5,0,5,2,5,0,5,1,5,0,5
          !byte 1,5,0,5,3,5,0,5,2,5,2,5,2,5,2,5
          !byte 255
+
+; =====================================================================
+;  STAGES, FORMATIONS, AIMED FIRE & BOSS
+;  Lives after the music (~$45d5): outside VIC bank 0, so it uses none
+;  of the scarce space below the $2000 charset. Must end before the
+;  splash data at $5800 (checked at the end of this block).
+;
+;  A STAGE is lvWaves formations, then the boss. Beating the boss starts
+;  the next stage. Every difficulty knob is one row of the lv* tables
+;  below, indexed by `level` (0..7; stage 9+ stays on the last column).
+; =====================================================================
+;                stage:  1   2   3   4   5   6   7   8+
+lvSpeed     !byte   4,  4,  4,  5,  5,  6,  7,  8   ; enemy speed in HALF pixels/frame
+lvGap       !byte 110,95, 80, 70, 60, 52, 45, 40   ; frames between formations
+lvWaves     !byte   5,  6,  6,  7,  7,  8,  8,  9   ; formations before the boss
+lvWaveLo    !byte   0,  1,  2,  4,  6,  8,  8,  8   ; first of the 8 waves this stage picks from
+lvFire      !byte  70, 58, 48, 40, 34, 28, 22, 18   ; frames between enemy shots
+lvAimMask   !byte   3,  1,  1,  0,  0,  0,  0,  0   ; shotCount AND this = 0 -> aimed (3 = every 4th shot, 0 = all)
+lvBulSpd    !byte   3,  3,  3,  4,  4,  4,  5,  5   ; enemy bullet speed (keep above enemy speed)
+lvBossHP    !byte  10, 13, 16, 18, 20, 22, 25, 28   ; boss hit points (max 28 = full HUD bar)
+lvBossRate  !byte  75, 66, 58, 50, 44, 38, 32, 28   ; frames between boss attacks
+LV_MAX = 7
+
+; --- formation shapes: 5 members each, Y offset and frames until the NEXT member ---
+SH_LINE = 0                     ; one behind the other
+SH_VEE  = 5                     ; arrowhead, tip first
+SH_WALL = 10                    ; column of 4 with a gap in the middle
+SH_DOWN = 15                    ; staircase, falling
+SH_UP   = 20                    ; staircase, rising
+SH_PINC = 25                    ; pairs, top and bottom
+shDY        !byte   0,  0,  0,  0,  0               ; line
+            !byte   0,-18, 18,-36, 36               ; vee
+            !byte -60,-30, 30, 60,  0               ; wall
+            !byte -44,-22,  0, 22, 44               ; stairs down
+            !byte  44, 22,  0,-22,-44               ; stairs up
+            !byte -50, 50,-50, 50,  0               ; pincer
+shDelay     !byte  12, 12, 12, 12, 12
+            !byte   9,  1,  9,  1,  1
+            !byte   1,  1,  1,  1,  1
+            !byte  10, 10, 10, 10, 10
+            !byte  10, 10, 10, 10, 10
+            !byte   1, 16,  1, 16,  1
+
+; --- movement patterns and their colors ---
+PAT_STRAIGHT = 0
+PAT_SINE     = 1
+PAT_ZIGZAG   = 2
+PAT_HOMING   = 3                ; drifts toward the player's height
+PAT_CHARGER  = 4                ; stops, blinks while lining up, then rushes
+patColor    !byte 2,5,8,10,4    ; red, green, orange, light red, purple
+
+; --- the 16 waves (easy -> hard); a stage draws from 8 in a row ---
+;                       0       1       2       3       4       5       6       7
+wvShape     !byte SH_LINE,SH_VEE ,SH_LINE,SH_DOWN,SH_PINC,SH_LINE,SH_VEE ,SH_UP
+            !byte SH_WALL,SH_PINC,SH_DOWN,SH_VEE ,SH_WALL,SH_PINC,SH_LINE,SH_UP
+wvCount     !byte 5,3,4,5,4,5,5,5
+            !byte 4,4,3,5,4,4,5,5
+wvY         !byte 120,140,100,135,140,160,140,140
+            !byte 140,140,120,140,140,140,120,140
+wvPattern   !byte PAT_SINE    ,PAT_STRAIGHT,PAT_STRAIGHT,PAT_STRAIGHT
+            !byte PAT_STRAIGHT,PAT_ZIGZAG  ,PAT_STRAIGHT,PAT_SINE
+            !byte PAT_STRAIGHT,PAT_HOMING  ,PAT_CHARGER ,PAT_SINE
+            !byte PAT_ZIGZAG  ,PAT_CHARGER ,PAT_HOMING  ,PAT_ZIGZAG
+
+CHG_PAUSE   = 40                ; frames a charger blinks before rushing
+CHG_SPEED   = 6                 ; charger rush speed (pixels/frame)
+FIRE_MIN_DX = 48                ; enemies closer than this (or behind you) hold fire
+STAGE_FLASH = 100               ; frames the STAGE label blinks at a stage start
+STAGE_COL   = 31                ; HUD column of "STAGE nn" (row 0)
+
+; --- boss tuning ---
+BOSS_HOME_LO = $2c              ; fighting X = 300 ($12c)
+CORE_HALF    = 9                ; a shot this close to the core's Y hits the weak point
+BOSS_TELL    = 36               ; frames of warning blink before a charge
+BOSS_DASH    = 5                ; charge speed (pixels/frame)
+BOSS_DASH_X  = 44               ; charge ends here
+BOSS_BACK    = 3                ; speed going home (pixels/frame)
+BM_HOVER = 0
+BM_TELL  = 1
+BM_DASH  = 2
+BM_BACK  = 3
+BA_VOLLEY = 0                   ; three parallel shots
+BA_AIMED  = 1                   ; one aimed shot
+BA_FAN    = 2                   ; three aimed shots, spread
+BA_CHARGE = 3                   ; ram the player
+baShots     !byte 3,1,3         ; bullets each attack needs (volley, aimed, fan)
+baSeq       !byte BA_VOLLEY,BA_AIMED,BA_FAN,BA_AIMED,BA_VOLLEY,BA_AIMED,BA_CHARGE,BA_AIMED
+            !byte BA_FAN,BA_CHARGE,BA_AIMED,BA_FAN,BA_CHARGE,BA_VOLLEY,BA_AIMED,BA_CHARGE ; enraged
+baPiece     !byte 8,6,10        ; volley: slots the three shots leave from
+fanLo       !byte $00,$40,$c0   ; fan spread added to the aim: 0, -0.75, +0.75 px/frame
+fanHi       !byte $00,$ff,$00
+bhDamage    !byte 0,1,1,3       ; shot/armor, shot/core, beam/armor, beam/core
+bdOrder     !byte 6,10,7,9,8    ; dying: order the pieces blow up in (core last)
+
+; --- state ---
+level       !byte 0             ; difficulty column 0..LV_MAX
+stageNum    !byte 1             ; stage shown in the HUD (BCD)
+stageFlash  !byte 0             ; frames of STAGE label blink left
+wavesLeft   !byte 0             ; formations still to come before the boss
+waveId      !byte 0             ; current wave (index into wv*)
+waveCount   !byte 0             ; members of the current wave still to spawn
+waveMember  !byte 0             ; members already spawned
+seSlot      !byte 0             ; scratch: free enemy slot
+rngSeed     !byte 1             ; random number state, never 0
+frameCnt    !byte 0             ; frame counter for half-pixel speeds
+enemyStep   !byte 0             ; pixels enemies move this frame
+ueStep      !byte 0             ; scratch for ue_left
+shotCount   !byte 0             ; enemy shots fired, picks aimed vs straight
+bossHalf    !byte 0             ; at or below this HP the boss is enraged
+bossMove    !byte BM_HOVER      ; movement state while fighting
+bossMoveT   !byte 0             ; warning countdown
+bossAtk     !byte 0             ; position in the attack sequence
+baType      !byte 0             ; scratch: attack being fired
+baN         !byte 0             ; scratch: shots left in this attack
+bhDmg       !byte 0             ; scratch: damage of this hit
+bdNext      !byte 0             ; dying: next piece to blow up
+bdTick      !byte 0             ; dying: frames until it does
+vsYf        !fill 15,0          ; Y fraction (enemy bullets)
+vsVYf       !fill 15,0          ; Y velocity fraction (vsVY is the whole part)
+aDxLo       !byte 0             ; aim scratch: distance
+aDxHi       !byte 0
+aDy         !byte 0
+aSign       !byte 0             ; 1 = player is above
+aNumLo      !byte 0
+aNumHi      !byte 0
+aFrac       !byte 0
+aTmp        !byte 0
+
+label_stage !byte 26,48,39,42,40,0      ; "STAGE "
+label_boss  !byte 51,45,26,26           ; "BOSS"
+
+; ---------------------------------------------------------------------
+; stage_reset: first stage of a new run. stage_begin: set up `level`.
+; ---------------------------------------------------------------------
+stage_reset
+        lda #0
+        sta level
+        sta frameCnt
+        sta shotCount
+        lda #1
+        sta stageNum
+        lda titleFrame          ; seed from how long the title was up
+        eor $dc04               ; ...and the free-running CIA timer
+        ora #1                  ; 0 would lock the generator
+        sta rngSeed
+stage_begin
+        ldy level
+        lda lvWaves,y
+        sta wavesLeft
+        lda lvGap,y
+        sta spawnTimer
+        lda lvFire,y
+        sta enemyFireTimer
+        lda #6
+        sta enemyFireIndex
+        lda #0
+        sta waveCount
+        lda #STAGE_FLASH
+        sta stageFlash
+        ldx #5
+sb_txt  lda label_stage,x
+        sta BUF_A+STAGE_COL,x
+        sta BUF_B+STAGE_COL,x
+        dex
+        bpl sb_txt
+        lda stageNum
+        jsr dh_split            ; -> dhHi/dhLo digit codes
+        lda dhHi
+        cmp #DIGIT_BASE         ; blank a leading zero
+        bne sb_tens
+        lda #0
+sb_tens sta BUF_A+STAGE_COL+6
+        sta BUF_B+STAGE_COL+6
+        lda dhLo
+        sta BUF_A+STAGE_COL+7
+        sta BUF_B+STAGE_COL+7
+        rts
+
+; stage_hud: blink the STAGE label for STAGE_FLASH frames, end on white.
+stage_hud
+        lda stageFlash
+        beq sh_ret
+        dec stageFlash
+        lda stageFlash
+        and #8
+        beq sh_white
+        lda #7
+        bne sh_set
+sh_white
+        lda #HUD_COLOR
+sh_set  ldx #7
+sh_lp   sta COLORRAM+STAGE_COL,x
+        dex
+        bpl sh_lp
+sh_ret  rts
+
+; rng: 8-bit Galois LFSR (period 255). Returns A = rngSeed. Keeps X, Y.
+rng     lda rngSeed
+        asl
+        bcc rn_ok
+        eor #$1d
+rn_ok   sta rngSeed
+        rts
+
+; ---------------------------------------------------------------------
+; spawn_enemies: send formations. A new one starts only when there are
+; free slots for all of it, so clearing the screen brings it on sooner.
+; ---------------------------------------------------------------------
+spawn_enemies
+        jsr rng                 ; step every frame: player timing changes the order
+        lda bossState
+        bne se_off
+        dec spawnTimer
+        bne se_off
+        lda waveCount
+        bne se_member
+        lda wavesLeft
+        bne se_pick
+        lda #1                  ; none: boss_update takes over once the screen is clear
+        sta spawnTimer
+se_off  rts
+        ; --- pick a wave from this stage's 8, never the same twice in a row ---
+se_pick ldy level
+        lda rngSeed
+        and #7
+        tax
+        clc
+        adc lvWaveLo,y
+        cmp waveId
+        bne se_new
+        txa
+        eor #1
+        clc
+        adc lvWaveLo,y
+se_new  sta waveId
+        tax
+        lda wvCount,x
+        sta waveCount
+        lda #0
+        sta waveMember
+se_member
+        ; --- count free enemy slots (Y), remember one (seSlot) ---
+        ldy #0
+        ldx #10
+se_cnt  lda vsActive,x
+        bne se_used
+        iny
+        stx seSlot
+se_used dex
+        cpx #6
+        bcs se_cnt
+        cpy #0
+        beq se_wait
+        lda waveMember
+        bne se_spawn
+        cpy waveCount           ; first member: is there room for everyone?
+        bcc se_wait
+se_spawn
+        ldx seSlot
+        ldy waveId
+        lda wvPattern,y
+        sta vsPattern,x
+        tay
+        lda patColor,y
+        sta vsColor,x
+        ldy waveId
+        lda wvShape,y
+        clc
+        adc waveMember
+        tay
+        lda shDelay,y
+        sta spawnTimer
+        lda shDY,y
+        ldy waveId
+        clc
+        adc wvY,y
+        sta vsY,x
+        sta vsBaseY,x
+        lda #$54
+        sta vsXlo,x
+        lda #1
+        sta vsXhi,x
+        sta vsVY,x
+        sta vsActive,x
+        lda #0
+        sta vsPhase,x
+        sta vsState,x
+        inc waveMember
+        dec waveCount
+        bne se_ret
+        dec wavesLeft
+        ldy level
+        lda lvGap,y
+        sta spawnTimer
+        rts
+se_wait lda #1
+        sta spawnTimer
+se_ret  rts
+
+; ---------------------------------------------------------------------
+; update_enemies: slots 6..10. Exploding -> count down & despawn.
+; Alive -> move left at the stage's speed, then steer by pattern.
+; ---------------------------------------------------------------------
+update_enemies
+        lda bossState
+        beq ue_go
+        rts
+ue_go
+        ; step = (lvSpeed + odd/even frame) / 2 -> speeds in half pixels
+        inc frameCnt
+        lda frameCnt
+        and #1
+        ldy level
+        clc
+        adc lvSpeed,y
+        lsr
+        sta enemyStep
+        ldx #6
+ue_loop
+        lda vsActive,x
+        beq ue_next
+        lda vsState,x
+        beq ue_alive
+        dec vsExplodeTimer,x
+        bne ue_next
+        jsr ue_despawn
+        jmp ue_next
+ue_alive
+        lda vsPattern,x
+        cmp #PAT_CHARGER
+        beq ue_charger
+        lda enemyStep
+        jsr ue_left
+        bcs ue_next
+        lda vsPattern,x
+        beq ue_next             ; 0 = straight -> no vertical
+        cmp #PAT_SINE
+        beq ue_sine
+        cmp #PAT_HOMING
+        beq ue_homing
+        ; --- zigzag (Y += vsVY, bounce between 70 and 210) ---
+        lda vsY,x
+        clc
+        adc vsVY,x
+        sta vsY,x
+        cmp #70
+        bcs ue_zz_top
+        lda #70
+        sta vsY,x
+        jsr ue_negVY
+        jmp ue_next
+ue_zz_top
+        cmp #211
+        bcc ue_next
+        lda #210
+        sta vsY,x
+        jsr ue_negVY
+        jmp ue_next
+ue_sine
+        ; phase = (phase+1)&63; Y = vsBaseY + sineTable[phase]
+        lda vsPhase,x
+        clc
+        adc #1
+        and #63
+        sta vsPhase,x
+        tay
+        lda sineTable,y
+        clc
+        adc vsBaseY,x
+        sta vsY,x
+        jmp ue_next
+ue_homing
+        jsr ue_seek
+ue_next
+        inx
+        cpx #11
+        bcc ue_loop
+        rts
+
+; charger: vsPhase 0 = flying in, 1..CHG_PAUSE = lining up, $ff = rushing
+ue_charger
+        lda vsPhase,x
+        beq uc_in
+        bmi uc_rush
+        dec vsPhase,x
+        beq uc_go
+        jsr ue_seek
+        lda vsPhase,x
+        and #4
+        beq uc_dim
+        lda #1
+        bne uc_col
+uc_dim  lda patColor+PAT_CHARGER
+uc_col  sta vsColor,x
+        jmp ue_next
+uc_go   lda #$ff
+        sta vsPhase,x
+        lda patColor+PAT_CHARGER
+        sta vsColor,x
+        jmp ue_next
+uc_in   lda enemyStep
+        jsr ue_left
+        lda vsXhi,x
+        beq uc_stop
+        lda vsXlo,x
+        cmp #$18                ; reached X = 280?
+        bcs ue_next
+uc_stop lda #CHG_PAUSE
+        sta vsPhase,x
+        bne ue_next
+uc_rush lda #CHG_SPEED
+        jsr ue_left
+        jmp ue_next
+
+; ue_left: move enemy X left by A pixels. C set = left the screen (despawned).
+ue_left sta ueStep
+        lda vsXlo,x
+        sec
+        sbc ueStep
+        sta vsXlo,x
+        bcs ul_edge
+        dec vsXhi,x
+        bmi ul_gone
+ul_edge lda vsXhi,x
+        bne ul_ok
+        lda vsXlo,x
+        cmp #20
+        bcs ul_ok
+ul_gone jsr ue_despawn
+        sec
+        rts
+ul_ok   clc
+        rts
+
+; ue_seek: move sprite X one pixel toward the player's height.
+ue_seek lda vsY,x
+        cmp player_y
+        beq us_ret
+        bcc us_down
+        dec vsY,x
+        rts
+us_down inc vsY,x
+us_ret  rts
+
+; despawn sprite in X: inactive + park Y off-screen
+ue_despawn
+        lda #0
+        sta vsActive,x
+        lda #255
+        sta vsY,x
+        rts
+
+; negate vsVY[x] (zigzag bounce)
+ue_negVY
+        lda #0
+        sec
+        sbc vsVY,x
+        sta vsVY,x
+        rts
+
+; ---------------------------------------------------------------------
+; enemy_fire: every lvFire frames the next enemy with a clear shot fires.
+; Enemies behind the player or closer than FIRE_MIN_DX hold their fire.
+; ---------------------------------------------------------------------
+enemy_fire
+        lda bossState
+        bne ef_ret
+        dec enemyFireTimer
+        bne ef_ret
+        ldy level
+        lda lvFire,y
+        sta enemyFireTimer
+        jsr eb_alloc            ; X = free bullet slot
+        bcs ef_ret
+        ldy enemyFireIndex
+        lda #5
+        sta ef_scan
+ef_find cpy #11
+        bcc ef_yok
+        ldy #6
+ef_yok  lda vsActive,y
+        beq ef_skip
+        lda vsState,y
+        bne ef_skip
+        lda vsXlo,y             ; 16-bit distance to the player
+        sec
+        sbc player_x
+        sta aTmp
+        lda vsXhi,y
+        sbc player_x_hi
+        bmi ef_skip             ; behind the player
+        bne ef_fire
+        lda aTmp
+        cmp #FIRE_MIN_DX
+        bcs ef_fire
+ef_skip iny
+        dec ef_scan
+        bne ef_find
+ef_ret  rts
+ef_fire jsr eb_spawn
+        iny
+        sty enemyFireIndex
+        inc shotCount
+        lda shotCount
+        ldy level
+        and lvAimMask,y
+        bne ef_ret
+        jmp aim_shot
+
+; eb_alloc: X = first free enemy-bullet slot (11..14), C set = none free.
+eb_alloc
+        ldx #11
+ea_lp   lda vsActive,x
+        beq ea_ok
+        inx
+        cpx #15
+        bcc ea_lp
+        rts                     ; C set from cpx
+ea_ok   clc
+        rts
+
+; eb_spawn: start bullet X at sprite Y's position, flying straight left.
+eb_spawn
+        lda vsXlo,y
+        sta vsXlo,x
+        lda vsXhi,y
+        sta vsXhi,x
+        lda vsY,y
+        sta vsY,x
+        lda #EBULLET_COLOR
+        sta vsColor,x
+        lda #1
+        sta vsActive,x
+        lda #0
+        sta vsVY,x
+        sta vsVYf,x
+        sta vsYf,x
+        rts
+
+; ---------------------------------------------------------------------
+; aim_shot: give bullet X the vertical speed that meets the player where
+; it is now: vy = dy * bulletSpeed / dx, as whole.fraction (8.8), capped
+; at 2 px/frame. Keeps X. About 800 cycles, once per shot.
+; ---------------------------------------------------------------------
+aim_shot
+        lda vsXlo,x
+        sec
+        sbc player_x
+        sta aDxLo
+        lda vsXhi,x
+        sbc player_x_hi
+        sta aDxHi
+        bmi as_near
+        bne as_dy
+        lda aDxLo
+        cmp #32                 ; never divide by less than 32
+        bcs as_dy
+as_near lda #32
+        sta aDxLo
+        lda #0
+        sta aDxHi
+as_dy   ldy #0
+        lda player_y
+        sec
+        sbc vsY,x
+        bcs as_abs
+        eor #$ff
+        adc #1                  ; (carry is clear here)
+        iny
+as_abs  sta aDy
+        sty aSign
+        ldy level
+        lda lvBulSpd,y
+        tay
+        lda #0
+        sta aNumLo
+        sta aNumHi
+as_mul  lda aNumLo
+        clc
+        adc aDy
+        sta aNumLo
+        bcc as_mnc
+        inc aNumHi
+as_mnc  dey
+        bne as_mul
+        ; --- whole part: 0, 1 or the cap of 2 ---
+as_int  jsr as_sub              ; Y = 0 from the loop above
+        bcc as_frac
+        iny
+        cpy #2
+        bcc as_int
+        lda #0
+        beq as_put
+        ; --- fraction: 8 rounds of shift-and-subtract ---
+as_frac lda #1                  ; marker bit: falls out after 8 shifts
+        sta aFrac
+as_bit  asl aNumLo
+        rol aNumHi
+        jsr as_sub
+        rol aFrac
+        bcc as_bit
+        lda aFrac
+as_put  sta vsVYf,x
+        tya
+        sta vsVY,x
+        lda aSign
+        beq as_ret
+        lda #0
+        sec
+        sbc vsVYf,x
+        sta vsVYf,x
+        lda #0
+        sbc vsVY,x
+        sta vsVY,x
+as_ret  rts
+
+; as_sub: if aNum >= aDx, subtract it. C set = it fitted.
+as_sub  lda aNumLo
+        sec
+        sbc aDxLo
+        sta aTmp
+        lda aNumHi
+        sbc aDxHi
+        bcc ab_no
+        sta aNumHi
+        lda aTmp
+        sta aNumLo
+ab_no   rts
+
+; ---------------------------------------------------------------------
+; update_enemy_bullets: slots 11..14 fly left at the stage's speed plus
+; their own vertical speed; despawn off the left, top or bottom edge.
+; ---------------------------------------------------------------------
+update_enemy_bullets
+        ldy level
+        lda lvBulSpd,y
+        sta ueStep
+        ldx #11
+ueb_loop
+        lda vsActive,x
+        beq ueb_next
+        lda vsXlo,x
+        sec
+        sbc ueStep
+        sta vsXlo,x
+        lda vsXhi,x
+        sbc #0
+        sta vsXhi,x
+        bmi ueb_kill
+        bne ueb_vert
+        lda vsXlo,x
+        cmp #8
+        bcc ueb_kill
+ueb_vert
+        lda vsYf,x
+        clc
+        adc vsVYf,x
+        sta vsYf,x
+        lda vsY,x
+        adc vsVY,x
+        sta vsY,x
+        cmp #68
+        bcc ueb_kill
+        cmp #238
+        bcc ueb_next
+ueb_kill
+        jsr ue_despawn
+ueb_next
+        inx
+        cpx #15
+        bcc ueb_loop
+        rts
+
+; =====================================================================
+;  BOSS: five pieces in slots 6..10. Only the CORE (slot 8, light green)
+;  takes full damage; the armor stops shots. Below half HP it is enraged:
+;  it follows the player and attacks harder.
+; =====================================================================
+
+; boss_update: state machine, called each frame from main_loop.
+boss_update
+        lda bossState
+        bne bu_active
+        ; inactive: comes in when every wave is sent and the screen is clear
+        lda wavesLeft
+        ora waveCount
+        bne bu_ret
+        ldx #10
+bu_clr  lda vsActive,x
+        bne bu_ret
+        dex
+        cpx #6
+        bcs bu_clr
+        jmp boss_spawn
+bu_ret  rts
+bu_active
+        cmp #BS_FIGHT
+        beq bu_fight
+        cmp #BS_ENTER
+        beq bu_enter
+        jmp bu_dying            ; BS_DYING
+bu_enter
+        lda bossXlo             ; slide left (hi stays 1 from 340->300)
+        sec
+        sbc #BOSS_ENTER_SPEED
+        sta bossXlo
+        cmp #BOSS_HOME_LO+1
+        bcs bu_place
+        lda #BS_FIGHT
+        sta bossState
+bu_place
+        jmp boss_place_pieces
+bu_fight
+        lda bossFlash
+        beq bf_move
+        dec bossFlash
+bf_move ldx bossMove
+        beq bf_hover
+        dex
+        beq bf_tell
+        dex
+        beq bf_dash
+        ; --- going home ---
+        lda bossXlo
+        clc
+        adc #BOSS_BACK
+        sta bossXlo
+        lda bossXhi
+        adc #0
+        sta bossXhi
+        beq bu_place
+        lda bossXlo
+        cmp #BOSS_HOME_LO
+        bcc bu_place
+        lda #BOSS_HOME_LO
+        sta bossXlo
+        lda #BM_HOVER
+        sta bossMove
+        ldy level
+        lda lvBossRate,y
+        sta bossFireTimer
+        bne bu_place
+bf_tell dec bossMoveT
+        bne bu_place
+        inc bossMove
+        bne bu_place
+bf_dash lda bossXlo
+        sec
+        sbc #BOSS_DASH
+        sta bossXlo
+        bcs bf_dlim
+        dec bossXhi
+bf_dlim lda bossXhi
+        bne bu_place
+        lda bossXlo
+        cmp #BOSS_DASH_X
+        bcs bu_place
+        inc bossMove
+        bne bu_place
+bf_hover
+        jsr boss_bob
+        jsr boss_attack
+        jmp boss_place_pieces
+
+; boss_raging: C set = enraged (HP at or below half). Keeps X, Y.
+boss_raging
+        lda bossHalf
+        cmp bossHP
+        rts
+
+; boss_bob: Y = center + sine. Enraged: the center follows the player.
+boss_bob
+        jsr boss_raging
+        bcc bb_sine
+        lda bossPhase
+        lsr
+        bcs bb_sine
+        lda bossYCenter
+        cmp player_y
+        beq bb_sine
+        bcs bb_up
+        cmp #186                ; pieces must stay above the ground
+        bcs bb_sine
+        inc bossYCenter
+        bne bb_sine
+bb_up   cmp #111                ; ...and below the HUD
+        bcc bb_sine
+        dec bossYCenter
+bb_sine inc bossPhase
+        lda bossPhase
+        and #63
+        sta bossPhase
+        tay
+        lda sineTable,y
+        clc
+        adc bossYCenter
+        sta bossY
+        rts
+
+; boss_attack: every lvBossRate frames start the next attack in baSeq.
+; If too few bullet slots are free, wait and retry.
+boss_attack
+        dec bossFireTimer
+        bne ba_ret
+        jsr boss_raging
+        lda bossAtk
+        and #7
+        bcc ba_calm             ; (carry still from boss_raging)
+        ora #8
+ba_calm tay
+        lda baSeq,y
+        cmp #BA_CHARGE
+        beq ba_charge
+        sta baType
+        tay
+        lda baShots,y
+        sta baN
+        ; --- enough free bullet slots? ---
+        ldy #0
+        ldx #14
+ba_cnt  lda vsActive,x
+        bne ba_cn
+        iny
+ba_cn   dex
+        cpx #11
+        bcs ba_cnt
+        cpy baN
+        bcs ba_shoot
+        lda #2
+        sta bossFireTimer
+ba_ret  rts
+ba_shoot
+        dec baN
+        jsr eb_alloc
+        ldy #8
+        lda baType
+        bne ba_src
+        ldy baN
+        lda baPiece,y
+        tay
+ba_src  jsr eb_spawn
+        lda baType
+        beq ba_more
+        jsr aim_shot
+        ldy baN
+        lda vsVYf,x
+        clc
+        adc fanLo,y
+        sta vsVYf,x
+        lda vsVY,x
+        adc fanHi,y
+        sta vsVY,x
+ba_more lda baN
+        bne ba_shoot
+ba_done inc bossAtk
+        ldy level
+        lda lvBossRate,y
+        sta bossFireTimer
+        rts
+ba_charge
+        lda #BM_TELL
+        sta bossMove
+        lda #BOSS_TELL
+        sta bossMoveT
+        jsr sfx_boss
+        jmp ba_done
+
+; boss_place_pieces: write slots 6..10 from the anchor. Same X, Y spread
+; by bossOffY. White = just hit, yellow blink = about to charge.
+boss_place_pieces
+        lda #BOSS_COLOR
+        sta aTmp
+        jsr boss_raging
+        bcc bp_tell
+        lda #2
+        sta aTmp
+bp_tell lda bossMove
+        cmp #BM_TELL
+        bne bp_go
+        lda bossMoveT
+        and #4
+        beq bp_go
+        lda #7
+        sta aTmp
+bp_go   ldx #4
+bp_loop lda bossXlo
+        sta vsXlo+6,x
+        lda bossXhi
+        sta vsXhi+6,x
+        lda bossY
+        clc
+        adc bossOffY,x          ; signed Y offset
+        sta vsY+6,x
+        lda bossFlash
+        beq bp_norm
+        lda #1
+        bne bp_col
+bp_norm lda aTmp
+        cpx #2
+        bne bp_col
+        lda #CORE_COLOR
+bp_col  sta vsColor+6,x
+        lda #1
+        sta vsActive+6,x
+        lda #0
+        sta vsState+6,x
+        dex
+        bpl bp_loop
+        rts
+
+; boss_hit: player bullet X touched the boss. The bullet is always used
+; up, beams too, so one beam can hit only once. Keeps X.
+boss_hit
+        lda vsY,x
+        sec
+        sbc bossY
+        bcs bh_abs
+        eor #$ff
+        adc #1                  ; (carry is clear here)
+bh_abs  ldy #0
+        cmp #CORE_HALF
+        bcs bh_arm
+        iny
+bh_arm  lda vsExpand,x
+        beq bh_look
+        iny
+        iny
+bh_look lda bhDamage,y
+        sta bhDmg
+        lda #0
+        sta vsActive,x
+        sta vsExpand,x
+        lda #255
+        sta vsY,x
+        lda bossState
+        cmp #BS_FIGHT
+        bne bh_ret
+        lda bhDmg
+        bne bh_hurt
+        jmp sfx_clink
+bh_hurt lda #BOSS_FLASH_FRAMES
+        sta bossFlash
+        lda bossHP
+        sec
+        sbc bhDmg
+        beq bh_dead
+        bcc bh_dead
+        sta bossHP
+        jsr sfx_core
+        jmp boss_bar
+bh_dead lda #0
+        sta bossHP
+        sta bdNext
+        lda #BS_DYING
+        sta bossState
+        lda #BOSS_DEATH_FRAMES
+        sta bossDeathTimer
+        lda #11
+        sta bdTick
+        ldy #4
+bh_ex   lda #1
+        sta vsState+6,y
+        dey
+        bpl bh_ex
+        lda #0                  ; its bullets vanish with it
+        sta vsActive+11
+        sta vsActive+12
+        sta vsActive+13
+        sta vsActive+14
+        lda #255
+        sta vsY+11
+        sta vsY+12
+        sta vsY+13
+        sta vsY+14
+        jsr sfx_explosion
+        jmp boss_bar
+bh_ret  rts
+
+; boss_spawn: initialise an entering boss
+boss_spawn
+        lda #BS_ENTER
+        sta bossState
+        ldy level
+        lda lvBossHP,y
+        sta bossHP
+        lsr
+        sta bossHalf
+        lda lvBossRate,y
+        sta bossFireTimer
+        lda #$54                ; X = 340 (hi=1, lo=$54)
+        sta bossXlo
+        lda #1
+        sta bossXhi
+        lda #130
+        sta bossY
+        sta bossYCenter
+        lda #0
+        sta bossPhase
+        sta bossFlash
+        sta bossMove            ; BM_HOVER
+        sta bossAtk
+        ldx #3
+bs_txt  lda label_boss,x
+        sta BUF_A+60,x          ; HUD row 1, col 20
+        sta BUF_B+60,x
+        dex
+        bpl bs_txt
+        jsr sfx_boss
+        jsr boss_bar
+        jmp boss_place_pieces
+
+; boss_bar: HUD row 1, cols 25-38: one red block per 2 HP.
+boss_bar
+        lda bossHP
+        clc
+        adc #1
+        lsr
+        sta aTmp
+        ldy #0
+bbr_lp  lda #2
+        sta COLORRAM+65,y
+        lda #52
+        cpy aTmp
+        bcc bbr_put
+        lda #0
+bbr_put sta BUF_A+65,y
+        sta BUF_B+65,y
+        iny
+        cpy #14
+        bcc bbr_lp
+        rts
+
+; bu_dying: pieces flicker and blow up one by one, then the next stage.
+bu_dying
+        dec bossDeathTimer
+        beq bd_done
+        lda bossDeathTimer
+        ldx #1
+        and #2
+        beq bd_col
+        ldx #7
+bd_col  txa
+        ldx #4
+bd_clp  sta vsColor+6,x
+        dex
+        bpl bd_clp
+        dec bdTick
+        bne bd_ret
+        lda #11
+        sta bdTick
+        ldy bdNext
+        ldx bdOrder,y
+        jsr ue_despawn
+        inc bdNext
+        jmp sfx_explosion
+bd_ret  rts
+bd_done
+        lda #0
+        sta bossState
+        ldx #3
+bd_txt  sta BUF_A+60,x
+        sta BUF_B+60,x
+        dex
+        bpl bd_txt
+        jsr sfx_explosion
+        ; +1000 score bonus, stage number + 1 (BCD, IRQ-safe)
+        php
+        sei
+        sed
+        clc
+        lda score+1
+        adc #$10
+        sta score+1
+        lda score+2
+        adc #0
+        sta score+2
+        lda stageNum
+        cmp #$99
+        beq bd_max
+        clc
+        adc #1
+        sta stageNum
+bd_max  plp
+        lda level
+        cmp #LV_MAX
+        bcs bd_next
+        inc level
+bd_next jmp stage_begin
+
+; ---------------------------------------------------------------------
+; Boss hit sounds on V3. sfx_clink: shot bounced off the armor (high
+; tick). sfx_core: it hurt (short crunch). Keep X.
+; ---------------------------------------------------------------------
+sfx_clink
+        lda #$60
+        sta sfxFreqHi+2
+        lda #$00
+        sta sfxSweepHi+2
+        lda #$10
+        ldy #3
+        bne sfx_tick
+sfx_core
+        lda #$30
+        sta sfxFreqHi+2
+        lda #$fa
+        sta sfxSweepHi+2
+        lda #$80
+        ldy #7
+sfx_tick
+        sta sfxRelease+2
+        sty sfxTimer+2
+        lda #$08
+        sta $d413
+        lda #$00
+        sta $d414
+        sta sfxSweepLo+2
+        sta sfxFreqLo+2
+        sta $d40e
+        lda sfxFreqHi+2
+        sta $d40f
+        lda sfxRelease+2
+        ora #1
+        sta $d412
+        rts
+
+!if * > $5800 { !error "stage code runs into the splash data at $5800" }
 
 ; =====================================================================
 ;  BOOT SPLASH DATA (VIC bank 1) — aretype.kla, Koala format:

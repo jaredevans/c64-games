@@ -10,9 +10,9 @@ scratch in 6502 assembly. The whole game is a single source file (`scroll.asm`),
 ## Gameplay
 
 Pilot a ship through a continuously scrolling starfield, dodging and destroying waves of enemies.
-Tap to fire, or hold to charge a piercing **beam** for the tougher moments. Rack up points, survive
-enemy fire, and every five kills a multi-part **boss** sweeps in — beat it for a score bonus and the
-waves resume. Lose your last ship and it's **GAME OVER** — the starfield freezes under a **top-5
+Tap to fire, or hold to charge a piercing **beam** for the tougher moments. Each **stage** sends in
+formations of enemies and ends with a multi-part **boss** — hit its green core, watch for the charge,
+and beat it for a score bonus and a harder stage. Lose your last ship and it's **GAME OVER** — the starfield freezes under a **top-5
 score table** with your new entry flashing, then it's back to the animated title screen, ready for
 another run.
 
@@ -56,16 +56,24 @@ another run.
 - **Charge beam** — an R-Type-style wave cannon: hold Space to charge (the ship's hull pulses, then
   glows steady when ready) and release to fire a double-width, **piercing** beam that punches through
   a whole row of enemies. The beam is drawn wide via VIC sprite X-expand (`$D01D`) carried through the
-  multiplexer, and drains the boss at most 1 HP per frame (no instakill).
+  multiplexer. Against a boss it lands once: 3 HP on the core, 1 HP on the armor.
 - **Sprite multiplexer** — a sorted, raster-driven multiplexer drives 15 virtual sprites from the
   C64's 8 hardware sprites (player, player bullets, enemies, enemy bullets).
-- **Enemies** — timed waves with multiple movement patterns (straight, sine, zig-zag) that shoot back.
+- **Stages that get harder** — every boss kill starts a new stage: faster enemies, shorter gaps, more
+  and better-aimed fire, tougher waves and a stronger boss, up to stage 8 (later stages stay at that
+  level). All of it is set by the `lv*` tables in `scroll.asm`, one column per stage.
+- **Formations** — 16 waves in six shapes (lines, arrowheads, walls, staircases, pincers), picked at
+  random from the eight that suit the stage. Color tells you how an enemy moves: red flies straight,
+  green weaves, orange zig-zags, light red homes in on your height, and purple stops, blinks and rushes.
+- **Aimed fire** — enemies shoot at where you are; early stages mix in straight shots. Enemies that
+  are very close or already behind you hold their fire.
 - **Collisions, lives & respawn** — bullet-vs-enemy and enemy-vs-player hit detection, a life system
   with an invulnerable respawn, and a game-over reset.
-- **HUD / score panel** — a static two-row status bar (`Score:` and `Ships left:`) held above the
-  scrolling playfield by a **raster split**, with a BCD score and custom digit + letter glyphs.
-- **Boss** — a five-piece cluster that enters, bobs, fires bullet volleys, has shared HP, flashes when
-  hit, and explodes with a bonus on defeat.
+- **HUD / score panel** — a static two-row status bar (score, ships left, stage, and the boss's health
+  bar) held above the scrolling playfield by a **raster split**, with a BCD score and custom glyphs.
+- **Boss** — a five-piece cluster with one weak point, the light green core; the armor stops normal
+  shots. It fires volleys, aimed shots and spreads, and blinks yellow before it charges across the
+  screen. Below half health it turns red, follows you and attacks harder.
 - **Background music** — a driving, three-voice *Dies irae* battle remix plays continuously across
   the title, gameplay, and game-over screens: pulse-wave lead and bass plus a noise/triangle drum
   kit (kick, snare, hi-hats), looping every ~25 seconds.
@@ -104,7 +112,8 @@ of `scroll.asm` — identical code (it assembles to the same binary), with every
 - **Audio:** a frame-rate music player owns SID voices V1 (lead) and V2 (bass); V3 is shared —
   drums normally, stolen by the SFX sweep engine while an effect plays (the drum stream keeps
   advancing silently so the beat never drifts). Music code + note data live at `$4000`, outside
-  the VIC bank.
+  the VIC bank, followed by the stage, formation, aiming and boss code (which must end before the
+  splash data at `$5800`; the build stops if it doesn't).
 
 Built incrementally in stages (scroll → player → multiplexer → enemies → collisions → HUD → boss →
 audio → charge beam → title screen & game states → high-score table → background music).
@@ -174,6 +183,12 @@ in the multiplexer's own chaining check, which treated "next interrupt line **eq
 line" as safely armed when it too can never fire. The rule both fixes enforce: **never arm the raster
 register with a line the beam has already reached** — clamp against the live raster position and
 treat an equal line as "program it now."
+
+**One more: the interrupt left behind.** When the multiplexer arms a line and the beam gets there
+first, it programs that sprite straight away — but the VIC has already latched the interrupt. Left
+pending, it fired as soon as the handler returned, by then as the *scroll* interrupt, in the middle of
+the screen: a one-frame jolt every few seconds. The catch-up path now acknowledges that stale
+interrupt before going on.
 
 ## Bonus: Dies Irae on the SID
 
