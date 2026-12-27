@@ -1,6 +1,6 @@
 """Milestone 5: the ending. Once Voss has answered CORWIN, leaving his conversation ends the game:
-a text screen with the good ending if two or more of the four proofs (CARTS, BARRELS, TRACKS,
-TAPPED) are on the Known list, the open ending with fewer, how many the squad found, THE END, and
+a text screen with the good ending if two or more of the proofs (CARTS, BARRELS, TRACKS,
+TAPPED, DRUMS) are on the Known list, the open ending with fewer, how many the squad found, THE END, and
 that RETURN plays again (tests/test_restart.py). Leaving Voss without having asked about Corwin doesn't end it.
 
 PROOFS=n seeds the first n proofs into Known (a test hook, like KNOW_HATCH); AUTOWALK 40 also has
@@ -17,15 +17,18 @@ import make_place  # noqa: E402
 WAIT = 12.0
 
 
+ENDING = make_place.load('cinderhill')['ending']
+
+
 def screen(kind, found):
     """The ending screen as screen codes, laid out as squad.asm the_end draws it."""
     rows = [' ' * 40] * 25
-    lines = make_place.load('cinderhill')['ending']['texts'][kind]
+    lines = ENDING['texts'][kind]
     r = make_dialogue.END_TOP
     for ln in lines:
         rows[r] = ('  ' + ln).ljust(40)
         r += 1
-    rows[r + 1] = f'  The squad found {found} of the 4 proofs.'.ljust(40)
+    rows[r + 1] = f'  The squad found {found} of the {len(ENDING["proofs"])} proofs.'.ljust(40)
     rows[22] = 'THE END.'.center(40)
     rows[24] = 'PRESS RETURN TO PLAY AGAIN.'.center(40)
     return b''.join(vice.scr(row) for row in rows)

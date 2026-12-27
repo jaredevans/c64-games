@@ -1,5 +1,5 @@
 ; The ending (README.md in this folder): once Voss has answered CORWIN, leaving his conversation
-; ends the game. 'good' when two or more of the proofs CARTS, BARRELS, TRACKS and TAPPED are on
+; ends the game. 'good' when two or more of the proofs in the place file (CARTS and so on) are on
 ; the Known list, 'open' with fewer. A blank line starts a new paragraph. Wrapped to 36 columns by
 ; tools/make_dialogue.py; the screen adds how many proofs the squad found, and THE END.
 ending good

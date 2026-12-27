@@ -71,7 +71,7 @@ dlg_h_topics
         !word dlg_h_t7_say, dlg_h_deflect, dlg_h_t7_rev, 0, 0
         !byte 255, 255, 255
         !word dlg_h_t8_say, dlg_h_deflect, dlg_h_t8_rev, 0, 0
-        !byte 42, 255, 255
+        !byte 43, 255, 255
         !word dlg_h_t9_say, dlg_h_t9_else, dlg_h_t9_rev, 0, dlg_h_t9_hint
         !byte 255, 255, 255
         !word dlg_h_t10_say, dlg_h_deflect, dlg_h_t10_rev, 0, 0
@@ -107,7 +107,7 @@ dlg_h_topics
         !word dlg_h_t25_say, dlg_h_deflect, dlg_h_t25_rev, 0, 0
         !byte 255, 255, 255
         !word dlg_h_t26_say, dlg_h_deflect, dlg_h_t26_rev, 0, 0
-        !byte 42, 255, 255
+        !byte 43, 255, 255
         !word dlg_h_t27_say, dlg_h_t27_else, dlg_h_t27_rev, 0, dlg_h_t27_hint
 dlg_h_t0_say
         !byte 72, 5, 19, 16, 5, 18, 46, 32, 73, 32, 11, 5, 5, 16, 32, 20, 8, 5, 32, 87, 65, 84, 69, 82, 0

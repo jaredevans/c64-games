@@ -2,7 +2,7 @@
 ; The final conversation: explains the tapped line and names Corwin.
 ; M5 mechanic: once Voss has answered CORWIN, leaving the conversation runs the ending (see
 ; README.md in this folder for the two ending texts). Voss's lines never put a proof word
-; (CARTS BARRELS TRACKS TAPPED) in capitals, so talking to Voss can't count as finding proof.
+; (CARTS BARRELS TRACKS TAPPED DRUMS) in capitals, so talking to Voss can't count as finding proof.
 person v
 name VOSS
 role REACTOR ENGINEER
@@ -40,6 +40,8 @@ topic BARRELS
   say Barrels at the caravan camp. So that's where it goes.
 topic TRACKS
   say Tracks from the fence to the storehouse? That's where they keep it until the traders come.
+topic DRUMS
+  say Still warm? Then it went through my core this week.
 topic TAPPED
   say You've seen the tap yourself, then. Good. Now two of us know.
 topic DIMMERS,TAMSIN

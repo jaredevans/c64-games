@@ -86,9 +86,9 @@ dlg_t_topics
         !word dlg_t_t16_say, dlg_t_deflect, dlg_t_t16_rev, 0, 0
         !byte 255, 255, 255
         !word dlg_t_t17_say, dlg_t_deflect, dlg_t_t17_rev, 0, 0
-        !byte 43, 255, 255
+        !byte 44, 255, 255
         !word dlg_t_t18_say, dlg_t_t18_else, dlg_t_t18_rev, 0, dlg_t_t18_hint
-        !byte 43, 255, 255
+        !byte 44, 255, 255
         !word dlg_t_t19_say, dlg_t_t19_else, dlg_t_t19_rev, dlg_t_t19_aside, dlg_t_t19_hint
         !byte 255, 255, 255
         !word dlg_t_t20_say, dlg_t_deflect, dlg_t_t20_rev, 0, 0

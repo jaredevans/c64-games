@@ -25,12 +25,12 @@ topic KEEPERS
 topic DIMMERS
   say If the Dimmers shut that reactor down, I lose my best supplier.
 topic WATER
-  needs STAMP BISCUIT
+  needs STAMP BISCUIT DRUMS
   say All right. It doesn't come from the pump. I buy it by the barrel, forty a week, and it comes from the back of the reactor. Men from town roll the BARRELS up to my wagons after dark. Who they work for is their business.
   else Water's water. I buy it, I sell it.
   hint Traders talk once you already know. I want a look at those drums.
 topic BARRELS,DRUMS
-  needs STAMP BISCUIT
+  needs STAMP BISCUIT DRUMS
   say Old pre-war drums, stamped with the town hall's mark. I bring them back empty. They come back full.
   else Drums are drums, friend.
   hint I'd like a closer look at one of those drums.
@@ -42,7 +42,7 @@ topic TANKS
 topic CARTS
   say Not mine. Mine are wagons. Tanker carts belong to the town.
 topic COOLANT
-  needs STAMP BISCUIT
+  needs STAMP BISCUIT DRUMS
   say Coolant? It's water. Clean, warm, and nobody misses it. That's what I was told.
   else Coolant? I sell salt.
   hint Too quick, that answer. The drums will tell us more.

@@ -8,6 +8,7 @@ was. After a way nobody walks on until the direction key is released, so holding
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'tools'))
@@ -105,13 +106,28 @@ def text(msg):
     return ''.join(chr(c + 96) if 1 <= c <= 26 else chr(c) for c in msg).rstrip()
 
 
-def told(label, n, autowalk, key='SHED', at=(19, 9), extra_meta=None, **defines):
-    """The message at each of the first n times the game gets to this label, and at the last one the map."""
-    prg = vice.build({'AUTOWALK': autowalk, 'START_PLACE': 1, 'START_ROOM': room(ROAD, key), 'START_X': at[0], 'START_Y': at[1],
-                      **defines}, extra_places=('testroad',), extra_meta=extra_meta)
+def told(label, n, autowalk, key='SHED', at=(19, 9), p=ROAD, extra_meta=None, **defines):
+    """Starts beside something in room 'key' (None: in the town) and stops each of the first n times the game
+    gets to this label. For every stop: the message, its lit word, the status line, the map, where the squad is
+    and the words it knows."""
+    if p is ROAD:
+        defines['START_PLACE'] = 1
+    prg = vice.build({'AUTOWALK': autowalk, 'START_ROOM': room(p, key) if key else 0, 'START_X': at[0], 'START_Y': at[1],
+                      **defines}, extra_places=('testroad',) if p is ROAD else (), extra_meta=extra_meta)
     lab = vice.labels(prg)
-    hits, _ = vice.break_reads(prg, lab[label], n, [(lab['msg_buf'], 40), (lab['map_data'], 66 * 64), (lab['cur_room'], 1), (lab['leader_x'], 2)], timeout=50)
-    return [text(h[0]) for h in hits], hits
+    hits, _ = vice.break_reads(prg, lab[label], n, [(lab[name], size) for name, size in (
+        ('msg_buf', 40), ('msg_mark_from', 1), ('msg_mark_n', 1), ('vis_buf', 1), ('cur_room', 1), ('leader_x', 1), ('leader_y', 1),
+        ('known_n', 1), ('known_ids', 64), ('map_data', 66 * 64))] + [(0xc000, 27), (0xc400, 27)], timeout=50)
+    out = []
+    for msg, m0, mn, vis, cur, x, y, kn, ids, mp, *scr in hits:
+        t = text(msg)
+        out.append(SimpleNamespace(msg=t, lit=t[m0[0]:m0[0] + mn[0]], room=cur[0], at=(x[0], y[0] - (48 if cur[0] else 0)), map=mp,
+                                   known=[p['keywords'][w] for w in ids[:kn[0]]], status=scr[vis[0]]))
+    return out
+
+
+def said(hits):
+    return [h.msg for h in hits]
 
 
 def in_rooms():
@@ -128,27 +144,26 @@ def in_rooms():
                               pool.submit(told, 'step_done', 32, 71, extra_meta=trip, **toll))
         shut, loft, leads, walks, still, away = shut.result(), loft.result(), [x.result() for x in leads], walks.result(), still.result(), away.result()
     round_ = ["the wheel won't turn.", 'vesna: just the lantern hook.', "vesna: somebody's initials on this one.", "vesna: a barrel. it's empty."]
-    check(shut[0] == ['vesna: a lantern, still full.', *round_, round_[0]], f'without the word: {shut[0]}')
-    check(shut[1][-1][1][valve] == tiles['VALVE'], '... and the wheel stays as it is')
-    check(loft[0] == ['vesna: nothing to see here.'], f"the loft has none of the shed's things: {loft[0]}")
-    for who, (said, hits) in zip(make_place.MEMBERS, leads):
-        check(said == ['the wheel turns. something stops.', f'{who.lower()}: a lantern, still full.', 'the wheel has been turned.'] and
-              hits[-1][1][valve] == tiles['PUMP'], f'{who.lower()} can turn it: {said}')
+    check(said(shut) == ['vesna: a lantern, still full.', *round_, round_[0]], f'without the word: {said(shut)}')
+    check(shut[-1].map[valve] == tiles['VALVE'], '... and the wheel stays as it is')
+    check(said(loft) == ['vesna: nothing to see here.'], f"the loft has none of the shed's things: {said(loft)}")
+    for who, hits in zip(make_place.MEMBERS, leads):
+        check(said(hits) == ['the wheel turns. something stops.', f'{who.lower()}: a lantern, still full.', 'the wheel has been turned.'] and
+              hits[-1].map[valve] == tiles['PUMP'], f'{who.lower()} can turn it: {said(hits)}')
     drip, near = 'drip. drip.', 'drip! right behind that wall.'
-    check(walks[0] == [drip, 'vesna: nothing to see here.', near, drip, 'vesna: nothing to see here.'],
-          f'a sound on entering its zone, none while walking in it: {walks[0]}')
-    check(set(still[0]) == {'the wheel turns. something stops.'}, f'no more sounds once it is turned: {still[0]}')
+    check(said(walks) == [drip, 'vesna: nothing to see here.', near, drip, 'vesna: nothing to see here.'],
+          f'a sound on entering its zone, none while walking in it: {said(walks)}')
+    check(set(said(still)) == {'the wheel turns. something stops.'}, f'no more sounds once it is turned: {said(still)}')
 
-    said, hits = away
-    rooms_ = [h[2][0] for h in hits]
-    i = said.index('the squad climbs into the loft.')
-    check(said[i + 1] == 'the loft creaks.', 'through a way: its own message first, the sound at the next step')
-    check(hits[i + 5][1][valve] == tiles['CART'] and tuple(hits[i + 5][3]) == (19, 57), 'the loft has its own thing where the wheel is')
-    i = said.index('the squad climbs back to the shed.')
-    check(hits[i][1][valve] == tiles['PUMP'], 'back in the shed the wheel is still turned')
-    check('wind in the shed roof.' in said and 'the squad arrives in cinderhill.' in said, 'a sound outdoors, and off to Cinderhill')
-    check(rooms_[-1] == room(ROAD, 'SHED') and hits[-1][1][valve] == tiles['PUMP'] and
-          said[-1] == 'the squad steps into the shed.', f'after a trip to Cinderhill, too: {said[-1]}')
+    lines = said(away)
+    i = lines.index('the squad climbs into the loft.')
+    check(lines[i + 1] == 'the loft creaks.', 'through a way: its own message first, the sound at the next step')
+    check(away[i + 5].map[valve] == tiles['CART'] and away[i + 5].at == (19, 9), 'the loft has its own thing where the wheel is')
+    i = lines.index('the squad climbs back to the shed.')
+    check(away[i].map[valve] == tiles['PUMP'], 'back in the shed the wheel is still turned')
+    check('wind in the shed roof.' in lines and 'the squad arrives in cinderhill.' in lines, 'a sound outdoors, and off to Cinderhill')
+    check(away[-1].room == room(ROAD, 'SHED') and away[-1].map[valve] == tiles['PUMP'] and
+          lines[-1] == 'the squad steps into the shed.', f'after a trip to Cinderhill, too: {lines[-1]}')
 
 
 if __name__ == '__main__':

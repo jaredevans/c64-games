@@ -50,9 +50,9 @@ dlg_p_topics
         !word dlg_p_t0_say, dlg_p_deflect, dlg_p_t0_rev, 0, 0
         !byte 255, 255, 255
         !word dlg_p_t1_say, dlg_p_deflect, dlg_p_t1_rev, 0, 0
-        !byte 45, 255, 255
+        !byte 46, 255, 255
         !word dlg_p_t2_say, dlg_p_t2_else, dlg_p_t2_rev, 0, dlg_p_t2_hint
-        !byte 45, 255, 255
+        !byte 46, 255, 255
         !word dlg_p_t3_say, dlg_p_t3_else, dlg_p_t3_rev, dlg_p_t3_aside, dlg_p_t3_hint
         !byte 255, 255, 255
         !word dlg_p_t4_say, dlg_p_deflect, dlg_p_t4_rev, 0, 0
@@ -82,7 +82,7 @@ dlg_p_topics
         !word dlg_p_t16_say, dlg_p_deflect, dlg_p_t16_rev, 0, 0
         !byte 255, 255, 255
         !word dlg_p_t17_say, dlg_p_deflect, dlg_p_t17_rev, 0, 0
-        !byte 45, 255, 255
+        !byte 46, 255, 255
         !word dlg_p_t18_say, dlg_p_t18_else, dlg_p_t18_rev, 0, dlg_p_t18_hint
 dlg_p_t0_say
         !byte 80, 9, 16, 46, 32, 74, 21, 19, 20, 32, 80, 9, 16, 46, 32, 73, 32, 11, 14, 15, 23, 0

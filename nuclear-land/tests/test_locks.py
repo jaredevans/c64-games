@@ -10,10 +10,10 @@ from vice import check  # noqa: E402
 
 LOCKS = {('h', 'TANKS'): ['GAUGE'], ('h', 'GAUGE'): ['GAUGE'], ('b', 'VOSS'): ['TRACKS'],
          ('t', 'VOSS'): ['RUNOFF'], ('t', 'LIGHTS'): ['RUNOFF'],
-         **{('o', t): ['STAMP', 'BISCUIT'] for t in ('WATER', 'BARRELS', 'COOLANT')},
+         **{('o', t): ['STAMP', 'BISCUIT', 'DRUMS'] for t in ('WATER', 'BARRELS', 'COOLANT')},
          ('o', 'STAMP'): ['STAMP'], ('o', 'BISCUIT'): ['BISCUIT'],
          **{('p', t): ['BOLT'] for t in ('GHOST', 'HATCH', 'BOLT')}}
-OPENS = {'GAUGE': [], 'RUNOFF': ['LIGHTS'], 'STAMP': ['BARRELS'], 'BISCUIT': ['BARRELS'], 'BOLT': ['HATCH'], 'TREATED': ['CARTS']}
+OPENS = {'GAUGE': [], 'RUNOFF': ['LIGHTS'], 'STAMP': ['BARRELS'], 'BISCUIT': ['BARRELS'], 'DRUMS': ['BARRELS'], 'BOLT': ['HATCH'], 'TREATED': ['CARTS']}
 CLUES = ['HATCH', 'BARRELS', 'LIGHTS', 'CARTS']
 
 

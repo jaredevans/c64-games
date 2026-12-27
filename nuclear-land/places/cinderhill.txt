@@ -20,6 +20,13 @@ way 34 4 to BASEMENT 8 5
 way BASEMENT 8 4 to 35 4
   say the squad climbs back up into the yard.
 
+; the storehouse: its door stays locked, but there is a loose board in the wall
+room STOREHOUSE STOREHOUSE
+way 43 40 to STOREHOUSE 28 12
+  say the squad squeezes into the storehouse.
+way STOREHOUSE 28 13 to 43 41
+  say the squad squeezes back outside.
+
 ; the gate to the reactor yard
 use VESNA person b
   open GATE
@@ -42,6 +49,16 @@ use MAREN person j once
 use ROOK beside RUTS_H RUTS_V
   learn TRACKS
   say rook: cart tracks lead to the storehouse
+; ... where the tracks end
+use ROOK beside PLANK needs TRACKS
+  become GAP
+  say rook pulls a loose board. a way in.
+  again the loose board hangs open.
+; what is in the drums
+use MAREN beside DRUM
+  learn DRUMS
+  say maren: warm drums. it's reactor water.
+  again still warm. this week's water.
 
 ; finds: a word each. Anyone else is told whose it is.
 find GAUGE at 7 16 by DIALS
@@ -72,6 +89,26 @@ look at 29 25
   ALL cinderhill. a dry town, it says.
 
 ; what the squad says about everything else, by the kind of tile
+kind PLANK
+  VESNA a crooked board. ask rook.
+  DIALS new nails in old wood. odd.
+  MAREN somebody mended this in a hurry.
+  ROOK wheels stopped here. whose?
+kind DRUM
+  VESNA the town hall's mark. maren?
+  DIALS full, sealed, still warm. maren?
+  MAREN don't touch them. i mean it.
+  ROOK so many. maren, is that water?
+kind SACKS
+  VESNA so there is some grain.
+  DIALS sacks in front, just for show.
+  MAREN food, while people go hungry.
+  ROOK dust on these. not on the drums.
+kind SHELF
+  VESNA somebody took what they wanted.
+  DIALS jars of screws, sorted. nice.
+  MAREN out of date, every bottle.
+  ROOK clean rings in the dust.
 kind BARREL
   VESNA empty. someone moves these a lot.
   DIALS pre-war drum. good seal.
@@ -170,4 +207,4 @@ kind DITCH
 
 
 ; once Voss has named Corwin, leaving him ends the game (texts: dialogue/cinderhill/ending.txt)
-ending after v CORWIN proofs CARTS BARRELS TRACKS TAPPED need 2
+ending after v CORWIN proofs CARTS BARRELS TRACKS TAPPED DRUMS need 2

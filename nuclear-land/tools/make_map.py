@@ -32,6 +32,8 @@ LEGEND = {
     'P': 'PUMP', 'S': 'STALL', 'T': 'TENT', 'K': 'CART',
     ',': 'RUTS_H', "'": 'RUTS_V', '~': 'DITCH', 'Q': 'PIPE', 'Y': 'VALVE', 'H': 'HATCH',
     'f': 'FLOOR', 'U': 'STAIRS_UP', 'X': 'DARK', 'L': 'LAMP', 'a': 'VOSS_HEAD', 'b': 'VOSS_BODY',
+    'O': 'DOORWAY', 'p': 'PLANK', 'B': 'BOLTED', 'd': 'DESK', 't': 'TABLE', 'j': 'BOOK', 's': 'SHELF', 'u': 'BED', 'e': 'NOTE',
+    'c': 'SACKS', 'n': 'DRUM', 'k': 'TINS', 'r': 'GRATE', 'x': 'ROCK',
 }
 ROOM_W, ROOM_H = 40, 18                 # a room: one screen
 MAX_RUN = 63                            # pack()

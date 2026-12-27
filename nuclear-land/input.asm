@@ -714,6 +714,31 @@ walk_script
         +steps 2, K4_K, K_NONE                  ; in
         +idle 1
 }
+; the buildings (tests/test_buildings.py; START_ROOM)
+!if AUTOWALK = 72 {             ; below the storehouse's loose board: Rook, U twice, in, out and in
+        +idle 4
+        +press 2, 1, K1_4
+        +idle 4
+        +uses 2
+        +steps 1, K4_I, K_NONE
+        +idle 4
+        +steps 1, K4_K, K_NONE
+        +idle 4
+        +steps 1, K4_I, K_NONE
+        +idle 1
+}
+!if AUTOWALK = 73 {             ; Maren at three drums, one below the other
+        +idle 4
+        +press 2, 1, K1_3
+        +idle 4
+        +use
+        +steps 3, K4_K, K_NONE
+        +idle 4
+        +use
+        +steps 3, K4_K, K_NONE
+        +idle 4
+        +use
+}
 !if AUTOWALK = 40 {             ; tests/test_ending.py: Dials finds the tap on the way, then down to Voss, T
         +into_yard
         +to_valve
