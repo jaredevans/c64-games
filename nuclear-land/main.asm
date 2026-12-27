@@ -61,6 +61,15 @@ start
         sta game_mode
         jsr walk_init
         jsr squad_init
+!ifdef HURT {                   ; tests/test_travel.py: 20, 21, 22 and 23 health
+        ldx #3
+-       txa
+        clc
+        adc #20
+        sta squad_hp,x
+        dex
+        bpl -
+}
         lda #START_PLACE
         ldx #$ff                ; on its start cell
         jsr place_enter         ; place.asm: loads it
@@ -247,6 +256,7 @@ stress_x !byte 0, 40, 70, 100, 130, 200, 230, 250      ; all inside the screen (
 !source "gen/shared.inc"
 !source "spots.asm"
 !source "place.asm"
+!source "state.asm"
 !source "people.asm"
 !zone timing
 !ifdef TIMING {
@@ -302,9 +312,12 @@ colour_max !word 0
 timing_job !byte 0
 }
 
-PROG_END
-!if PROG_END > LOC_BASE {
-        !error "the program overran the location (LOC_BASE)"
+PROG_END                        ; memory from here on isn't part of the file
+state_cur   = (PROG_END + 255) & $ff00
+state_store = state_cur + STATE_SIZE
+STATE_END   = (state_store + PLACES_MAX * STATE_SIZE + 255) & $ff00
+!if STATE_END > LOC_BASE {
+        !error "the program and the locations' state overran the location (LOC_BASE)"
 }
 !if map_below != map_data + MAP_W * MAP_H or LOC_HDR != map_below + MAP_W * MAP_ROWS or LOC_END > TALK_BUF {
         !error "hw.inc: the parts of a location don't follow each other"

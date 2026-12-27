@@ -272,29 +272,12 @@ squad_heal
         ldx #>msg_treats
         jmp msg_set
 
-; game_reset: everything a game changes that the start-up routines don't set themselves - the Known
-; list, who has been met, what they were asked and held back, and the flags. (The map comes from the disk
-; again.) Called by start, so the first game and every new one begin alike.
-!zone game_reset
+; game_reset: a new game: nothing found out or done anywhere. (The start-up routines set the rest.)
+; Called by start, so the first game and every new one begin alike.
 game_reset
         lda #0
-        ldx #8*4-1
--       sta asked,x
-        sta held,x
-        dex
-        bpl -
-        ldx #7
--       sta met,x
-        sta loc_flags,x
-        dex
-        bpl -
-        ldx #KNOWN_MAX-1
--       sta known_ids,x
-        dex
-        bpl -
-        sta known_n             ; (place_enter adds the first words)
         sta game_over
-        rts
+        jmp state_clear_all
 
 ; the_end: the location's ending (places/<name>.txt 'ending'), in the walking charset: the good one with
 ; end_need or more of its proofs on the Known list, the open one with fewer, how many the squad found,

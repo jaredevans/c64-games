@@ -7,8 +7,6 @@
 ; until it is asked again and answered (asked bit). Answers reveal keywords, which join the squad's
 ; Known list once.
 
-KNOWN_MAX = 32
-
 ; talk_meet: on entering - this person has been met
 talk_meet
         ldx talk_person
@@ -267,7 +265,3 @@ member_bit !byte 1, 2, 4, 8, 16, 32, 64, 128
 tr_n    !byte 0
 tr_t    !byte 0
 tr_bit  !byte 0
-met     !fill 8, 0
-asked   !fill 8*4, 0            ; by cast index, a bit per topic: answered
-held    !fill 8*4, 0            ; ... brushed off, not answered since
-loc_flags !fill 8, 0            ; what the squad has done , a bit each: flags of 'set' lines, then a spot's 'done'

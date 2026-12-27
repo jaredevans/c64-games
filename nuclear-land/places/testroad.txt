@@ -1,0 +1,13 @@
+; A second location for the tests (not in list.txt): a stretch of the test map with a keeper on it, who
+; knows one word everybody shares (CINDERHILL) and one of the road's own (TOLL). The three nobodies make
+; the keeper cast number 3, like Jory in Cinderhill.
+title TESTROAD
+arrive the squad is on the test road.
+map testmap
+known SIGNPOST
+cast x NOBODY colour 1
+cast y NOBODY colour 1
+cast z NOBODY colour 1
+cast k KEEPER colour 7 shape adult portrait Pip
+person k 30 18
+exit 25 19 25 19 cinderhill 6 41

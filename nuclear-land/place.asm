@@ -100,8 +100,19 @@ place_enter
         sta VIC_SPREN
         lda #D011_OFF
         sta VIC_CTRL1
+        jsr state_save          ; state.asm
         pla
         jsr place_load
+        lda loc_place
+        cmp talk_place
+        beq +
+        sta talk_place          ; another place's faces and words: forget the ones in memory...
+        ldx #$ff
+        stx talk_loaded
+        inx
+        stx talk_cached         ; ...and in the REU
++       jsr state_load
+        jsr spots_reapply
         ldx pe_x
         ldy pe_y
         cpx #$ff
@@ -110,14 +121,7 @@ place_enter
         ldy map_start_y
 +       stx leader_x
         sty leader_y
-        ldy #0                  ; what the squad has heard about this place
--       cpy loc_known_n
-        beq +
-        lda loc_known,y
-        jsr known_add           ; (keeps Y)
-        iny
-        bne -
-+       lda #0
+        lda #0
         sta underground
         jsr level_camera
         jsr people_init
@@ -126,12 +130,50 @@ place_enter
         ldx loc_arrive+1
         jmp msg_set
 
+; exit_check: a step onto one of the location's exits takes the squad to where it leads
+!zone exit_check
+exit_check
+        ldx #0
+.exit   cpx exit_n
+        bcs .out
+        lda leader_x
+        cmp exit_x0,x
+        bcc .next
+        lda exit_x1,x
+        cmp leader_x
+        bcc .next
+        lda leader_y
+        cmp exit_y0,x
+        bcc .next
+        lda exit_y1,x
+        cmp leader_y
+        bcs .go
+.next   inx
+        bne .exit
+.go     ldy exit_ay,x
+        lda exit_ax,x
+        pha
+        lda exit_place,x
+        tax
+        pla
+        jmp place_go
+.out    rts
+
+; place_go: from walking in one location to walking in place X, cell (A, Y)
+place_go
+        stx pl_place
+        tax
+        lda pl_place
+        jsr place_enter
+        jmp town_on
+
 txt_loading !scr "loading...", 0
 txt_unread  !scr "the disk can't be read.", 0
 txt_retry   !scr "press a key to try again.", 0
 place_file  !text "PLACE 0"     ; ... and the place number
 PLACE_FILE_LEN = 7
 pl_place    !byte 0
+talk_place  !byte $ff           ; the place talk_loaded and talk_cached are about
 pe_x        !byte 0
 pe_y        !byte 0
 place_loads !byte 0             ; loads tried (tests)

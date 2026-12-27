@@ -648,7 +648,11 @@ walk_script
         +press 2, 2, K2_T
         +idle 1
 }
-!if AUTOWALK = 41 {             ; tests/test_restart.py: AUTOWALK 38, then (in the new game) 2 steps up
+!if AUTOWALK = 41 {             ; tests/test_restart.py: to the test road and back, AUTOWALK 38, then (in the
+        +steps 1, K4_J, K_NONE  ; new game) 2 steps up
+        +idle 4
+        +steps 1, K4_J, K_NONE
+        +idle 4
         +to_basement
         +steps 15, K_NONE, K5_L
         +steps 3, K4_K, K_NONE
@@ -656,6 +660,40 @@ walk_script
         +idle 1
         +steps 2, K4_I, K_NONE
         +idle 1
+}
+!if AUTOWALK >= 50 and AUTOWALK <= 52 { ; tests/test_travel.py (TYPESCRIPT 15)
+        +to_brandt
+        +use                                    ; the gate
+        +press 2, 2, K2_T
+        +idle 1
+        +steps 6, K4_K, K_NONE                  ; (32,20)
+        +steps 11, K_NONE, K5_L
+        +steps 1, K4_I, K_NONE
+        +steps 1, K_NONE, K5_L                  ; (44,19), on the cart tracks
+        +press 2, 1, K1_4
+        +idle 4
+        +use
+        +steps 1, K4_J, K_NONE
+        +steps 1, K4_K, K_NONE
+        +steps 11, K4_J, K_NONE
+        +steps 4, K4_K, K_NONE                  ; (32,24)
+        +to_jory
+        +use
+        +steps 2, K4_K, K_NONE                  ; (5,41): the exit, to (29,18) on the road
+        +idle 4
+        +press 2, 2, K2_T
+        +idle 1
+!if AUTOWALK >= 51 {
+        +steps 1, K4_K, K_NONE
+        +steps 4, K4_J, K_NONE                  ; (25,19): back to (6,41)
+        +idle 1
+}
+!if AUTOWALK = 52 {
+        +steps 2, K4_I, K_NONE
+        +steps 1, K4_J, K_NONE                  ; beside Jory again
+        +press 2, 2, K2_T
+        +idle 1
+}
 }
 !if AUTOWALK = 21 {             ; tests/test_talk_leave.py: AUTOWALK=18 without the T
         +to_hesper

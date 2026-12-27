@@ -15,9 +15,9 @@ import make_place  # noqa: E402
 
 @functools.lru_cache(maxsize=None)
 def _files(name, number, numbers, gen, extra_meta):
-    """[(disk name, bytes)] of one location."""
+    """One location (make_place.build()) and its files [(disk name, bytes)]."""
     p = make_place.build(name, gen=gen, extra_meta=extra_meta)
-    return [(f'place {number}', make_disk.place_file(p, number, dict(numbers)))] + \
+    return p, [(f'place {number}', make_disk.place_file(p, number, dict(numbers)))] + \
         [(f'talk {number}{c}', make_disk.talk_file(p, c, number)) for c in p['people']]
 
 
@@ -29,10 +29,13 @@ def build(defines=None, out=None, extra_places=(), extra_meta=None):
     out.parent.mkdir(parents=True, exist_ok=True)
     names = make_place.place_list() + list(extra_places)
     numbers = tuple((n, i) for i, n in enumerate(names))
-    files = []
+    places, files = [], []
     for i, name in enumerate(names):
         more = tuple((extra_meta or {}).get(name, ()))
-        files += _files(name, i, numbers, out.parent / 'gen' if more else NL / 'gen', more)
+        p, own = _files(name, i, numbers, out.parent / 'gen' if more else NL / 'gen', more)
+        places.append(p)
+        files += own
+    make_place.check_exits(places)
     make_place.write_shared()
     labels = out.parent / (out.stem.replace('nland', 'labels') + '.txt')
     r = subprocess.run(['acme', '-f', 'cbm', '-l', str(labels), '-o', str(out),

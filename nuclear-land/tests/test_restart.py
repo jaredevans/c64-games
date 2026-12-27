@@ -3,6 +3,9 @@
 The ending screen says so on its last row. The run plays to the ending (Voss names Corwin, the
 squad leaves), RETURN is pressed there (RESTART_TEST types it), and the game starts over.
 
+Before that it goes to another location and back (an exit added for this test), so there is
+something stored about two places, which the new game must not remember.
+
 The strong check: a breakpoint at boot_done (the end of start-up, just before the interrupts go on)
 is hit on the first boot and again after the restart, and the two memory images must agree: zero
 page, the whole program with its data, the location (map included, so the gate and hatch are shut
@@ -49,14 +52,16 @@ def owner(labels, a):
 
 
 def main():
-    prg = vice.build({'AUTOWALK': 41, 'TYPESCRIPT': 13, 'KNOW_HATCH': 1, 'PROOFS': 2, 'RESTART_TEST': 1})
+    prg = vice.build({'AUTOWALK': 41, 'TYPESCRIPT': 13, 'KNOW_HATCH': 1, 'PROOFS': 2, 'RESTART_TEST': 1}, extra_places=('testroad',),
+                     extra_meta={'cinderhill': ('exit 31 24 31 24 testroad 29 18',),
+                                 'testroad': ('exit 28 18 28 18 cinderhill 32 24',)})
     lab = vice.labels(prg)
     top = lab['PROG_END']
     start = json.loads((vice.NL / 'gen' / 'cinderhill.json').read_text())['start']
-    regions = [(0x02, 0x4e), (0x0801, top - 0x0801), (0x5800, 0xa200 - 0x5800), (0xc000, 0x1000), (0xd800, 1000)]
+    regions = [(0x02, 0x4e), (0x0801, top - 0x0801), (lab['state_cur'], lab['STATE_END'] - lab['state_cur']), (0x5800, 0xa200 - 0x5800), (0xc000, 0x1000), (0xd800, 1000)]
     hits, later = vice.break_reads(prg, lab['boot_done'], 2, regions, after=[
         (WAIT, lab['leader_x'], 2), (WAIT, lab['game_over'], 1), (WAIT, lab['game_mode'], 1),
-        (WAIT, lab['restarted'], 1), (WAIT, lab['known_n'], 1)])
+        (WAIT, lab['restarted'], 1), (WAIT, lab['known_n'], 1), (WAIT, lab['place_loads'], 1)])
     first, again = hits
     bad = {}
     for (base, _), a, b in zip(regions, first, again):
@@ -69,6 +74,8 @@ def main():
                     bad.setdefault(name, []).append(base + i)
     vice.check(not bad, 'the new game starts exactly as the first did: ' +
                (', '.join(f'{n} ({len(v)} bytes from ${v[0]:04x})' for n, v in sorted(bad.items())) or 'no differences'))
+    loads = later[5][0]
+    vice.check(loads == 4, f'the squad went to the road and back before the ending ({loads} places loaded)')
     (lx, ly), over, mode, rs, kn = (later[0][0], later[0][1]), later[1][0], later[2][0], later[3][0], later[4][0]
     vice.check(rs == 1 and over == 0 and mode == 0, f'restarted (flag {rs}), no ending, walking (mode {mode})')
     vice.check((lx, ly) == (start[0], start[1] - 2) and kn == 4 + 1 + 2,

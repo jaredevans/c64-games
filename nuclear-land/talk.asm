@@ -705,6 +705,9 @@ ts_text
 !if TYPESCRIPT = 14 {           ; tests/test_talk_rules.py: Brandt, locked without TRACKS
         !pet "voss", 13, "gate", 13, "job", 13, "tamsin", 13
 }
+!if TYPESCRIPT = 15 {           ; tests/test_travel.py: Brandt, then the keeper of the test road
+        !pet "gate", 13, 13, "toll", 13, "town", 13, 13
+}
 !if TYPESCRIPT = 3 {            ; tests/test_talk_input.py: junk, 14 letters, 3 DEL, RETURN, DEL, RETURN
         !pet "12!x", 13, "abcdefghijklmn", 20, 20, 20, 13, 20, 13
 }
@@ -740,6 +743,3 @@ kd_w          !byte 0
 kd_row        !byte 0
 kd_len        !byte 0
 kd_s          !byte 0
-known_n       !byte 4
-known_ids     !byte 0, 1, 2, 3
-              !fill 28, 0

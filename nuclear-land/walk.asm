@@ -130,6 +130,7 @@ on_step_end
         jsr rad_update
         jsr squad_step          ; radiation, Maren's recovery, heal cooldown
         jsr level_check         ; onto the open hatch / the stairs: the other level
+        jsr exit_check          ; onto an exit: another location
         jmp status_draw
 
 ; cam_for_leader: (bcam_x, bcam_y) = clamp(leader - (LEADER_COL, LEADER_ROW)) to this level's

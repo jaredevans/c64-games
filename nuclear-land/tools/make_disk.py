@@ -32,9 +32,6 @@ def assemble(src, defines=()):
 
 def place_file(p, number, numbers):
     """PLACE <number>: p is make_place.build()'s result, numbers maps place names to place numbers."""
-    unknown = [e['place'] for e in p['map']['exits'] if e['place'] not in numbers]
-    if unknown:
-        raise ValueError(f"{p['name']}: exit to {unknown[0]}, which is not in places/list.txt")
     defines = [('PLACE_NO', number)] + [(f'TO_{n}', i) for n, i in numbers.items()]
     return b'\0\0' + assemble(p['gen'] / f"place_{p['name']}.asm", defines)
 

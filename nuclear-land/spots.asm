@@ -177,6 +177,22 @@ spot_cells
         bne .cell
 .out    rts
 
+; spots_reapply: on arriving, the map (fresh from the disk) gets the changes of every spot already done
+!zone spots_reapply
+spots_reapply
+        ldx #0
+.spot   cpx spot_n
+        bcs .out
+        stx sp_i
+        jsr spot_is_done
+        ldx sp_i
+        bcc +
+        jsr spot_cells
+        ldx sp_i
++       inx
+        bne .spot
+.out    rts
+
 sp_i    !byte 0
 sp_y    !byte 0
 sp_cast !byte 0

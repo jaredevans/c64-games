@@ -91,6 +91,28 @@ def main():
            line=next(s['line'] for s in p['spots']))
     broken('an unknown line', 'learn TRACKS', 'teach TRACKS', 'teach')
 
+    # exits are checked with every location at hand
+    def exits(line, word):
+        ps = [make_place.load('cinderhill', extra_meta=[line]), make_place.load('testroad')]
+        try:
+            make_place.check_exits(ps)
+        except ValueError as e:
+            check(word in str(e), f'refused: {line} ({e})')
+        else:
+            check(word == '', f'accepted: {line}')
+    exits('exit 5 41 5 41 testroad 29 18', '')
+    exits('exit 5 41 5 41 nowhere 29 18', 'nowhere')
+    exits('exit 5 41 5 41 testroad 0 0', 'stand')
+    exits('exit 5 41 5 41 testroad 10 21', 'hot')
+    exits('exit 5 41 5 41 testroad 30 18', 'somebody')
+    exits('exit 5 41 5 41 testroad 25 19', 'an exit')
+    for line, word in (('exit 7 41 7 41 testroad 29 18', 'walk'), ('exit 32 24 32 24 testroad 29 18', 'start')):
+        try:
+            make_place.load('cinderhill', extra_meta=[line])
+            check(False, f'refused: {line}')
+        except (ValueError, AssertionError) as e:
+            check(word in str(e), f'refused: {line} ({e})')
+
     # the engine: outside !ifdef test hooks, no word, topic or person of Cinderhill's
     names = [w for c in p['cast'] for w in c['name'].lower().split() if w not in ('warden', 'mayor')]
     pat = re.compile(r'\bKW_(?!LEN\b)\w+|TOPIC_[A-Z]_|\bCAST_[A-Z]|(?i:cinderhill|\b(' + '|'.join(names) + r')\b)')

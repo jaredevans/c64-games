@@ -1,0 +1,11 @@
+; The test road's keeper (tests only)
+person k
+name KEEPER
+role ROAD KEEPER
+greet Halt. Who goes there?
+deflect Not telling.
+unknown Never heard of it.
+topic TOLL
+  say The TOLL is one tin of beans.
+topic TOWN
+  say That way lies CINDERHILL.

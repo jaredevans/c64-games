@@ -46,19 +46,19 @@ def _tag(defines):
     return '_'.join(f'{k}{v}' for k, v in sorted(defines.items())) or 'normal'
 
 
-def build(defines=None):
+def build(defines=None, extra_places=(), extra_meta=None):
     """Build the game (tools/build_game.py) with optional -D defines, its disk next to it. TESTMAP=1 starts
     it on the empty test map, TEST_PEOPLE=1 on the one with three people (places/testpeople.txt): those
-    follow the game's own locations on the disk. Returns the PRG path; raises on failure."""
+    follow the game's own locations on the disk, as extra_places do (extra_meta: tools/build_game.py). Returns the PRG path; raises on failure."""
     import build_game
     import make_place
     defines = dict(defines or {})
-    prg = BUILD / f'nland_{_tag(defines)}.prg'
-    extra = ()
+    prg = BUILD / f'nland_{"_".join([_tag(defines), *extra_places])}.prg'
+    extra = tuple(extra_places)
     if 'TEST_PEOPLE' in defines or 'TESTMAP' in defines:
         extra = ('testpeople' if 'TEST_PEOPLE' in defines else 'testmap',)
         defines['START_PLACE'] = len(make_place.place_list())
-    return build_game.build(defines, prg, extra)
+    return build_game.build(defines, prg, extra, extra_meta)
 
 
 def new_drive_opts():

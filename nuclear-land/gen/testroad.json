@@ -1,0 +1,63 @@
+{
+ "start": [
+  29,
+  19
+ ],
+ "rows": 48,
+ "people": [
+  {
+   "letter": "k",
+   "name": "KEEPER",
+   "x": 30,
+   "y": 18,
+   "colour": 7,
+   "shape": "adult",
+   "box": null
+  }
+ ],
+ "places": [
+  {
+   "name": "WEST SIDE",
+   "rect": [
+    0,
+    0,
+    19,
+    47
+   ]
+  },
+  {
+   "name": "TEST MAP",
+   "rect": null
+  }
+ ],
+ "hot": [
+  [
+   10,
+   21
+  ],
+  [
+   11,
+   21
+  ]
+ ],
+ "down": null,
+ "up": null,
+ "bcam": null,
+ "exits": [
+  {
+   "rect": [
+    25,
+    19,
+    25,
+    19
+   ],
+   "place": "cinderhill",
+   "to": [
+    6,
+    41
+   ]
+  }
+ ],
+ "n_passable": 21,
+ "n_blocked": 52
+}
