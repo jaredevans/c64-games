@@ -68,7 +68,7 @@ def main():
     look = next(k for k in p['looks'] if (k['x'], k['y']) == (52, 41))
     check(look['lines'] == dict.fromkeys(make_place.MEMBERS, 'smells of wet earth and beans.'), 'ALL is everyone')
     dome = next(k for k in p['kinds'] if 'DOME_00' in k['tiles'])
-    check(len(dome['tiles']) == 24 and dome['lines']['ROOK'] == 'no way in from here.', 'DOME is all of the dome')
+    check(len(dome['tiles']) == 24 and dome['lines']['ROOK'] == 'no way in. try round the back.', 'DOME is all of the dome')
     road = make_place.load('testroad')
     check(next(iter(road['looks']))['lines']['ROOK'] == 'someone shot at this one.' and road['looks'][0]['lines']['DIALS'] ==
           'test road. drive slowly.', 'a named member goes before ALL')

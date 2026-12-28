@@ -4,7 +4,7 @@
 ; (hw.inc, room.asm).
 ; The engine and the place files share this list of addresses.
 
-LOC_VERSION   = 3
+LOC_VERSION   = 4
 LOC_ROOMS     = 8               ; rooms, of 18 x 40 cells each
 LOC_WAYS      = 24              ; steps from one to another
 LOC_AREAS     = 16              ; named areas for the status line
@@ -17,7 +17,7 @@ LOC_FINDS     = 16
 LOC_LOOKS     = 16
 LOC_KINDTILES = 64
 LOC_SETS      = 48              ; looks and kinds: a line for each member
-LOC_HEARS     = 16              ; zones with something to hear
+LOC_HEARS     = 24              ; zones with something to hear
 LOC_KNOWN     = 16              ; words known on arrival
 
 loc_magic     = LOC_HDR                         ; 'N', 'L'
@@ -148,7 +148,10 @@ hear_y0       = hear_x0 + LOC_HEARS
 hear_x1       = hear_y0 + LOC_HEARS
 hear_y1       = hear_x1 + LOC_HEARS
 hear_until    = hear_y1 + LOC_HEARS             ; needs code: silent once it is met ($ff: never)
-hear_say_lo   = hear_until + LOC_HEARS          ; -> message
+hear_after0   = hear_until + LOC_HEARS          ; needs codes: silent until one of them is met ($ff: no such condition)
+hear_after1   = hear_after0 + LOC_HEARS
+hear_done     = hear_after1 + LOC_HEARS         ; the flag that says it has been heard ($ff: every time)
+hear_say_lo   = hear_done + LOC_HEARS           ; -> message
 hear_say_hi   = hear_say_lo + LOC_HEARS
 
 ; the ending: leaving end_cast after they answered topic end_topic

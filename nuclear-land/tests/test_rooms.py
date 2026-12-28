@@ -147,6 +147,14 @@ def in_rooms():
           f'a sound on entering its zone, none while walking in it: {said(walks)}')
     check(set(said(still)) == {'the wheel turns. something stops.'}, f'no more sounds once it is turned: {said(still)}')
 
+    # overheard: after a word is known, and once
+    creaks, whisper = 'the loft creaks.', 'a whisper: "did they pay?"'
+    with ThreadPoolExecutor(2) as pool:
+        quiet, heard = [j.result() for j in (pool.submit(told, 'step_done', 4, 78, 'LOFT', (22, 11)),
+                                             pool.submit(told, 'step_done', 4, 78, 'LOFT', (22, 11), **toll))]
+    check(said(quiet) == [creaks] * 4, f"a word that isn't known yet: {said(quiet)}")
+    check(said(heard) == [whisper] + [creaks] * 3, f'known: the nearer one is heard, but only once: {said(heard)}')
+
     lines = said(away)
     i = lines.index('the squad climbs into the loft.')
     check(lines[i + 1] == 'the loft creaks.', 'through a way: its own message first, the sound at the next step')

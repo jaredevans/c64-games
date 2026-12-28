@@ -146,7 +146,12 @@ def main():
     broken('a sound outside its room', rook, 'hear in CELLAR 7 3 40 5\n  say x\n' + rook, 'off the map')
     broken('a sound in an unknown room', rook, 'hear in ATTIC 7 3 9 5\n  say x\n' + rook, 'ATTIC')
     broken('a sound until something nobody finds', rook, 'hear 7 3 9 5 until FOREVER\n  say x\n' + rook, 'FOREVER')
-    broken('17 sounds', rook, hear * 17 + rook, '16 sounds', line=False)
+    broken('a sound after something nobody finds', rook, 'hear 7 3 9 5 after FOREVER once\n  say x\n' + rook, 'FOREVER')
+    broken('a sound after three words', rook, 'hear 7 3 9 5 after NAME JOB VOSS until HATCH\n  say x\n' + rook, '1 to 2 words')
+    broken('25 sounds', rook, hear * 25 + rook, '24 sounds', line=False)
+    flags = [x['flag'] for x in [*p['spots'], *p['hears']] if x['flag'] is not None]
+    check(sorted(flags) == list(range(len(p['flags']), len(p['flags']) + len(flags))) and len(p['flags']) + len(flags) <= 64,
+          f'every spot and every sound heard once has a flag of its own ({len(p["flags"]) + len(flags)} of 64)')
 
     # exits are checked with every location at hand
     def exits(line, word):

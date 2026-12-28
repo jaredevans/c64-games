@@ -36,8 +36,10 @@ places/<name>.txt (';' starts a comment):
     ALL ...
                                       The game puts the speaker's name in front of these lines; name and
                                       line together have 40 columns.
-  hear in CELLAR 3 3 9 5 until flag SHUT     a line on entering this rectangle (of the town without 'in'),
-    say <text>                          until a word is known or a flag is set; without 'until' always
+  hear in CELLAR 3 3 9 5 after WORD until flag SHUT once     a line on entering this rectangle (of the town
+    say <text>                          without 'in'), from when a word is known or a flag is set ('after' takes
+                                      two words, too) until another is. 'once': the first time only. All three
+                                      are optional; of several the first in the file counts that has its time
   ending after v CORWIN proofs CARTS BARRELS need 2     leaving v once CORWIN is answered ends the
                                       game: dialogue/<name>/ending.txt, 'good' with 2 of the proofs
 
@@ -63,7 +65,7 @@ HOWS = ['person', 'beside', 'on']
 SHARED_N = 16                   # word ids 0-15 are shared
 MAX_LOCAL, MAX_FLAGS, MAX_SPOTS, MAX_CAST, MAX_PLACES = 48, 64, 16, 8, 8
 MAX_KNOWN, MAX_PROOFS = 16, 8
-MAX_FINDS, MAX_LOOKS, MAX_KINDTILES, MAX_SETS, MAX_HEARS = 16, 16, 64, 48, 16
+MAX_FINDS, MAX_LOOKS, MAX_KINDTILES, MAX_SETS, MAX_HEARS = 16, 16, 64, 48, 24
 MAX_ROOMS, MAX_WAYS, ROOM_NAME_W = 8, 24, 14
 PLAIN = ('GROUND', 'ROAD', 'FLOOR', 'DARK')      # tiles with nothing to see on them
 MAX_CELLS = 85                  # map cells one spot changes (spots.asm: 3 bytes each, one-byte index)
@@ -266,11 +268,12 @@ def _parse(path, tiles):
             remarks = {'tiles': names, 'lines': {}, 'line': n}
             p['kinds'].append(remarks)
         elif word == 'hear':
-            m = re.fullmatch(r'(?:in ([A-Z]+) )?(\d+) (\d+) (\d+) (\d+)(?: until (.+))?', rest)
+            m = re.fullmatch(r'(?:in ([A-Z]+) )?(\d+) (\d+) (\d+) (\d+)(?: after (.+?))?(?: until (.+?))?( once)?', rest)
             if not m or int(m[2]) > int(m[4]) or int(m[3]) > int(m[5]):
-                bad('hear [in ROOM] X0 Y0 X1 Y1 [until WORD or flag FLAG]')
+                bad('hear [in ROOM] X0 Y0 X1 Y1 [after WORD [WORD] or flag FLAG] [until WORD or flag FLAG] [once]')
             told = {'room': m[1], 'rect': [int(v) for v in m.groups()[1:5]], 'say': None, 'line': n,
-                    'until': make_dialogue.parse_needs(f'{path}, line {n}', m[6]) if m[6] else []}
+                    'after': make_dialogue.parse_needs(f'{path}, line {n}', m[6], make_dialogue.MAX_AFTER) if m[6] else [],
+                    'until': make_dialogue.parse_needs(f'{path}, line {n}', m[7]) if m[7] else [], 'once': bool(m[8])}
             if len(told['until']) > 1:
                 bad('until takes one word or flag')
             p['hears'].append(told)
@@ -449,8 +452,12 @@ def load(name, root=NL, extra_meta=()):
         raise ValueError(f'{path}: {len(p["known_ids"])} words known on arrival, at most {MAX_KNOWN}')
     p['flags'] = list(dict.fromkeys([*(s['set'] for s in p['spots'] if s['set']),
                                      *(t['set'] for who in p['people'].values() for t in who['topics'].values() if t['set'])]))
-    if len(p['flags']) + len(p['spots']) > MAX_FLAGS:
-        raise ValueError(f'{path}: more than {MAX_FLAGS} flags (one per spot and per set)')
+    n = len(p['flags'])             # after them everything that is done or heard once has one of its own
+    for x in [*p['spots'], *p['hears']]:
+        x['flag'] = n if x.get('once') or x in p['spots'] else None
+        n += x['flag'] is not None
+    if n > MAX_FLAGS:
+        raise ValueError(f"{path}: {n} flags, at most {MAX_FLAGS} (one per spot, per 'once' and per set)")
 
     # a find's word: only from there, not to be mistaken for another word, and in the line that gives it
     for x in p['finds']:
@@ -471,7 +478,7 @@ def load(name, root=NL, extra_meta=()):
             elif need not in words:
                 bad_need(f'needs {need}, a word nobody can find')
     for h in p['hears']:
-        needs_ok(h['until'], lambda msg, h=h: bad(h['line'], msg))
+        needs_ok(h['after'] + h['until'], lambda msg, h=h: bad(h['line'], msg))
     for s in p['spots']:
         needs_ok(s['needs'], lambda msg, s=s: bad(s['line'], msg))
     for who in p['people'].values():
@@ -647,7 +654,7 @@ def _place_asm(p, packed):
         put(f'spot_what{i}', *((s['codes'] + [none] * 3)[i] for s in spots))
         put(f'spot_need{i}', *((s['need_codes'] + [none] * 3)[i] for s in spots))
     put('spot_once', *(int(s['once']) for s in spots))
-    put('spot_done', *(len(p['flags']) + i for i in range(len(spots))))
+    put('spot_done', *(s['flag'] for s in spots))
     put('spot_learn', *(p['keywords'].index(s['learn']) if s['learn'] else none for s in spots))
     put('spot_set', *(p['flags'].index(s['set']) if s['set'] else none for s in spots))
     for key, table in (('cells', 'spot_cells'), ('say', 'spot_say'), ('again', 'spot_again'), ('else', 'spot_else')):
@@ -688,6 +695,9 @@ def _place_asm(p, packed):
     for i, k in enumerate(('x0', 'y0', 'x1', 'y1')):
         put(f'hear_{k}', *(row(h['room'], h['rect'][i]) if i % 2 else h['rect'][i] for h in hears))
     put('hear_until', *(make_dialogue.need_code(h['until'][0], p['keywords'], p['flags']) if h['until'] else none for h in hears))
+    for i in range(2):
+        put(f'hear_after{i}', *(([make_dialogue.need_code(x, p['keywords'], p['flags']) for x in h['after']] + [none] * 2)[i] for h in hears))
+    put('hear_done', *(none if h['flag'] is None else h['flag'] for h in hears))
     names('t_hear', 'hear_say', [h['say'] for h in hears])
 
     e = p['ending']

@@ -65,11 +65,15 @@ until one of them is met.
 ```
 hear in CELLAR 3 3 9 5 until flag SHUT
   say drip. drip. somewhere below.
+hear 1 18 20 30 after MARKET until BOLT once
+  say a kid shouts: "where's my lucky bolt?"
 ```
 
 The line comes up when the squad enters the rectangle (without `in`: of the town), and not again until it has
-left it. `until` takes a word or a flag that ends it for good. Where rectangles overlap, the first in the file counts, so put the
-smallest first. After a step through a way, its own message stays up, and the sound comes with the next step.
+left it. `after` takes one or two words, any one is enough, or a flag: before that there is nothing to hear.
+`until` takes a word or a flag that ends it for good. `once` is for the first time only, which suits something
+people say to each other. All three are optional, in this order. Where rectangles overlap, the first in the file
+that has its time counts, so put the smallest first. After a step through a way, its own message stays up, and the sound comes with the next step.
 
 ## Something to look at
 
@@ -122,10 +126,10 @@ have something learned in one place matter in another.
 | Exits | 8 |
 | Rooms | 8 |
 | Ways | 24 |
-| Rectangles with something to hear | 16 |
+| Rectangles with something to hear | 24 |
 | Named areas | 16 |
 | Words of its own | 48 |
-| Flags, one for each skill spot and each `set` | 64 |
+| Flags, one for each skill spot, each `once` and each name after `set` | 64 |
 | Topics per person | 32 |
 | Everything one person says | 4.6 KB |
 | Tables, texts, words and packed maps together | 14.3 KB |

@@ -64,7 +64,7 @@ room_enter
 .out    rts
 
 ; hear_check: on entering a zone where there is something to hear, its line. Of several zones here the first
-; in the file counts whose 'until' isn't met.
+; in the file counts whose 'after' is met and whose 'until' isn't, and that isn't used up ('once').
 !zone hear_check
 hear_check
         ldx #0
@@ -86,6 +86,24 @@ hear_check
         lda hear_y1,x
         cmp leader_y
         bcc .next
+        lda hear_after0,x       ; its time hasn't come? (NEED_NONE is met)
+        jsr need_met
+        bcs +
+        ldx hear_i
+        lda hear_after1,x
+        cmp #NEED_NONE
+        beq .next
+        jsr need_met
+        bcc .next
++       ldx hear_i              ; heard already, and only once? (The one being heard goes on while the squad is there.)
+        cpx hear_cur
+        beq +
+        lda hear_done,x
+        bmi +
+        ora #NEED_FLAG
+        jsr need_met
+        bcs .next
++       ldx hear_i
         lda hear_until,x
         cmp #NEED_NONE          ; (which need_met takes for met)
         beq .here
@@ -101,7 +119,11 @@ hear_check
         cpx hear_cur
         beq .out
         stx hear_cur
-        lda hear_say_lo,x
+        lda hear_done,x
+        bmi +
+        jsr flag_set
+        ldx hear_i
++       lda hear_say_lo,x
         ldy hear_say_hi,x
         jmp msg_set_y
 .out    rts

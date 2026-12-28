@@ -718,6 +718,28 @@ walk_script
         +steps 3, K4_J, K_NONE
         +steps 2, K4_I, K_NONE
 }
+!if AUTOWALK = 78 {             ; in the loft, at (22,11): up, down, up, down
+        +idle 4
+        +steps 1, K4_I, K_NONE
+        +steps 1, K4_K, K_NONE
+        +steps 1, K4_I, K_NONE
+        +steps 1, K4_K, K_NONE
+        +idle 1
+}
+!if AUTOWALK = 79 {             ; Cinderhill, (36,8) in the yard: to the hatch, step by step, then Dials' U
+        +idle 4
+        +steps 4, K4_I, K_NONE
+        +steps 1, K4_J, K_NONE
+        +idle 4
+        +press 2, 7, K7_2
+        +idle 4
+        +use
+}
+!if AUTOWALK = 80 {             ; Cinderhill, (21,20): a step into Market Row
+        +idle 4
+        +steps 1, K4_J, K_NONE
+        +idle 1
+}
 !if AUTOWALK = 70 {             ; the wheel first, then the steps
         +idle 4
         +use

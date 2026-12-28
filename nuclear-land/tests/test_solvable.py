@@ -60,7 +60,7 @@ def main():
            ('dialogue/cinderhill/brandt.txt', 'topic VOSS\n', 'topic VOSS\n'),
            ('dialogue/cinderhill/brandt.txt', 'needs TRACKS LOGBOOK\n  set NIGHT\n  say ', 'needs TRACKS\n  set NIGHT\n  say CIRCLE. '))
     broken("nobody treats Jory", ['TREATED', 'JORY'],
-           (place, "use MAREN person j once\n  set TREATED\n  say maren treats jory's fever.\n", ''))
+           (place, "use MAREN person j once\n  set TREATED\n  say maren treats jory's fever.\n", ''), (place, ' until flag TREATED once', ''))
     broken('nobody says HATCH', ['HATCH'], (pip, 'HATCH', 'hatch'))
     broken('the gate stays shut', ['DIALS beside HATCH', 'VOSS'],
            (place, '  open GATE\n', ''))
