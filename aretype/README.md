@@ -7,6 +7,8 @@ scratch in 6502 assembly. The whole game is a single source file (`scroll.asm`),
 [ACME](https://sourceforge.net/projects/acme-crossass/) and tested in the
 [VICE](https://vice-emu.sourceforge.io/) `x64sc` emulator (PAL).
 
+view a video clip of the game:
+
 https://github.com/user-attachments/assets/4f53f40c-f1fd-4eee-b770-f58aee638c58
 
 ## Gameplay
