@@ -482,7 +482,8 @@ def _check_ending(p, grid, bad):
 def hidden(who, known=(), end_flag=None):
     """Answers that another version of the topic would hide for good: a version has to teach the words and set
     the flags of the topics behind it. Not counted: versions after end_flag, words in known, and what a
-    version itself waits for (it is there already)."""
+    version itself waits for (it is there already). A version that is harder to open than the topic behind it
+    gives nothing for certain."""
     out = []
 
     def gives(t):
@@ -491,11 +492,12 @@ def hidden(who, known=(), end_flag=None):
         v = who['topics'][name]
         if not v['after'] or v['after'] == [f'flag {end_flag}']:
             continue
-        there = gives(v) | set(known) | (set(v['after']) if len(v['after']) == 1 else set())
+        there = set(known) | (set(v['after']) if len(v['after']) == 1 else set())
         for other in who['order'][i + 1:]:
             t = who['topics'][other]
+            opens = not v['needs'] or t['needs'] and set(t['needs']) <= set(v['needs'])
             if any(make_dialogue.matches(a, b) for a in v['keys'] for b in t['keys']):
-                out += [f"{who['name']}, topic {name}: hides {x}, which topic {other} gives" for x in sorted(gives(t) - there)]
+                out += [f"{who['name']}, topic {name}: hides {x}, which topic {other} gives" for x in sorted(gives(t) - there - (gives(v) if opens else set()))]
     return out
 
 

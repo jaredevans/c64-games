@@ -23,7 +23,7 @@ Each file is one person, in the same format as `dialogue/cinderhill/hesper.txt`:
   that applies is the answer. Until then it doesn't exist: nobody is `holding something back`. That's how
   Corwin's lies work: he has a smooth answer for everything, and another one once the squad has seen the truth.
   `after` takes one or two words, any one is enough, or `after flag NAME`. A version has to teach the
-  words and set the flags of the one it replaces (the tool checks it), so that nothing is lost for good.
+  words and set the flags of the one it replaces (the tool checks it), so that nothing is lost for good. With a `needs` of its own it doesn't count as teaching them.
 - `set NAME` sets a flag when the answer is given: something has been agreed on, or told.
 - `hint` is what Vesna can say after that brush-off, if the player presses `1`. Every secret has one: it says
   where to look or whom to send, and teaches no word. `hint` before the first topic goes with a `needs` there.
@@ -138,14 +138,14 @@ These are the `use` lines of `places/cinderhill.txt`.
 3. **The confrontation and the ending.** Once Voss has named Corwin and been asked to COME, the scene after COMING
    begins. Corwin's file is now `confront.txt`. His confession sets ENDED, and leaving him shows `ending.txt`, with a sentence for
    each of Hesper (READS), Jory (CARTS), Odalys (BARRELS), Tamsin (RUNOFF) and Brandt (NIGHT) if the squad has that.
-   After it everybody goes home, and most people have something new to say.
+   After it everybody goes home, except Brandt, who stays beside Corwin, and most people have something new to say.
 
 ## Numbers
 
 - **Keywords:** Cinderhill has 36 words of its own, of at most 48: 2 known at the start (besides the shared
   NAME and JOB), 23 from answers, 4 from skill spots and 7 finds. The two Known rows show about the newest dozen.
   Older words stay known and still work when typed.
-- **Topics:** 199 across the 8 people, other versions included, and 6 for Corwin afterwards. Hesper has the most at 32, which is the limit.
+- **Topics:** 201 across the 8 people, other versions included, and 6 for Corwin afterwards. Hesper has the most at 32, which is the limit.
 - **Size:** each person's part of the talk file may be 4,668 bytes; the largest is Hesper's with 4,558. The confrontation has 2,549.
 - **Checks:** the draft passes all of the tool's own limits:
   - 24 columns per line;

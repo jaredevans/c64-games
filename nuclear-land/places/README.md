@@ -34,6 +34,7 @@ Say the new location is called `reservoir`.
 8. `python3 tools/solve_place.py` plays all the locations in `list.txt` on paper, starting in the first and
    going through the exits. It lists what can be found, in an order that works, or says which location,
    topic, skill spot or person can never be reached, or which exit has no way back. The tests do this too.
+   If somebody is confronted there, it plays once more with a squad that goes straight for that.
    With a name (`solve_place.py reservoir`) it plays that location alone.
 
 ## Rooms
@@ -171,4 +172,4 @@ have something learned in one place matter in another.
 | Tables, texts, words and packed maps together | 14.3 KB |
 
 The disk is the tightest one. A person takes 22 to 30 of its 664 blocks, a confrontation about 22 and a town like Cinderhill
-about 47, so a town with eight talking people needs roughly 280. With Cinderhill and the program on it, 328 are free.
+about 47, so a town with eight talking people needs roughly 280. With Cinderhill and the program on it, 327 are free.

@@ -124,6 +124,9 @@ def main():
     t = Talk('b', known=ids('TRACKS'))
     t.ask('VOSS')
     check(t.flags == {'NIGHT'}, 'the night at the gate counts later')
+    up = lambda word: ' '.join(Talk('v', flags=('NAMED', 'COMING')).ask(word))
+    check('come up' not in up('CORWIN').lower() and up('CORWIN') == up('MAYOR'), f"up in the town, Voss doesn't ask to be brought up ({up('CORWIN')})")
+    check('every two hours' not in up('JOB').lower(), f"and isn't at the dials ({up('JOB')})")
     for letter, known, flags in (('c', ['LEDGER'], ()), ('h', ['GAUGE'], ()), ('b', [], ('INSIDE',)), ('t', ['RUNOFF'], ()),
                                  ('j', [], ('TREATED',)), ('o', ['BISCUIT'], ()), ('p', ['BOLT'], ())):
         check(Talk(letter, known=ids(*known), flags=flags).enter() != Talk(letter).enter() == d['people'][letter]['greet'],
@@ -175,6 +178,7 @@ def main():
                       ('a greeting without a say', 'greeting', 'greeting after NAIL\ntopic PUMP\n  say A.\n'),
                       ('a version that hides a word', 'WELL', 'topic PUMP after NAIL\n  say A.\ntopic PUMP\n  say The WELL.\n'),
                       ('a version that hides a flag', 'WET', 'topic PUMP after NAIL\n  say A.\ntopic PUMP\n  set WET\n  say B.\n'),
+                      ('a version that hides a word behind a need of its own', 'WELL', 'topic PUMP after NAIL\n  needs WELL\n  hint A.\n  say The WELL.\ntopic PUMP\n  say The WELL.\n'),
                       ('a leftover trust tier', 'tier', 'topic PUMP\n  tier WARY\n  say A.\n'),
                       ('a leftover starting trust', 'start', 'start WARY\ntopic PUMP\n  say A.\n'),
                       ('question, answer and aside of 16 lines', '16 lines', 'topic PUMP\n  say ' + 'eleven11111 ' * 24 + '\n  aside ROOK ' + 'a' * 24 + ' b\n'),

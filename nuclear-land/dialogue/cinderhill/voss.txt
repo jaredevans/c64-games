@@ -22,6 +22,11 @@ topic CORWIN,MAYOR,PROOF after flag ENDED
   say Twelve years he ran this town, and most of them well. That's the part I can't work out.
 topic COME,UP after flag ENDED
   say I belong down here. Come by any time. Two knocks, then three.
+topic CORWIN,MAYOR after flag COMING
+  set NAMED
+  say There he is, shaking hands. He smiled like that the day I told him I knew. COME on, before he talks them all home.
+topic JOB,WORK after flag COMING
+  say The bypass holds for a day. Then somebody has to be at the dials again, and it had better be me.
 topic COME,UP,HIDING,HIDE after flag COMING
   say I'm here, aren't I? Let's not keep him waiting.
 

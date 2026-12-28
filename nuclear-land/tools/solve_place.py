@@ -317,5 +317,19 @@ def solve(names=None, root=NL, early=None):
     return steps
 
 
+def solve_all(names=None, root=NL):
+    """solve(), and then once more for every confrontation, with a squad that goes straight for it. Returns the
+    steps of the first, and a line for each of the others."""
+    names = list(names or make_place.place_list(root))
+    steps = solve(names, root)
+    for flag in sorted({p['face']['after'] for p in (make_place.load(n, root) for n in names) if p['face']}):
+        try:
+            solve(names, root, early=flag)
+        except Unsolvable as e:
+            raise Unsolvable(f'going straight for flag {flag}: {e}') from e
+        steps.append(f'(also solved going straight for flag {flag})')
+    return steps
+
+
 if __name__ == '__main__':
-    print('\n'.join(solve(sys.argv[1:])))
+    print('\n'.join(solve_all(sys.argv[1:])))

@@ -31,12 +31,12 @@ def copy(td, changes):
     return root
 
 
-def broken(why, culprits, *changes, names=('cinderhill',)):
+def broken(why, culprits, *changes, names=('cinderhill',), solve=solve_place.solve):
     """With these changes the locations can't be solved, and the solver names the culprits."""
     with tempfile.TemporaryDirectory() as td:
         root = copy(td, changes)
         try:
-            solve_place.solve(names, root)
+            solve(names, root)
         except solve_place.Unsolvable as e:
             check(all(c in str(e) for c in culprits), f'{why}: {e}')
         else:
@@ -86,6 +86,13 @@ def main():
     check(lost and all(s.startswith('MAYOR CORWIN: ') for s in lost), f'fetching Voss first ({up + 1} steps) only costs {len(lost)} answers of the mayor himself' +
           ''.join(f'; {s}' for s in lost if not s.startswith('MAYOR CORWIN: ')))
     check(early[-1].endswith('the ending') and up < 15, 'and the story can still be finished, with everybody who can speak up')
+
+    check(any('COMING' in s for s in solve_place.solve_all(['cinderhill'])), 'the command line tries both')
+    # a word only the mayor's ordinary talk has: fine if he is asked first, a dead end for a squad in a hurry
+    smith = (('dialogue/cinderhill/corwin.txt', 'say Dear Hesper.', 'say Ask the SMITH.'), ('dialogue/cinderhill/confront.txt', '  by LEDGER\n', '  by SMITH\n'))
+    with tempfile.TemporaryDirectory() as td:
+        check(solve_place.solve(['cinderhill'], copy(td, smith))[-1].endswith('the ending'), 'a denial that falls to something the mayor says himself: solved, if he is asked first')
+    broken('but not by the command line', ['denial 3 (needs SMITH)', 'straight for flag COMING'], *smith, solve=solve_place.solve_all)
 
     # a confrontation: every denial can be answered
     steps = solve_place.solve(['testroad'])
