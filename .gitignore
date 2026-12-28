@@ -12,4 +12,5 @@ GAME-SPECS-C64.md
 web/
 C64-Handbooks/
 nuclear-land/build/
+nuclear-land/saves/
 __pycache__/
