@@ -87,7 +87,7 @@ x64sc -pal +drive8truedrive -trapdevice8 -autostart "$PWD/build/nland.d64"
 The town, and each person's portrait and everything they say, load from the disk the game was started
 from, so run the D64, not the PRG on its own. On a real C64 with a stock 1541 the town takes about
 30 seconds and each conversation 15 to 19; a fastload cartridge helps, and with an REU each person
-loads only once. Saving takes about 9 seconds there.
+loads only once. Saving takes 9 to 14 seconds there.
 
 Pass an **absolute** path — on macOS the `x64sc` wrapper starts VICE from inside the app bundle, so a
 relative path isn't found. The game is PAL-only; keep `-pal` if your VICE is set to NTSC.
@@ -256,8 +256,8 @@ add load so every frame of a glide can be checked.
 | `talkrules.asm` | Keyword matching, answers that need a find, flags, the Known list, the squad's asides |
 | `hw.inc` | Hardware registers and memory map |
 
-- **Memory:** the program runs from `$0801` to about `$4580`, followed by what the squad has done in each
-  location (up to `$4BFF`); it may grow to `$57FF`. The location is at `$5800`–`$917F`: header with tables,
+- **Memory:** the program runs from `$0801` to about `$4610`, followed by what the squad has done in each
+  location (up to `$4CFF`); it may grow to `$57FF`. The location is at `$5800`–`$917F`: header with tables,
   texts, words and the packed maps. The town's map is unpacked to `$9180`, and the room the squad is in to
   `$9D80`, the 18 map rows below the town. `$A200`–`$BFFF` holds the file of the person being talked to: portrait, eye
   sprites and everything they say. VIC bank 3 has two screen buffers at `$C000` / `$C400`, the character
