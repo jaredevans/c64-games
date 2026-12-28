@@ -63,9 +63,11 @@ talk_enter
 +       jsr portrait_blit
         jsr eyes_setup
         jsr talk_meet
-        jsr talk_header
-        jsr conv_reset          ; the greeting opens the conversation
+        jsr conv_reset          ; the greeting opens the conversation, or what they are confronted with
+        jsr conf_enter          ; confront.asm
+        bcs +
         jsr talk_greet
++       jsr talk_header
 !ifdef KNOWNTEST {
         jsr knowntest_fill
 }
@@ -254,7 +256,14 @@ talk_thint
         jsr thint_clear
         lda #<txt_hint
         ldx #>txt_hint
-        jmp text_put
+        jsr text_put
+        jsr conf_due            ; nothing left to deny: RETURN goes on
+        lda #<txt_go_on
+        ldx #>txt_go_on
+        bcs +
+        lda #<txt_go
+        ldx #>txt_go
++       jmp text_put
 
 ; thint_name: row 23 starts with member A's name, in the colour the squad speaks in; text_put adds the rest
 thint_name
@@ -808,6 +817,28 @@ ts_text
 !if TYPESCRIPT = 26 {           ; tests/test_scenes.py: the keeper tells, leave
         !pet "gossip", 13, 13
 }
+; tests/test_confront.py: the keeper of the test road, confronted
+!if TYPESCRIPT = 27 {           ; too early, not found yet, Vesna's hint
+        !pet "nail", 13, "ribbon", 13, "1"
+}
+!if TYPESCRIPT = 28 {           ; all of it, then leave
+        !pet "nail", 13, "ribbon", 13, "banana", 13, "nail", 13, "toll", 13, 13, "toll", 13, 13
+}
+!if TYPESCRIPT = 29 {           ; the first denial, leave, and nothing more to say on coming back
+        !pet "ribbon", 13, 13
+}
+!if TYPESCRIPT = 30 {           ; afterwards
+        !pet "name", 13, "nail", 13, "road", 13
+}
+!if TYPESCRIPT = 31 {           ; stay after the first denial
+        !pet "ribbon", 13
+}
+!if TYPESCRIPT = 32 {           ; stay after the last one
+        !pet "ribbon", 13, "nail", 13
+}
+!if TYPESCRIPT = 33 {           ; stay after the confession
+        !pet "ribbon", 13, "nail", 13, 13
+}
 !if TYPESCRIPT = 3 {            ; tests/test_talk_input.py: junk, 14 letters, 3 DEL, RETURN, DEL, RETURN
         !pet "12!x", 13, "abcdefghijklmn", 20, 20, 20, 13, 20, 13
 }
@@ -830,7 +861,9 @@ spr_save_col !fill 8, 0
 spr_save_mc !byte 0
 txt_known  !scr "known: ", 0
 txt_leads  !scr " leads. ask about:", 0
-txt_hint   !scr "return on an empty line: leave", 0
+txt_hint   !scr "return on an empty line: ", 0
+txt_go     !scr "leave", 0
+txt_go_on  !scr "go on", 0
 txt_wants  !scr " wants to speak ("
 txt_wants_key !scr "0)", 0
 msg_leave  !scr "you leave ", 0

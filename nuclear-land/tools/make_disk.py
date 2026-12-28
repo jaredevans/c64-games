@@ -4,6 +4,7 @@
   "PLACE <n>"               a location (tools/make_place.py), loaded to LOC_BASE by place.asm
   "TALK <n><cast letter>"   one person there: portrait (tools/make_portrait.py), eye sprites, and
                             everything they say (tools/make_dialogue.py), loaded to TALK_BUF by disk.asm
+  "FACE <n>"                the same for the one who is confronted there, from then on instead of their own
 <n> is the place number. Each file starts with a 2-byte load address the game ignores."""
 import subprocess
 import sys
@@ -39,8 +40,11 @@ def place_file(p, number, numbers):
 TALK_MAGIC = ord('P')                   # disk.asm refuses a file that starts its dialogue with another letter
 
 
-def talk_file(p, letter, number=0):
-    """TALK <number><letter>"""
+FACE_SLOT = 8                           # (disk.asm)
+
+
+def talk_file(p, letter, number=0, face=False):
+    """TALK <number><letter>, or FACE <number>"""
     cast = [c['letter'] for c in p['cast']].index(letter)
     name = p['cast'][cast]['portrait']
     portrait = (NL / 'gen' / f'portrait_{name}.bin').read_bytes()
@@ -49,8 +53,8 @@ def talk_file(p, letter, number=0):
         raise ValueError(f'{name}: portrait is {len(portrait)} bytes, not {PORTRAIT_BYTES}')
     if len(eyes) > MAX_EYES:
         raise ValueError(f'{name}: eye sprites are {len(eyes)} bytes, at most {MAX_EYES}')
-    block = assemble(p['gen'] / f"talk_{p['name']}_{letter}.asm")
-    return b'\0\0' + portrait + eyes.ljust(MAX_EYES, b'\0') + bytes([TALK_MAGIC, number, cast]) + block
+    block = assemble(p['gen'] / (f"face_{p['name']}.asm" if face else f"talk_{p['name']}_{letter}.asm"))
+    return b'\0\0' + portrait + eyes.ljust(MAX_EYES, b'\0') + bytes([TALK_MAGIC, number, FACE_SLOT if face else cast]) + block
 
 
 def write_d64(d64, prg, files):

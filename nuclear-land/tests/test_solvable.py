@@ -78,6 +78,14 @@ def main():
     broken('a scene that shuts the yard', ['VOSS (nobody can get there)'],
            (place, 'use ROOK beside RUTS_H', scene % 'tile 31 12 BARREL\n  tile 32 12 BARREL\n  tile 33 12 BARREL'))
 
+    # a confrontation: every denial can be answered
+    steps = solve_place.solve(['testroad'])
+    text = 'KEEPER: the confrontation -> flag GONE'
+    check(text in steps and steps.index(text) > steps.index('KEEPER: ROAD'), 'the keeper is confronted after everything he has to say')
+    broken('a denial nobody can answer', ['the confrontation: denial 2 (needs NAIL)'], 
+           ('places/testroad.txt', 'find NAIL at 31 18 by MAREN', 'find NAIL in LOFT at 19 8'),
+           ('places/testroad.txt', 'way SHED 23 11 to LOFT 22 11\n  say the squad climbs into the loft.\n', ''), names=('testroad',))
+
     # a step onto a doorway goes straight through: nobody can do anything from there
     secret = (place, 'find BOLT', 'find SECRET in TUNNELS at 2 8\n  say a secret.\nfind BOLT')
     tunnels = 'XXxxxxxfxxxxxxfffffffxxxxxxxxxxxxfxxxxXX\n'

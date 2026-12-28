@@ -119,6 +119,7 @@ place_enter
         stx talk_loaded
         inx
         stx talk_cached         ; ...and in the REU
+        stx face_cached
 +       jsr state_load
         lda #0
         sta cur_room

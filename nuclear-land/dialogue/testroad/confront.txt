@@ -1,0 +1,33 @@
+; The test road's keeper, confronted (tests/test_confront.py): once the wheel in the shed has been turned
+person k
+name KEEPER
+role KEEPER OF A DRY ROAD
+greet You again. Nothing left to hide here.
+unknown I've said all I had to say.
+topic NAME
+  say Just the keeper. Of what, I couldn't tell you.
+topic ROAD,TOLL
+  say It's free now. Mind the nails.
+
+confront after flag OPENED until flag GONE
+  start What is this? I keep the road, that's all I do.
+  start NOBODY You kept more than that.
+  again Still here? I have a road to keep.
+  brush That has nothing to do with it.
+  unfound Who told you that? Show me.
+  silence The keeper says nothing.
+  crowd nobody listens
+  confess NOBODY We drank from that pipe.
+  confess Yes. I turned the wheel, and I left it turned.
+denial I never saw a grave on this road.
+  by RIBBON LANTERN
+  hint There was something red by the sign.
+  reply NOBODY I tied it there myself.
+  reply after TOLLGATE So you found the old gate, too.
+  reply NOBODY after flag PAID And we paid for it.
+  crowd nobody is listening
+denial Then somebody else dug it.
+  by NAIL
+  hint It takes a hammer to put up a cross, and what else?
+  reply NOBODY That is your nail.
+  crowd nobody is with you

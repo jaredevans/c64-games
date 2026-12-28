@@ -769,6 +769,18 @@ walk_script
         +steps 1, K4_J, K_NONE
         +idle 1
 }
+!if AUTOWALK = 83 {             ; tests/test_confront.py: the keeper, to Cinderhill and back, the keeper again
+        +steps 1, K_NONE, K5_L
+        +idle 4
+        +press 2, 2, K2_T
+        +idle 4
+        +steps 5, K4_J, K_NONE                  ; the exit: (6,41)
+        +idle 4
+        +steps 1, K4_J, K_NONE                  ; back: (29,18)
+        +idle 4
+        +press 2, 2, K2_T
+        +idle 1
+}
 !if AUTOWALK = 70 {             ; the wheel first, then the steps
         +idle 4
         +use

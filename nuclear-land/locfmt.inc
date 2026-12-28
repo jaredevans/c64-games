@@ -166,8 +166,14 @@ scene_cells_hi = scene_cells_lo + LOC_SCENES
 scene_say_lo  = scene_cells_hi + LOC_SCENES     ; -> message when it begins
 scene_say_hi  = scene_say_lo + LOC_SCENES
 
+; the confrontation (confront.asm)
+face_cast     = scene_say_hi + LOC_SCENES       ; whose, $ff: none here
+face_after    = face_cast + 1                   ; needs code: from when on
+face_until    = face_after + 1                  ; the flag the confession sets
+face_done     = face_until + 1                  ; the first of its own flags: begun, then one per denial
+
 ; the ending: leaving end_cast after they answered topic end_topic
-end_cast      = scene_say_hi + LOC_SCENES       ; $ff: none here
+end_cast      = face_done + 1                   ; $ff: none here
 end_topic     = end_cast + 1
 end_need      = end_topic + 1                   ; proofs for the good one
 end_proof_n   = end_need + 1

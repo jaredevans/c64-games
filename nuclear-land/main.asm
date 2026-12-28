@@ -77,6 +77,10 @@ start
         lda #0
         sta squad_hp+2
 }
+!if HURT = 4 {                  ; tests/test_confront.py: Vesna is sick
+        lda #0
+        sta squad_hp
+}
 !if HURT = 2 {                  ; tests/test_examine.py: 4 each, so one treatment isn't enough
         lda #4
         ldx #3
@@ -96,6 +100,12 @@ start
         sta leader_y
         jsr cam_set
         jsr town_back
+}
+!ifdef SET_FLAGS {              ; tests: these flags are set (a bit each, the location's first 16)
+        lda #<SET_FLAGS
+        sta loc_flags
+        lda #>SET_FLAGS
+        sta loc_flags+1
 }
 !ifdef KNOW_ID {                ; tests: the squad knows this word
         lda #KNOW_ID
@@ -289,6 +299,7 @@ stress_x !byte 0, 40, 70, 100, 130, 200, 230, 250      ; all inside the screen (
 !source "talk.asm"
 !source "talktext.asm"
 !source "talkrules.asm"
+!source "confront.asm"
 !source "gen/shared.inc"
 !source "spots.asm"
 !source "examine.asm"

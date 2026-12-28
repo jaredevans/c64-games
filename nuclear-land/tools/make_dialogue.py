@@ -36,6 +36,7 @@ NL = Path(__file__).resolve().parent.parent
 MEMBERS = ['VESNA', 'DIALS', 'MAREN', 'ROOK']
 MAX_NEEDS = 3
 MAX_AFTER = 2
+MAX_DENIALS, MAX_BY = 4, 3
 KW_LEN = 12
 NEED_FLAG = 0x40                        # needs codes: a word id, NEED_FLAG + a flag, or NEED_NONE
 NEED_NONE = 0xff
@@ -85,10 +86,11 @@ def extra(member, text):
     return {'member': member, 'lines': wrap(f'{member.capitalize()}: {text}'), 'reveals': list(dict.fromkeys(CAPS.findall(text)))}
 
 
-def parse(path):
+def parse(path, lines=None, confront=False):
+    """A person's script. lines: instead of the file's own; confront: it is what is left of a confront.txt."""
     p = {'topics': {}, 'order': [], 'needs': [], 'hint': None, 'greets': []}
     cur = greeting = None
-    for raw in path.read_text().splitlines():
+    for raw in path.read_text().splitlines() if lines is None else lines:
         line = raw.split(';', 1)[0].rstrip()
         if not line.strip():
             continue
@@ -148,6 +150,11 @@ def parse(path):
             p['order'].append(name)
         else:
             raise ValueError(f'{path}: unknown line {raw!r}')
+    if confront:
+        left = [k for k in ('letter', 'name', 'role', 'greet', 'unknown') if k not in p]
+        if left:
+            raise ValueError(f"{path}: no {' or '.join(left).replace('letter', 'person')}")
+        p['deflect'] = p['unknown']
     for name, t in p['topics'].items():
         if 'say_text' not in t:
             raise ValueError(f'{path}: topic {name} has no say')
@@ -204,6 +211,106 @@ def all_lines(p):
         yield from t['say'] + t['else']
         for more in (t['aside'], t['hint']):
             yield from more['lines'] if more else []
+
+
+def parse_confront(path, names):
+    """A confront.txt: parse() of the answers for afterwards, plus after and until (flags), start and confess
+    (speeches), again, brush, unfound, silence (lines), crowd (a line) and denials (by, say, hint, replies, crowd).
+    A speech is {who: None or a name, after: [need], lines}. names: {a cast member's last name: that name}."""
+    face = cur = None
+    rest = []
+
+    def bad(msg):
+        raise ValueError(f'{path}, line {n}: {msg}')
+
+    def said(text):
+        if CAPS.search(text):
+            bad(f'{CAPS.search(text)[0]}: nobody teaches a word here, so nothing in capitals')
+        if not text:
+            bad('no text')
+        return text
+
+    def speech(text, after=False):
+        first, _, more = text.partition(' ')
+        who = None
+        if CAPS.fullmatch(first):
+            if first not in names:
+                bad(f'{first} is not in the cast')
+            who, text = names[first], more
+        m = re.match(r'after (flag [A-Z]+|[A-Z]{3,}) ', text) if after else None
+        text = said(text[m.end():] if m else text)
+        return {'who': who, 'after': parse_needs(path, m[1], 1) if m else [],
+                'lines': wrap(f'{who.capitalize()}: {text}' if who else text)}
+    for n, raw in enumerate(path.read_text().splitlines(), 1):
+        line = raw.split(';', 1)[0].rstrip()
+        word, _, text = line.strip().partition(' ')
+        text = text.strip()
+        if not line[:1].isspace():
+            if word == 'confront':
+                m = re.fullmatch(r'after flag ([A-Z]+) until flag ([A-Z]+)', text)
+                if not m or face:
+                    bad('once: confront after flag FLAG until flag FLAG')
+                face = cur = {'after': m[1], 'until': m[2], 'start': [], 'confess': [], 'denials': [], 'line': n}
+            elif word == 'denial':
+                if not face or len(face['denials']) == MAX_DENIALS:
+                    bad(f'1 to {MAX_DENIALS} denials, after the confront line')
+                cur = {'say': wrap(said(text)), 'replies': [], 'line': n}
+                face['denials'].append(cur)
+            elif line:
+                cur = None
+                rest.append(raw)
+        elif cur is None:
+            rest.append(raw)
+        elif not word:
+            continue
+        elif word in ('start', 'confess') and cur is face:
+            face[word].append(speech(text))
+        elif word in ('again', 'brush', 'unfound', 'silence') and cur is face:
+            face[word] = wrap(said(text))
+        elif word == 'crowd':
+            cur['crowd'] = said(text)
+            if len(text) > WIDTH:
+                bad(f'{len(text)} characters, at most {WIDTH}')
+        elif word == 'by' and cur is not face:
+            cur['by'] = parse_needs(f'{path}, line {n}', text, MAX_BY)
+            if cur['by'][0].startswith('flag '):
+                bad('by takes words')
+        elif word == 'hint' and cur is not face:
+            cur['hint'] = extra('VESNA', said(text))
+        elif word == 'reply' and cur is not face:
+            cur['replies'].append(speech(text, after=True))
+        else:
+            bad(f'unknown line {raw.strip()!r}')
+    if not face or not face['denials']:
+        raise ValueError(f'{path}: a confront line and 1 to {MAX_DENIALS} denials')
+    for part, keys in ((face, ('start', 'again', 'brush', 'unfound', 'silence', 'crowd', 'confess')), *((d, ('by', 'hint', 'crowd')) for d in face['denials'])):
+        n = part['line']
+        left = [k for k in keys if not part.get(k)]
+        if left:
+            bad(f"no {' and no '.join(left)}")
+    p = parse(path, rest, confront=True)
+    for name, t in p['topics'].items():
+        if t['needs'] or t['set'] or t['reveals'] or t['aside'] and t['aside']['reveals']:
+            raise ValueError(f'{path}: topic {name}: an answer for afterwards needs nothing, sets nothing and teaches nothing')
+
+    def screen(what, *parts):
+        size = sum(map(len, parts))
+        if size > MAX_LINES:
+            raise ValueError(f'{path}: {what}: {size} lines, at most {MAX_LINES} fit')
+    says = [d['say'] for d in face['denials']]
+    screen('start and the first denial', *(s['lines'] for s in face['start']), says[0])
+    for d, then in zip(face['denials'], [*says[1:], face['silence']]):
+        screen('again and a denial', face['again'], d['say'])
+        screen('the replies and what comes next', *(s['lines'] for s in d['replies']), then)
+        screen("the question, the answer and Vesna's hint", [''], max(face['brush'], face['unfound'], key=len), d['hint']['lines'])
+    screen('again and silence', face['again'], face['silence'])
+    screen('confess', *(s['lines'] for s in face['confess']))
+    wide = [ln for s in [*face['start'], *face['confess'], *(r for d in face['denials'] for r in d['replies'])] for ln in s['lines']]
+    for ln in [*wide, *(ln for ls in [*says, *(face[k] for k in ('again', 'brush', 'unfound', 'silence'))] for ln in ls)]:
+        if len(ln) > WIDTH:
+            raise ValueError(f'{path}: {ln!r} is wider than {WIDTH} columns')
+    del face['line']
+    return p | face
 
 
 def parse_ending(path):
@@ -287,10 +394,11 @@ def block(c, p, keywords, flags):
             a.append('        !byte ' + ', '.join(str(x) for x in mixed(ln) + [0]))
         a.append('        !byte 0')
     pre = f'dlg_{c}'
+    face = f'{pre}_face' if 'denials' in p else '0'
     keys = [(k, i) for i, name in enumerate(p['order']) for k in p['topics'][name]['keys']]
     a += [pre, f'        !word {pre}_name, {pre}_role',
           f'        !byte {len(keys)}, {len(p["order"])}',
-          f'        !word {pre}_greets, {pre}_deflect, {pre}_unknown, {pre}_keys, {pre}_topics, 0',
+          f'        !word {pre}_greets, {pre}_deflect, {pre}_unknown, {pre}_keys, {pre}_topics, {face}',
           f'{pre}_name   !byte ' + ', '.join(str(x) for x in mixed(p['name']) + [0]),
           f'{pre}_role   !byte ' + ', '.join(str(x) for x in mixed(p['role']) + [0])]
     def after(needs):
@@ -327,7 +435,37 @@ def block(c, p, keywords, flags):
             if t[k]:
                 lines(f"{pre}_t{i}_{k} !byte {MEMBERS.index(t[k]['member'])}", t[k]['lines'])
                 a.append('        !byte ' + ', '.join([str(keywords.index(w)) for w in t[k]['reveals']] + ['$ff']))
+    if 'denials' in p:
+        _face_block(a, lines, face, p, keywords, flags)
     return a
+
+
+def _face_block(a, lines, pre, p, keywords, flags):
+    """The confrontation, as confront.asm reads it: the CONF_ record with a DENIAL_ record for each denial, then
+    the speeches (who: 0 the one confronted, 1 somebody else; a needs code; -> lines), $ff after the last."""
+    ds = p['denials']
+    a += [pre, f'        !byte {len(ds)}',
+          f'        !word {pre}_start, {pre}_again, {pre}_brush, {pre}_unfound, {pre}_silence, {pre}_confess, {pre}_crowd']
+    for i, d in enumerate(ds):
+        by = [keywords.index(w) for w in d['by']] + [NEED_NONE] * (MAX_BY - len(d['by']))
+        a += [f'        !byte {", ".join(map(str, by))}', f'        !word {pre}_d{i}, {pre}_d{i}_hint, {pre}_d{i}_replies, {pre}_d{i}_crowd']
+    speeches = [('start', p['start']), ('confess', p['confess']), *((f'd{i}_replies', d['replies']) for i, d in enumerate(ds))]
+    for label, ss in speeches:
+        a.append(f'{pre}_{label}')
+        for i, s in enumerate(ss):
+            need = need_code(s['after'][0], keywords, flags) if s['after'] else NEED_NONE
+            a += [f'        !byte {int(bool(s["who"]))}, {need}', f'        !word {pre}_{label}_{i}']
+        a.append('        !byte $ff')
+        for i, s in enumerate(ss):
+            lines(f'{pre}_{label}_{i}', s['lines'])
+    for k in ('again', 'brush', 'unfound', 'silence'):
+        lines(f'{pre}_{k}', p[k])
+    for i, d in enumerate(ds):
+        lines(f'{pre}_d{i}', d['say'])
+        lines(f"{pre}_d{i}_hint !byte {MEMBERS.index(d['hint']['member'])}", d['hint']['lines'])
+        a.append('        !byte $ff')
+    for label, text in ((f'{pre}_crowd', p['crowd']), *((f'{pre}_d{i}_crowd', d['crowd']) for i, d in enumerate(ds))):
+        a.append(f'{label} !byte ' + ', '.join(str(x) for x in mixed(text) + [0]))
 
 
 def block_file(asm):
@@ -347,4 +485,7 @@ def constants():
             'DLG_DEFLECT = 8', 'DLG_UNKNOWN = 10', 'DLG_KEYS = 12', 'DLG_TOPICS = 14', 'DLG_FACE = 16', 'KEY_SIZE = 6',
             'TOPIC_NEED = 0', f'TOPIC_NEEDS = {MAX_NEEDS}', 'TOPIC_SAY = 3', 'TOPIC_ELSE = 5', 'TOPIC_REVEAL = 7',
             'TOPIC_ASIDE = 9', 'TOPIC_HINT = 11', 'TOPIC_AFTER = 13',
+            'CONF_N = 0', 'CONF_START = 1', 'CONF_AGAIN = 3', 'CONF_BRUSH = 5', 'CONF_UNFOUND = 7', 'CONF_SILENCE = 9', 'CONF_CONFESS = 11',
+            'CONF_CROWD = 13', 'CONF_DENIALS = 15', 'DENIAL_BY = 0', f'DENIAL_BYS = {MAX_BY}', 'DENIAL_SAY = 3', 'DENIAL_HINT = 5',
+            'DENIAL_REPLY = 7', 'DENIAL_CROWD = 9', 'DENIAL_SIZE = 11', 'SPEECH_SIZE = 4',
             'TOPIC_SET = 15', 'TOPIC_SIZE = 16', 'GREET_SIZE = 4', f'NEED_FLAG = {NEED_FLAG}', f'NEED_NONE = {NEED_NONE}', f'END_TOP = {END_TOP}']

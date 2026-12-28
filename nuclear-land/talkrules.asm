@@ -74,6 +74,10 @@ applies
 talk_ask
         lda #NOBODY
         sta talk_wants
+        lda conf_mode
+        beq +
+        jmp conf_ask            ; confront.asm
++
         ldy #DLG_KEYS
         lda (dlg_ptr),y
         sta tr_key

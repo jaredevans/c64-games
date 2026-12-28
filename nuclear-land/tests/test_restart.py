@@ -33,7 +33,7 @@ ALLOWED = {
     'kd_col', 'kd_i', 'kd_w', 'kd_row', 'kd_len', 'kd_s', 'conv_buf', 'conv_i', 'conv_redraws', 'conv_batch',
     'conv_dirty', 'conv_j', 'conv_col', 'conv_text', 'eye_n', 'eye_i', 'talk_spren', 'spr_save',
     'spr_save_col', 'spr_save_mc', 'talk_person', 'input_len', 'input_buf',
-    'talk_loaded', 'talk_cached', 'talk_disk_loads', 'dl_to', 'dl_err', 'reu_c64', 'reu_off', 'reu_len', 'reu_probe',
+    'talk_loaded', 'talk_cached', 'face_cached', 'talk_slot_n', 'reu_bank', 'conf_mode', 'conf_at', 'conf_n', 'conf_y', 'conf_i', 'conf_left', 'conf_word', 'conf_list', 'talk_disk_loads', 'dl_to', 'dl_err', 'reu_c64', 'reu_off', 'reu_len', 'reu_probe',
     'ts_pos', 'ts_wait', 'tod_snap', 'restarted',
     # set before use in every step or frame: the camera being built, the decoded direction, the
     # glide pixel, the sprite-enable shadow, the raster chain's per-frame values; and the file name

@@ -133,7 +133,7 @@
 * = spot_once
         !byte 0, 0, 0
 * = spot_done
-        !byte 3, 4, 5
+        !byte 4, 5, 6
 * = spot_learn
         !byte 19, 255, 255
 * = spot_set
@@ -213,7 +213,7 @@
 * = hear_after1
         !byte 255, 255, 19, 255, 255
 * = hear_done
-        !byte 255, 255, 6, 255, 255
+        !byte 255, 255, 7, 255, 255
 * = hear_say_lo
         !byte <t_hear0, <t_hear1, <t_hear2, <t_hear3, <t_hear4
 * = hear_say_hi
@@ -236,6 +236,8 @@
         !byte <t_scene0
 * = scene_say_hi
         !byte >t_scene0
+* = face_cast
+        !byte 3, 65, 3, 8
 * = end_cast
         !byte 255
 * = loc_data

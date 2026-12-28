@@ -428,7 +428,7 @@ def scene_grid(p, scene, grid):
 def _check_scenes(p, grid, bad):
     """In every scene people stand where somebody can stand, each in a cell of their own, and no doorway is shut."""
     m = p['map']
-    said = {t['set'] for who in p['people'].values() for t in who['topics'].values()}
+    said = {t['set'] for who in p['people'].values() for t in who['topics'].values()} | {p['face'] and p['face']['until']}
     ways = {k: {w[k] for w in p['ways']} for k in ('from', 'to')}
     exits = {(0, x, y) for e in m['exits'] for x in range(e['rect'][0], e['rect'][2] + 1) for y in range(e['rect'][1], e['rect'][3] + 1)}
     for s in p['scenes']:
@@ -504,7 +504,7 @@ def load(name, root=NL, extra_meta=()):
     talk = root / 'dialogue' / name
     said = {}
     for f in sorted(talk.glob('*.txt')) if talk.is_dir() else ():
-        if f.name != 'ending.txt':
+        if f.name not in ('ending.txt', 'confront.txt'):
             who = make_dialogue.parse(f)
             if who['letter'] not in letters:
                 raise ValueError(f"{f}: person {who['letter']} is not in the cast of {path}")
@@ -513,6 +513,13 @@ def load(name, root=NL, extra_meta=()):
     for c in p['cast']:
         if c['letter'] in said and not c['portrait']:
             bad(c['line'], f"{c['name']} talks, so there has to be a portrait")
+
+    # ... and one of them confronted (dialogue/README.md)
+    face = p['face'] = None
+    if (talk / 'confront.txt').exists():
+        face = p['face'] = make_dialogue.parse_confront(talk / 'confront.txt', {c['name'].split()[-1]: c['name'].split()[-1] for c in p['cast']})
+        if face['letter'] not in said:
+            raise ValueError(f"{talk}/confront.txt: person {face['letter']} has no file of their own")
 
     # words and flags
     shared, at_start = shared_words(root)
@@ -537,12 +544,24 @@ def load(name, root=NL, extra_meta=()):
         raise ValueError(f'{path}: {len(p["known_ids"])} words known on arrival, at most {MAX_KNOWN}')
     p['flags'] = list(dict.fromkeys([*(s['set'] for s in p['spots'] if s['set']),
                                      *(t['set'] for who in p['people'].values() for t in who['topics'].values() if t['set'])]))
+    def bad_face(msg):
+        raise ValueError(f'dialogue/{name}/confront.txt: {msg}')
+    if face:
+        if face['until'] in p['flags']:
+            bad_face(f"flag {face['until']} is for the confession to set, and something else does")
+        for who, t, w in asides:
+            if any(w in d['by'] for d in face['denials']):
+                bad_face(f"{w} answers a denial, so nobody in the squad can just say it ({who['name']}, topic {t})")
+        p['flags'].append(face['until'])
     n = len(p['flags'])             # after them everything that is done or heard once has one of its own
     for x in [*p['spots'], *p['hears']]:
         x['flag'] = n if x.get('once') or x in p['spots'] else None
         n += x['flag'] is not None
+    if face:                        # ... begun, then one per denial
+        face['done'] = n
+        n += 1 + len(face['denials'])
     if n > MAX_FLAGS:
-        raise ValueError(f"{path}: {n} flags, at most {MAX_FLAGS} (one per spot, per 'once' and per set)")
+        raise ValueError(f"{path}: {n} flags, at most {MAX_FLAGS} (one per spot, per 'once', per set and per denial)")
 
     # a find's word: only from there, not to be mistaken for another word, and in the line that gives it
     for x in p['finds']:
@@ -564,6 +583,10 @@ def load(name, root=NL, extra_meta=()):
                 bad_need(f'needs {need}, a word nobody can find')
     for h in p['hears']:
         needs_ok(h['after'] + h['until'], lambda msg, h=h: bad(h['line'], msg))
+    if face:
+        needs_ok([f"flag {face['after']}", *(x for d in face['denials'] for x in d['by']),
+                  *(x for d in face['denials'] for r in d['replies'] for x in r['after']),
+                  *(x for t in face['topics'].values() for x in t['after']), *(x for after, _ in face['greets'] for x in after)], bad_face)
     for s in p['scenes']:
         needs_ok([s['after']], lambda msg, s=s: bad(s['line'], msg))
         for w in s['people']:
@@ -803,6 +826,10 @@ def _place_asm(p, packed):
     put('scene_cells_hi', *(f'>{lb}' for lb in cells))
     names('t_scene', 'scene_say', [s['say'] for s in scenes])
 
+    face = p['face']
+    put('face_cast', *([letters.index(face['letter']), make_dialogue.need_code(f"flag {face['after']}", p['keywords'], p['flags']),
+                        p['flags'].index(face['until']), face['done']] if face else [none]))
+
     e = p['ending']
     if e:
         order = p['people'][e['who']]['order']
@@ -841,7 +868,7 @@ def write_shared(root=NL, gen=NL / 'gen'):
 
 def build(name, root=NL, gen=None, extra_meta=()):
     """load() plus its generated files in gen/: the maps (<name>.bin, <name>_<room>.bin and <name>.json for
-    the tests, .pak as they go into the file), place_<name>.asm, talk_<name>_<letter>.asm, <name>_ids.inc and shared.inc. Adds 'sizes', the
+    the tests, .pak as they go into the file), place_<name>.asm, talk_<name>_<letter>.asm, face_<name>.asm, <name>_ids.inc and shared.inc. Adds 'sizes', the
     bytes of each person's dialogue block, and 'gen'."""
     p = load(name, root, extra_meta)
     gen = Path(gen or NL / 'gen')
@@ -864,6 +891,12 @@ def build(name, root=NL, gen=None, extra_meta=()):
         if p['sizes'][c] > make_dialogue.DLG_MAX:
             raise ValueError(f"dialogue/{name}, {who['name']}: {p['sizes'][c]} bytes, at most {make_dialogue.DLG_MAX}")
         genfile.write(gen / f'talk_{name}_{c}.asm', make_dialogue.block_file(block))
+    if p['face']:
+        block = make_dialogue.block(p['face']['letter'], p['face'], p['keywords'], p['flags'])
+        p['face']['size'] = make_dialogue.data_size(block)
+        if p['face']['size'] > make_dialogue.DLG_MAX:
+            raise ValueError(f"dialogue/{name}/confront.txt: {p['face']['size']} bytes, at most {make_dialogue.DLG_MAX}")
+        genfile.write(gen / f'face_{name}.asm', make_dialogue.block_file(block))
     p['gen'] = gen
     return p
 

@@ -40,6 +40,42 @@ Words in CAPITALS in a `say` line join the squad's Known list when the answer is
 now a secret, and two of them have asides.
 The new topics answer words the squad learns from other people.
 
+## Confronting somebody
+
+`confront.txt` in a location's folder is for one person there: `person`, `name`, `role`, `greet`, `unknown` and
+topics as in any script are what they say afterwards. Those answers need nothing and teach nothing. The confrontation
+itself:
+
+```
+confront after flag OPENED until flag GONE
+  start What is this? I keep the road, that's all I do.
+  start VOSS You kept more than that.
+  again Still here? I have a road to keep.
+  brush That has nothing to do with it.
+  unfound Who told you that? Show me.
+  silence The keeper says nothing.
+  crowd nobody listens
+  confess Yes. I turned the wheel, and I left it turned.
+denial I never saw a grave on this road.
+  by RIBBON LANTERN
+  hint There was something red by the sign.
+  reply VOSS I tied it there myself.
+  reply JORY after CARTS So did I.
+  crowd nobody is listening
+```
+
+- From the first flag on, talking to that person is the confrontation, until the confession sets the second.
+- There are 1 to 4 `denial`s, one after another. `by` has one to three words. The denial falls when the player types
+  one of them **and** the squad has found it. Any other word it knows gets `brush`, everything else
+  `unfound`, and after both Vesna has the `hint`.
+- `reply` lines answer a denial that falls. A name in capitals in front is who says it, without one it's
+  the person confronted (`start` and `confess` work the same way). `after` is one word or flag: they only say it if the
+  squad found that out.
+- `crowd` is the line under the person's name, 24 letters at most: once for the beginning, then one for each denial that has fallen.
+- After the last one there is only `silence`, and RETURN brings `confess`.
+- The squad can leave at any time and go on later. `again` is the greeting then.
+- `start` with the first denial, and the replies with the next one, have to fit on one screen (15 lines).
+
 ## Cinderhill: the clue chain
 
 | Who | Where | What they give up |

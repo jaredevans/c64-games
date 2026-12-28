@@ -123,7 +123,7 @@ bm_pad
         jmp -
 +       rts
 
-; talk_header: name, role and whether the person holds something back (rows 0-2 from column 16)
+; talk_header: name, role and whether the person holds something back, or the crowd (rows 0-2 from column 16)
 !zone talk_header
 talk_header
         ldy #DLG_NAME
@@ -145,6 +145,8 @@ talk_header
         lda #2                  ; "holding something back", or nothing
         jsr panel_row
         jsr bm_at
+        jsr conf_header         ; ... or what the crowd makes of it
+        bcs ++
         lda talk_person
         asl
         asl
@@ -158,7 +160,7 @@ talk_header
         sta txt_ptr
         lda #>txt_holding
         sta txt_ptr+1
-        jsr bm_puts_here
+++      jsr bm_puts_here
 +       jmp bm_pad
 
 ; panel_row: bm_row = A, bm_col = PANEL_COL
@@ -387,6 +389,8 @@ talk_key
 .out    rts
 .ret    lda input_len
         bne +
+        jsr conf_return         ; (a confession comes first)
+        bcc .out
         jmp talk_leave
 +       jsr conv_begin          ; the question and its whole answer: one redraw at most
         ldx #0                  ; "> WORD" in yellow (upper case: +64 in the mixed set)

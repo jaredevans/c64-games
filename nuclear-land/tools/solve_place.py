@@ -3,7 +3,8 @@
 The squad starts where the first location's map says, knowing the words its place file says, and walks the
 real maps: walls, people and hot spots are in the way, and so are gates and hatches until their skill spot
 is used. Ways lead into rooms and out again, exits to the other locations, and shared words go along.
-The squad uses every spot, makes every find and asks every topic it can, again and again until nothing new turns up. (Nothing it does ever closes a way, and
+The squad uses every spot, makes every find and asks every topic it can, again and again until nothing new turns up;
+only then it does what leads to a confrontation, since that costs the ordinary talk with whoever is confronted. (Nothing it does ever closes a way, and
 every way and exit has to have a way back, so the order doesn't matter.) What is still shut then can
 never be opened. At the end everybody and everything has to be in reach in every scene, too.
 
@@ -52,6 +53,14 @@ class _Place:
                       for x in range(e['rect'][0], e['rect'][2] + 1) for y in range(e['rect'][1], e['rect'][3] + 1)}
 
         self.stage(None)
+
+    def confronts(self, flag):
+        """Setting this flag starts a confrontation."""
+        return bool(self.p['face']) and flag == self.p['face']['after']
+
+    def denials(self):
+        """Those of the confrontation nothing known answers: (number, words)."""
+        return [(i, d['by']) for i, d in enumerate(self.p['face']['denials'], 1) if not self.met(d['by'])]
 
     def scene(self):
         """The scene that is on by now."""
@@ -180,7 +189,7 @@ def solve(names=None, root=NL):
     pre = {n: f'{n}: ' if len(names) > 1 else '' for n in names}
     steps = []
 
-    progress = True
+    progress, late, waiting = True, False, False
     while progress:
         progress = False
         for w in world.values():
@@ -200,6 +209,9 @@ def solve(names=None, root=NL):
                 else:
                     here = _beside(_cells(p, w.grid, s['what']), seen)
                 if here and w.met(s['needs']):
+                    if w.confronts(s['set']) and not late:
+                        waiting = True
+                        continue
                     for x, y, code in s['cells']:
                         w.base[y * W + x] = w.grid[y * W + x] = code
                     if s['set']:
@@ -218,6 +230,11 @@ def solve(names=None, root=NL):
                 topic = p['people'][letter]['topics'][t]
                 if w.scene() is not w.on:       # a scene has begun: look around again first
                     break
+                if p['face'] and letter == p['face']['letter'] and p['face']['after'] in w.flags:
+                    continue                    # that is a confrontation by now
+                if w.confronts(topic['set']) and not late:
+                    waiting = True
+                    continue
                 if w.met(topic['needs']) and w.met(topic['after']) and _beside(w.find(letter), seen):
                     steps.append(f'{pre[name]}{w.names[letter]}: {t}' + w.learn(topic['reveals'] + (topic['aside'] or {'reveals': []})['reveals']) +
                                  (f" -> flag {topic['set']}" if topic['set'] else ''))
@@ -225,6 +242,13 @@ def solve(names=None, root=NL):
                         w.flags.add(topic['set'])
                     w.topics.remove((letter, t))
                     progress = True
+            face = p['face']
+            if face and face['after'] in w.flags and face['until'] not in w.flags and not w.denials() and _beside(w.find(face['letter']), seen):
+                steps.append(f"{pre[name]}{w.names[face['letter']]}: the confrontation -> flag {face['until']}")
+                w.flags.add(face['until'])
+                progress = True
+        if waiting and not progress and not late:
+            progress = late = True
 
     shut = []
     for name, w in world.items():
@@ -241,6 +265,8 @@ def solve(names=None, root=NL):
                 shut.append(f'{pre[name]}{w.names[letter]} (nobody can get there)')
             else:
                 shut += [f"{pre[name]}{w.names[letter]}: {t} (needs {' or '.join(who['topics'][t]['needs'] or who['topics'][t]['after'])})" for t in left]
+        if p['face'] and p['face']['until'] not in w.flags:
+            shut += [f"{pre[name]}the confrontation: denial {i} (needs {' or '.join(by)})" for i, by in w.denials()] or [f'{pre[name]}the confrontation']
         e = p['ending']
         if e:
             found = [x for x in e['proofs'] if x in w.known or x in shared]

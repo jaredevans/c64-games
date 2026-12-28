@@ -54,6 +54,8 @@
         !byte 0
 * = scene_n
         !byte 0
+* = face_cast
+        !byte 255
 * = end_cast
         !byte 255
 * = loc_data
