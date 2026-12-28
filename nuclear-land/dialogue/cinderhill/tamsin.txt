@@ -5,9 +5,26 @@ person t
 name TAMSIN
 role GREENHOUSE GROWER
 greet Tamsin looks up from a row of yellowed beans, hands black with soil.
+greeting after flag ENDED
+  say Tamsin waves a muddy hand. Behind the glass, something is green.
+greeting after flag COMING
+  say Tamsin has come straight from the beds, trowel and all.
+greeting after RUNOFF
+  say Tamsin sees the mud on your boots and puts the trowel down. You've been to the ditch.
 deflect I don't know you well enough for that.
 unknown Not something we grow here.
 
+; other answers, once something is known or has happened: the first that applies counts
+topic REACTOR,RUNOFF,DITCH after flag ENDED
+  say The ditch ran cold this morning. I planted beans along it, just to see.
+topic DIMMERS after flag ENDED
+  say We still want it shut down one day. Slowly, with Voss at the switch. He agrees, you know.
+topic CORWIN,MAYOR after flag ENDED
+  say I've called him many things. Thief was never one of them.
+topic VOSS,LIGHTS after flag COMING
+  say So the LIGHTS were his. A lamp by the dome, night after night, and I told nobody who could help. I won't do that twice.
+
+; what everybody hears
 topic NAME
   say Tamsin Reyes. I grow what this town eats, in the GREENHOUSE. What's left of it.
 topic JOB,WORK

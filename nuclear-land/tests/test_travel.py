@@ -74,8 +74,11 @@ def back_home(st, loads=3):
         m[y * 64 + x] = code
     check(st['map_data'] == list(m) and m[13 * 64 + 32] == t['ROAD_LANE_V'], 'the gate still stands open')
     check(view(st, m), 'the screen shows the map')
-    done = sum(1 << (len(TOWN['flags']) + i) for i in (0, 3, 4)) | 1 << TOWN['flags'].index('TREATED')
-    check(st['loc_flags'] == list(done.to_bytes(8, 'little')), f"gate, TREATED and tracks are done {st['loc_flags']}")
+    heard = [h for h in TOWN['hears'] if h['flag'] is not None and st['loc_flags'][h['flag'] // 8] >> h['flag'] % 8 & 1]
+    check([h['say'] for h in heard] == ['"biscuit! here, dog! two nights now."', 'somebody is coughing in the end shack.',
+                                        '"the warden\'s worried about the back."'], 'what was overheard on the way still counts as heard')
+    done = sum(1 << h['flag'] for h in heard) + sum(1 << (len(TOWN['flags']) + i) for i in (0, 3, 4)) | sum(1 << TOWN['flags'].index(f) for f in ('INSIDE', 'TREATED'))
+    check(st['loc_flags'] == list(done.to_bytes(8, 'little')), f"gate, INSIDE, TREATED and tracks are done {st['loc_flags']}")
     check(st['asked'] == bits(TOWN, 'b', ['GATE']) and st['met'] == met(TOWN, 'b') and not any(st['held']), 'Brandt was asked about GATE')
     gate = TOWN['people']['b']['topics']['GATE']['reveals']
     words = list(dict.fromkeys(['NAME', 'JOB', 'REACTOR', 'VOSS', *gate, 'TRACKS', 'CINDERHILL']))

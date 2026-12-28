@@ -4,9 +4,25 @@ person h
 name HESPER
 role WATER-KEEPER
 greet Hesper eyes you over the pump handle and says nothing.
+greeting after flag ENDED
+  say Hesper eyes you over the pump handle, and very nearly smiles.
+greeting after flag COMING
+  say Hesper has a slate under one arm, white with chalk marks, and nods to you.
+greeting after GAUGE
+  say Hesper sees you looking at the gauge, and waits.
 deflect Why would I tell you?
 unknown Never heard of it.
 
+; other answers, once something is known or has happened: the first that applies counts
+topic TANKS,WATER,GAUGE,CORWIN,MAYOR after flag ENDED
+  say The tanks are holding. I measured twice. Corwin gets his water last now. That was the Warden's idea. I didn't argue.
+topic VOSS after flag COMING
+  say Abel's alive. I said good morning to him. I couldn't think of anything else.
+topic CARTS after CARTS
+  set READS
+  say Jory saw that? Three nights? Then I have the numbers for all three. If this ever comes out, I'll read them to the whole town.
+
+; what everybody hears
 topic NAME
   say Hesper. I keep the WATER for this town. You can stop staring.
 topic JOB,WORK

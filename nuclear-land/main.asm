@@ -28,7 +28,7 @@ start
         sei
         lda #$36                ; BASIC ROM out (RAM up to $BFFF), KERNAL+I/O in
         sta $01
-        lda #COL_DGREY
+        lda #COL_BORDER
         sta VIC_BORDER
         lda #COL_BLACK
         sta VIC_BG0
@@ -77,6 +77,10 @@ start
         lda #0
         sta squad_hp+2
 }
+!if HURT = 4 {                  ; tests/test_confront.py: Vesna is sick
+        lda #0
+        sta squad_hp
+}
 !if HURT = 2 {                  ; tests/test_examine.py: 4 each, so one treatment isn't enough
         lda #4
         ldx #3
@@ -95,6 +99,14 @@ start
         lda #START_Y + (START_ROOM != 0) * MAP_H
         sta leader_y
         jsr cam_set
+        jsr town_back
+}
+!ifdef SET_FLAGS {              ; tests: these flags are set (a bit each, the location's first 16)
+        lda #<SET_FLAGS
+        sta loc_flags
+        lda #>SET_FLAGS
+        sta loc_flags+1
+        jsr place_refresh       ; (a scene may be on)
         jsr town_back
 }
 !ifdef KNOW_ID {                ; tests: the squad knows this word
@@ -119,15 +131,21 @@ start
         lda #1 << (TOPIC_B_VOSS & 7)
         sta held + CAST_B*4 + (TOPIC_B_VOSS >> 3)
 }
-!ifdef PROOFS {                 ; tests/test_ending.py: the first PROOFS proofs are already known
-        ldy #0
--       cpy #PROOFS
-        beq +
-        lda end_proof,y
+!ifdef KNOW_IDS {               ; tests: ... and these, three to a number (a byte each)
+        lda #KNOW_IDS & 255
         jsr known_add
-        iny
-        bne -
-+
+        lda #(KNOW_IDS >> 8) & 255
+        jsr known_add
+        lda #(KNOW_IDS >> 16) & 255
+        jsr known_add
+}
+!ifdef KNOW_IDS2 {
+        lda #KNOW_IDS2 & 255
+        jsr known_add
+        lda #(KNOW_IDS2 >> 8) & 255
+        jsr known_add
+        lda #(KNOW_IDS2 >> 16) & 255
+        jsr known_add
 }
         jsr hud_draw
 !ifdef RADTEST {
@@ -289,11 +307,13 @@ stress_x !byte 0, 40, 70, 100, 130, 200, 230, 250      ; all inside the screen (
 !source "talk.asm"
 !source "talktext.asm"
 !source "talkrules.asm"
+!source "confront.asm"
 !source "gen/shared.inc"
 !source "spots.asm"
 !source "examine.asm"
 !source "place.asm"
 !source "room.asm"
+!source "scene.asm"
 !source "state.asm"
 !source "people.asm"
 !zone timing

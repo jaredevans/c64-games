@@ -33,6 +33,13 @@ kind SIGN
   MAREN i can't read that.
   ROOK a post in the ground.
 person k 30 18
+; once the keeper has told something: a barrel in the road and one in the shed, and a keeper who has been paid
+; stands somewhere else (tests/test_scenes.py)
+scene after flag TOLD
+  say the keeper blocks the road.
+  person k 27 17 after flag PAID
+  tile 33 18 BARREL
+  tile SHED 22 10 BARREL
 exit 25 19 25 19 cinderhill 6 41
 ; a shed with a door each way, and a loft of the same size with something else in every place
 ; (tests/test_rooms.py): what is in one of them must never show up in the other
@@ -63,6 +70,8 @@ hear in SHED 14 10 18 11 until flag OPENED
   say drip! right behind that wall.
 hear in SHED 14 10 23 11 until flag OPENED
   say drip. drip.
+hear in LOFT 22 10 22 10 after NAIL TOLLGATE once
+  say a whisper: "did they pay?"
 hear in LOFT 14 7 23 11
   say the loft creaks.
 hear 29 36 30 39

@@ -4,7 +4,7 @@
 ; (hw.inc, room.asm).
 ; The engine and the place files share this list of addresses.
 
-LOC_VERSION   = 3
+LOC_VERSION   = 4
 LOC_ROOMS     = 8               ; rooms, of 18 x 40 cells each
 LOC_WAYS      = 24              ; steps from one to another
 LOC_AREAS     = 16              ; named areas for the status line
@@ -12,12 +12,12 @@ LOC_PEOPLE    = 7               ; townspeople with a sprite
 LOC_CAST      = 8               ; everyone who can be talked to
 LOC_EXITS     = 8
 LOC_SPOTS     = 16              ; skill spots
-LOC_PROOFS    = 8
 LOC_FINDS     = 16
 LOC_LOOKS     = 16
 LOC_KINDTILES = 64
 LOC_SETS      = 48              ; looks and kinds: a line for each member
-LOC_HEARS     = 16              ; zones with something to hear
+LOC_HEARS     = 24              ; zones with something to hear
+LOC_SCENES    = 4               ; people and tiles that change with the story
 LOC_KNOWN     = 16              ; words known on arrival
 
 loc_magic     = LOC_HDR                         ; 'N', 'L'
@@ -148,16 +148,32 @@ hear_y0       = hear_x0 + LOC_HEARS
 hear_x1       = hear_y0 + LOC_HEARS
 hear_y1       = hear_x1 + LOC_HEARS
 hear_until    = hear_y1 + LOC_HEARS             ; needs code: silent once it is met ($ff: never)
-hear_say_lo   = hear_until + LOC_HEARS          ; -> message
+hear_after0   = hear_until + LOC_HEARS          ; needs codes: silent until one of them is met ($ff: no such condition)
+hear_after1   = hear_after0 + LOC_HEARS
+hear_done     = hear_after1 + LOC_HEARS         ; the flag that says it has been heard ($ff: every time)
+hear_say_lo   = hear_done + LOC_HEARS           ; -> message
 hear_say_hi   = hear_say_lo + LOC_HEARS
 
-; the ending: leaving end_cast after they answered topic end_topic
-end_cast      = hear_say_hi + LOC_HEARS         ; $ff: none here
-end_topic     = end_cast + 1
-end_need      = end_topic + 1                   ; proofs for the good one
-end_proof_n   = end_need + 1
-end_proof     = end_proof_n + 1                 ; word ids
-end_good      = end_proof + LOC_PROOFS          ; -> text rows, 0-terminated, $ff after the last
-end_open      = end_good + 2
+; scenes (scene.asm)
+scene_n       = hear_say_hi + LOC_HEARS
+scene_after   = scene_n + 1                     ; needs code: from when on
+scene_x       = scene_after + LOC_SCENES        ; LOC_PEOPLE for each scene: where they stand, $ff: as on the map
+scene_y       = scene_x + LOC_SCENES*LOC_PEOPLE
+scene_need    = scene_y + LOC_SCENES*LOC_PEOPLE ; needs code: they come only once it is met
+scene_cells_lo = scene_need + LOC_SCENES*LOC_PEOPLE     ; -> map changes: room, x, y, tile ... $ff
+scene_cells_hi = scene_cells_lo + LOC_SCENES
+scene_say_lo  = scene_cells_hi + LOC_SCENES     ; -> message when it begins
+scene_say_hi  = scene_say_lo + LOC_SCENES
 
-loc_data      = end_open + 2                    ; texts, lists, words
+; the confrontation (confront.asm)
+face_cast     = scene_say_hi + LOC_SCENES       ; whose, $ff: none here
+face_after    = face_cast + 1                   ; needs code: from when on
+face_until    = face_after + 1                  ; the flag the confession sets
+face_done     = face_until + 1                  ; the first of its own flags: begun, then one per denial
+
+; the ending, once the confession has been heard and the squad leaves
+end_x         = face_done + 1                   ; the squad stands here afterwards; $ff: no ending here
+end_y         = end_x + 1
+end_text      = end_y + 1                       ; -> parts: a needs code, rows of text (0 after each), $ff; END_LIST after the last
+
+loc_data      = end_text + 2                    ; texts, lists, words

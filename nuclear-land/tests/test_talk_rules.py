@@ -36,15 +36,16 @@ def bits(p, names):
     return list(v.to_bytes(4, 'little'))
 
 
-def run(who, letter, defines, words, known=(), flags=(), held=()):
+def run(who, letter, defines, words, known=(), flags=(), held=(), place='cinderhill'):
     """Ask 'words' in the game and in the model; everything the rules touch must agree."""
-    prg = vice.build(defines)
+    prg = vice.build(defines, extra_places=() if place == 'cinderhill' else (place,))
     lab = vice.labels(prg)
-    t, c = 9.0, 'hbtjopcv'.index(letter)
-    mode, kn, kids, conv, cn, asked, heldb = vice.memread(prg, lab['game_mode'], 1, wait_s=t, extra_reads=[
+    p = make_place.load(place)
+    t, c = 9.0, [m['letter'] for m in p['cast']].index(letter)
+    mode, kn, kids, conv, cn, asked, heldb, flagb = vice.memread(prg, lab['game_mode'], 1, wait_s=t, extra_reads=[
         (t, lab['known_n'], 1), (t, lab['known_ids'], 32), (t, lab['conv_text'], 15 * 24), (t, lab['conv_n'], 1),
-        (t, lab['asked'], 32), (t, lab['held'], 32)])
-    m = Talk(letter, flags=flags)
+        (t, lab['asked'], 32), (t, lab['held'], 32), (t, lab['loc_flags'], 8)])
+    m = Talk(letter, flags=flags, place=place)
     m.known += [m.keywords.index(w) for w in known]
     m.held |= set(held)
     lines = list(m.enter())
@@ -57,6 +58,8 @@ def run(who, letter, defines, words, known=(), flags=(), held=()):
         want = [0] * 32
         want[c * 4:c * 4 + 4] = bits(m.p, names)
         vice.check(list(mem) == want, f'{who}: {name} {sorted(names)}, and nobody else touched')
+    named = {f for i, f in enumerate(p['flags']) if flagb[i // 8] >> i % 8 & 1}
+    vice.check(named == m.flags, f'{who}: flags {sorted(named)}')
     return m
 
 
@@ -74,6 +77,16 @@ def main():
     vice.check('VOSS' in m.asked and not m.held, 'TRACKS opened VOSS, nothing held back any more')
     m = run('Jory, untreated', 'j', {'AUTOWALK': 49, 'TYPESCRIPT': 11}, ['name'])
     vice.check(m.held == {'NAME'}, 'Jory only coughs')
+
+    # answers and greetings that depend on what is known: the test road's keeper
+    road = {'AUTOWALK': 60, 'START_PLACE': 1, 'TYPESCRIPT': 25}
+    ask = ['road', 'gossip', 'road']
+    m = run('the keeper', 'k', road, ask, place='testroad')
+    vice.check(m.held == {'ROAD'} and not m.flags, 'no RIBBON: the ordinary answers, and one held back')
+    ribbon = make_place.load('testroad')['keywords'].index('RIBBON')
+    m = run('the keeper, RIBBON known', 'k', {**road, 'KNOW_ID': ribbon}, ask, known=['RIBBON'], place='testroad')
+    vice.check(m.flags == {'TOLD'} and m.asked == {'GOSSIP after RIBBON', 'ROAD after flag TOLD'} and not m.held,
+               'RIBBON: another greeting, another GOSSIP, which sets TOLD; that changes ROAD, and nothing is held back')
 
     # Review Focus 5: 30 known keywords (KNOWNTEST preloads them) - only the newest that fit show
     prg = vice.build({'AUTOWALK': 18, 'TYPESCRIPT': 6, 'KNOWNTEST': 1})

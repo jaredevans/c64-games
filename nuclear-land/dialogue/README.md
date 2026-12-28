@@ -1,15 +1,16 @@
 # Dialogue
 
 Every conversation, one file per person, in a folder per location: `dialogue/cinderhill/`.
-`tools/build_game.py` builds them into the game. The skill spots and the ending they lead to are in
-`places/cinderhill.txt`, the ending's text in `dialogue/cinderhill/ending.txt`. `shared.txt` lists the few
+`tools/build_game.py` builds them into the game. The skill spots and what changes in town are in
+`places/cinderhill.txt`. `confront.txt` is the mayor confronted, `ending.txt` the ending. `shared.txt` lists the few
 words that mean the same in every location (see `places/README.md`).
 
 ## How to read a script
 
 Each file is one person, in the same format as `dialogue/cinderhill/hesper.txt`:
 
-- `greet` is the opening line.
+- `greet` is the opening line. `greeting after WORD` is another one, for when that word is on the squad's Known
+  list: the first in the file that applies is used, and `greet` if none does.
 - `unknown` is the reply to a word the person knows nothing about.
 - Each `topic` lists a keyword and any aliases. `say` under it is the answer. Most topics have
   nothing else: ask, and you're told.
@@ -18,11 +19,17 @@ Each file is one person, in the same format as `dialogue/cinderhill/hesper.txt`:
   the squad has done instead. `needs` before the first topic counts for all of them.
 - `else` is what the person says to a secret until then. Without one they say their `deflect` line.
   After being asked, the header shows `holding something back` until the secret is out.
+- `topic CARTS after WORD` is another version of a topic. It stands before the ordinary one, and the first version
+  that applies is the answer. Until then it doesn't exist: nobody is `holding something back`. That's how
+  Corwin's lies work: he has a smooth answer for everything, and another one once the squad has seen the truth.
+  `after` takes one or two words, any one is enough, or `after flag NAME`. A version has to teach the
+  words and set the flags of the one it replaces (the tool checks it), so that nothing is lost for good. With a `needs` of its own it doesn't count as teaching them.
+- `set NAME` sets a flag when the answer is given: something has been agreed on, or told.
 - `hint` is what Vesna can say after that brush-off, if the player presses `1`. Every secret has one: it says
   where to look or whom to send, and teaches no word. `hint` before the first topic goes with a `needs` there.
 - `aside ROOK ...` is what a squad member can add to an answer, once the player presses their number.
   One per topic. The game prints the name in front. An aside may teach a word in CAPITALS, but not a find's and
-  not one of the ending's proofs. In Cinderhill each person has two asides, by different members.
+  not a word that answers a denial (see below). In Cinderhill each person has two asides, by different members, and Corwin one more in each other version of his answers.
 
 An `else` line behind `; spare:` isn't used.
 
@@ -33,23 +40,60 @@ Words in CAPITALS in a `say` line join the squad's Known list when the answer is
 now a secret, and two of them have asides.
 The new topics answer words the squad learns from other people.
 
+## Confronting somebody
+
+`confront.txt` in a location's folder is for one person there: `person`, `name`, `role`, `greet`, `unknown` and
+topics as in any script are what they say afterwards. Those answers need nothing and teach nothing. The confrontation
+itself:
+
+```
+confront after flag OPENED until flag GONE
+  start What is this? I keep the road, that's all I do.
+  start VOSS You kept more than that.
+  again Still here? I have a road to keep.
+  brush That has nothing to do with it.
+  unfound Who told you that? Show me.
+  silence The keeper says nothing.
+  crowd nobody listens
+  confess Yes. I turned the wheel, and I left it turned.
+denial I never saw a grave on this road.
+  by RIBBON LANTERN
+  hint There was something red by the sign.
+  reply VOSS I tied it there myself.
+  reply JORY after CARTS So did I.
+  crowd nobody is listening
+```
+
+- From the first flag on, talking to that person is the confrontation, until the confession sets the second.
+- There are 1 to 4 `denial`s, one after another. `by` has one to three words. The denial falls when the player types
+  one of them **and** the squad has found it. Any other word it knows gets `brush`, everything else
+  `unfound`, and after both Vesna has the `hint`.
+- `reply` lines answer a denial that falls. A name in capitals in front is who says it, without one it's
+  the person confronted (`start` and `confess` work the same way). `after` is one word or flag: they only say it if the
+  squad found that out.
+- `crowd` is the line under the person's name, 24 letters at most: once for the beginning, then one for each denial that has fallen.
+- After the last one there is only `silence`, and RETURN brings `confess`.
+- The squad can leave at any time and go on later. `again` is the greeting then.
+- `start` with the first denial, and the replies with the next one, have to fit on one screen (15 lines).
+
 ## Cinderhill: the clue chain
 
 | Who | Where | What they give up |
 |---|---|---|
-| Hesper | pump house | VOSS: his house on Market Row stands open. TANKS, once Dials has read the GAUGE on the pump: the tanks drain too fast, which points to CORWIN and the CARAVAN. LEDGER, once Dials has found it: forty barrels a week is the missing water |
-| Brandt | reactor gate | VOSS, once the squad has found the TRACKS or the LOGBOOK: Voss went into the compound that night and the Keepers sealed it. Also names PIP, who climbs the back fence |
+| Hesper | pump house | CARTS, once Jory has told about them: the numbers for those three nights (READS). VOSS: his house on Market Row stands open. TANKS, once Dials has read the GAUGE on the pump: the tanks drain too fast, which points to CORWIN and the CARAVAN. LEDGER, once Dials has found it: forty barrels a week is the missing water |
+| Brandt | reactor gate | VOSS, once the squad has found the TRACKS or the LOGBOOK: Voss went into the compound that night and the Keepers sealed it. Also names PIP, who climbs the back fence. RUNOFF, once Maren has found it: Tamsin has a point |
 | Tamsin | greenhouse | REACTOR: the runoff kills the plants. VOSS, once Maren has looked at the RUNOFF or somebody has found the LOGBOOK: there are LIGHTS in the reactor at night |
 | Jory | west-edge shack | Only after Maren's treatment: the mayor's men filling tanker CARTS at the COOLANT VALVE |
 | Odalys | caravan camp | WATER, once Vesna has seen the STAMP on the drums or Rook has found the dog BISCUIT, or Maren knows what is in the DRUMS: it's bought by the barrel from the back of the reactor, so BARRELS. Asked about the barrels, Odalys adds that they're stamped with the town hall's mark |
 | Pip | Market Row | JOB gives the GHOST. GHOST gives the HATCH behind the dome, once somebody has found the lost BOLT. Also names JORY and ODALYS |
-| Corwin | town hall | Answers everything warmly and lies. Blames OUTSIDERS. Shown the LEDGER, says it's grain. Never confesses |
-| Voss | under the dome | The tapped coolant line, and names Corwin. PROOF says what the town would need |
+| Corwin | town hall | Answers everything warmly and lies. Blames OUTSIDERS. Changes his story about TANKS, TRACKS, BARRELS, TAPPED, CARTS, VOSS and the LEDGER once the squad has seen the truth. Confesses in `confront.txt`, once Voss has come up |
+| Voss | under the dome | The tapped coolant line, and names Corwin (NAMED). Then he can be asked to COME along (COMING), and the town gathers. PROOF says what the town would need |
 
 Nobody in town knows where Voss is, and no line may say so outright.
 
-The six proofs each come from exactly one place:
+Corwin's denials fall to six words, and each comes from exactly one place:
 
+- *Nobody has touched the line:* TAPPED, TRACKS or CARTS. *Only grain:* BARRELS or DRUMS. *My men, behind my back:* LEDGER.
 - **CARTS:** Jory.
 - **BARRELS:** Odalys.
 - **TRACKS:** Rook's skill at the back fence.
@@ -58,7 +102,7 @@ The six proofs each come from exactly one place:
 - **LEDGER:** Dials's skill at the desk in the town hall.
 
 Voss and everyone else mention these things in lower case, so talking can't count as finding
-proof.
+them.
 
 Corwin's lies can be caught against the others:
 
@@ -68,7 +112,7 @@ Corwin's lies can be caught against the others:
 
 ## Cinderhill: what the squad's skills add
 
-These are the `use` and `ending` lines of `places/cinderhill.txt`.
+These are the `use` lines of `places/cinderhill.txt`.
 
 1. **Skill lines on the squad strip.** These are the message line in the HUD, 40 columns
    max. What they teach is in the keyword dictionary after every answer's word. U again at a
@@ -80,7 +124,7 @@ These are the `use` and `ending` lines of `places/cinderhill.txt`.
    | Rook, back of the compound fence | `rook: cart tracks lead to the storehouse` | TRACKS joins Known |
    | Dials, the coolant valve (inside the grounds) | `dials: someone tapped the coolant line!` | TAPPED joins Known |
    | Dials, the hatch, HATCH known | `dials forces the hatch. stairs go down.` | The hatch opens to the cellar |
-   | Dials, the hatch, HATCH not known | `dials: a rusted plate. ask around first.` | Nothing |
+   | Dials, the hatch, HATCH not known | `dials: rusted. some kid tried a stick.` | Nothing |
    | Rook, the loose board, TRACKS known | `rook pulls a loose board. a way in.` | The way into the storehouse opens |
    | Maren, a drum in the storehouse | `maren: warm drums. it's reactor water.` | DRUMS joins Known |
    | Dials, the desk in the town hall | `dials: a ledger. forty barrels a week!` | LEDGER joins Known |
@@ -91,37 +135,18 @@ These are the `use` and `ending` lines of `places/cinderhill.txt`.
    | Maren, next to Jory | `maren treats jory's fever.` | The TREATED flag is set, and Jory talks |
 
 2. **Jory is locked.** Every topic needs the TREATED flag, which only Maren's treatment sets.
-3. **The ending.** Once Voss has answered CORWIN, leaving the conversation runs the ending. It
-   counts how many of CARTS, BARRELS, TRACKS, TAPPED, DRUMS and LEDGER are on the Known list.
-
-   **Two or more proofs:**
-
-   > The squad brings Abel Voss up out of the dark.
-   >
-   > In the town square, Hesper reads out the tank numbers. Jory tells what he saw at the valve.
-   > The Keepers break open the storehouse and find the drums, stamped with the town hall's mark.
-   >
-   > Corwin smiles to the very end. It doesn't help.
-   >
-   > The coolant runs where it should. The reactor steadies, and Cinderhill keeps its lights.
-   > For now.
-
-   **Fewer than two:**
-
-   > Voss climbs into the daylight, blinking.
-   >
-   > The mayor shakes his hand and calls it a miracle. Nobody asks where the water went. By
-   > morning the tap on the coolant line is gone.
-   >
-   > Voss knows. You know. The reactor sputters on, and Cinderhill's fate is still open.
+3. **The confrontation and the ending.** Once Voss has named Corwin and been asked to COME, the scene after COMING
+   begins. Corwin's file is now `confront.txt`. His confession sets ENDED, and leaving him shows `ending.txt`, with a sentence for
+   each of Hesper (READS), Jory (CARTS), Odalys (BARRELS), Tamsin (RUNOFF) and Brandt (NIGHT) if the squad has that.
+   After it everybody goes home, except Brandt, who stays beside Corwin, and most people have something new to say.
 
 ## Numbers
 
-- **Keywords:** Cinderhill has 35 words of its own, of at most 48: 2 known at the start (besides the shared
-  NAME and JOB), 22 from answers, 4 from skill spots and 7 finds. The two Known rows show about the newest dozen.
+- **Keywords:** Cinderhill has 36 words of its own, of at most 48: 2 known at the start (besides the shared
+  NAME and JOB), 23 from answers, 4 from skill spots and 7 finds. The two Known rows show about the newest dozen.
   Older words stay known and still work when typed.
-- **Topics:** 167 across the 8 people. Hesper has the most at 29, under the limit of 32.
-- **Size:** each person's part of the talk file may be 4.6 KB; the largest is Hesper's.
+- **Topics:** 201 across the 8 people, other versions included, and 6 for Corwin afterwards. Hesper has the most at 32, which is the limit.
+- **Size:** each person's part of the talk file may be 4,668 bytes; the largest is Hesper's with 4,558. The confrontation has 2,549.
 - **Checks:** the draft passes all of the tool's own limits:
   - 24 columns per line;
   - 15 lines for a question, its answer and the aside;
@@ -131,7 +156,7 @@ These are the `use` and `ending` lines of `places/cinderhill.txt`.
 ## My calls (please check)
 
 - Brandt, Tamsin, Odalys, Pip and Hesper never get a he or she. Voss and Corwin are "he", as in
-  the built text. Jory is "he" only in the ending, following the spec's "makes him talk".
+  the built text. Jory is never he or she either.
 - Jory's fever is left ambiguous: a cold, or standing in the warm runoff. It isn't poison.
 - Pip's way into the compound is a hole only a kid fits through, so it doesn't bypass Vesna's
   persuasion.

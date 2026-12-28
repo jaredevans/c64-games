@@ -63,13 +63,11 @@ talk_enter
 +       jsr portrait_blit
         jsr eyes_setup
         jsr talk_meet
-        jsr talk_header
-        jsr conv_reset          ; the greeting opens the conversation
-        ldy #DLG_GREET
-        jsr dlg_word_to_txt
-        lda #COL_LGREY
-        sta bm_fg
-        jsr conv_lines
+        jsr conv_reset          ; the greeting opens the conversation, or what they are confronted with
+        jsr conf_enter          ; confront.asm
+        bcs +
+        jsr talk_greet
++       jsr talk_header
 !ifdef KNOWNTEST {
         jsr knowntest_fill
 }
@@ -258,7 +256,14 @@ talk_thint
         jsr thint_clear
         lda #<txt_hint
         ldx #>txt_hint
-        jmp text_put
+        jsr text_put
+        jsr conf_due            ; nothing left to deny: RETURN goes on
+        lda #<txt_go_on
+        ldx #>txt_go_on
+        bcs +
+        lda #<txt_go
+        ldx #>txt_go
++       jmp text_put
 
 ; thint_name: row 23 starts with member A's name, in the colour the squad speaks in; text_put adds the rest
 thint_name
@@ -448,15 +453,32 @@ talk_frame
 ; talk_leave: back to the town, rebuilt from game state
 !zone talk_leave
 talk_leave
-        lda talk_person         ; the location's ending: leaving end_cast after they answered end_topic
-        cmp end_cast
+        lda conf_mode           ; the confession has been heard: the location's ending, if it has one
+        cmp #2
         bne +
-        lda end_topic
-        sta tr_t
-        jsr asked_bit
-        and asked,x
+        lda end_x
+        bmi +
+        jsr the_end             ; squad.asm; back here if the squad stays, for the scene that begins now
++
+!ifdef MIDSTEP {                ; tests/test_scenes.py: the first person was between two cells
+        lda #5
+        sta people_ox
+}
+        jsr scene_find          ; has a scene begun?
+        cmp scene_now
         beq +
-        jmp the_end
+        sei
+        lda #D011_OFF
+        sta VIC_CTRL1
+        jsr place_refresh
+        jsr town_back
+        jsr eyes_restore
+        jsr people_place        ; (eyes_restore had them where they were before)
+        ldx scene_now
+        lda scene_say_lo,x
+        ldy scene_say_hi,x
+        jsr msg_set_y
+        jmp town_on
 +       jsr town_back
         jsr eyes_restore
         lda #<msg_leave
@@ -749,7 +771,7 @@ ts_text
 !if TYPESCRIPT = 12 {           ; tests/test_way_to_voss.py: Voss, one question, leave
         !pet "name", 13, 13
 }
-!if TYPESCRIPT = 13 {           ; tests/test_ending.py: Voss names Corwin, leave
+!if TYPESCRIPT = 13 {           ; tests/test_scenes.py: Voss names Corwin, leave
         !pet "corwin", 13, 13
 }
 !if TYPESCRIPT = 14 {           ; tests/test_talk_rules.py: Brandt, locked without TRACKS
@@ -786,6 +808,47 @@ ts_text
 !if TYPESCRIPT = 24 {           ; somebody wants to speak, but the next question comes first
         !pet "toll", 13, "town", 13, "4"
 }
+!if TYPESCRIPT = 25 {           ; tests/test_talk_rules.py: answers that depend on what is known
+        !pet "road", 13, "gossip", 13, "road", 13
+}
+!if TYPESCRIPT = 26 {           ; tests/test_scenes.py: the keeper tells, leave
+        !pet "gossip", 13, 13
+}
+; tests/test_confront.py: the keeper of the test road, confronted
+!if TYPESCRIPT = 27 {           ; too early, not found yet, Vesna's hint
+        !pet "nail", 13, "ribbon", 13, "1"
+}
+!if TYPESCRIPT = 28 {           ; all of it, then leave
+        !pet "nail", 13, "ribbon", 13, "banana", 13, "nail", 13, "toll", 13, 13, "toll", 13, 13
+}
+!if TYPESCRIPT = 29 {           ; the first denial, leave, and nothing more to say on coming back
+        !pet "ribbon", 13, 13
+}
+!if TYPESCRIPT = 30 {           ; afterwards
+        !pet "name", 13, "nail", 13, "road", 13
+}
+!if TYPESCRIPT = 31 {           ; stay after the first denial
+        !pet "ribbon", 13
+}
+!if TYPESCRIPT = 32 {           ; stay after the last one
+        !pet "ribbon", 13, "nail", 13
+}
+!if TYPESCRIPT = 33 {           ; stay after the confession
+        !pet "ribbon", 13, "nail", 13, 13
+}
+; the end of the story (tests/test_ending.py, test_restart.py, test_scenes.py, test_portrait_reu.py)
+!if TYPESCRIPT = 34 {           ; the mayor, confronted; then, if the squad stays, his name
+        !pet "tapped", 13, "drums", 13, "ledger", 13, 13, 13, "name", 13
+}
+!if TYPESCRIPT = 35 {           ; Voss comes along; the mayor, confronted
+        !pet "corwin", 13, "come", 13, 13, "tapped", 13, "drums", 13, "ledger", 13, 13, 13
+}
+!if TYPESCRIPT = 36 {           ; Voss comes along
+        !pet "corwin", 13, "come", 13, 13
+}
+!if TYPESCRIPT = 37 {           ; two conversations left at once
+        !byte 13, 13
+}
 !if TYPESCRIPT = 3 {            ; tests/test_talk_input.py: junk, 14 letters, 3 DEL, RETURN, DEL, RETURN
         !pet "12!x", 13, "abcdefghijklmn", 20, 20, 20, 13, 20, 13
 }
@@ -808,7 +871,9 @@ spr_save_col !fill 8, 0
 spr_save_mc !byte 0
 txt_known  !scr "known: ", 0
 txt_leads  !scr " leads. ask about:", 0
-txt_hint   !scr "return on an empty line: leave", 0
+txt_hint   !scr "return on an empty line: ", 0
+txt_go     !scr "leave", 0
+txt_go_on  !scr "go on", 0
 txt_wants  !scr " wants to speak ("
 txt_wants_key !scr "0)", 0
 msg_leave  !scr "you leave ", 0

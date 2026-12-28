@@ -133,7 +133,7 @@
 * = spot_once
         !byte 0, 0, 0
 * = spot_done
-        !byte 2, 3, 4
+        !byte 4, 5, 6
 * = spot_learn
         !byte 19, 255, 255
 * = spot_set
@@ -195,24 +195,50 @@
 * = set_say_hi
         !byte >t_set0, >t_set1, >t_set2, >t_set3, >t_set4, >t_set5, >t_set6, >t_set7, >t_set8, >t_set9, >t_set10, >t_set11, >t_set12, >t_set13, >t_set14, >t_set15
 * = hear_n
-        !byte 4
+        !byte 5
 * = hear_room
-        !byte 1, 1, 2, 0
+        !byte 1, 1, 2, 2, 0
 * = hear_x0
-        !byte 14, 14, 14, 29
+        !byte 14, 14, 22, 14, 29
 * = hear_y0
-        !byte 58, 58, 55, 36
+        !byte 58, 58, 58, 55, 36
 * = hear_x1
-        !byte 18, 23, 23, 30
+        !byte 18, 23, 22, 23, 30
 * = hear_y1
-        !byte 59, 59, 59, 39
+        !byte 59, 59, 58, 59, 39
 * = hear_until
-        !byte 65, 65, 255, 255
+        !byte 65, 65, 255, 255, 255
+* = hear_after0
+        !byte 255, 255, 20, 255, 255
+* = hear_after1
+        !byte 255, 255, 19, 255, 255
+* = hear_done
+        !byte 255, 255, 7, 255, 255
 * = hear_say_lo
-        !byte <t_hear0, <t_hear1, <t_hear2, <t_hear3
+        !byte <t_hear0, <t_hear1, <t_hear2, <t_hear3, <t_hear4
 * = hear_say_hi
-        !byte >t_hear0, >t_hear1, >t_hear2, >t_hear3
-* = end_cast
+        !byte >t_hear0, >t_hear1, >t_hear2, >t_hear3, >t_hear4
+* = scene_n
+        !byte 1
+* = scene_after
+        !byte 66
+* = scene_x
+        !byte 27, 255, 255, 255, 255, 255, 255
+* = scene_y
+        !byte 17, 0, 0, 0, 0, 0, 0
+* = scene_need
+        !byte 64, 255, 255, 255, 255, 255, 255
+* = scene_cells_lo
+        !byte <t_scene_cells0
+* = scene_cells_hi
+        !byte >t_scene_cells0
+* = scene_say_lo
+        !byte <t_scene0
+* = scene_say_hi
+        !byte >t_scene0
+* = face_cast
+        !byte 3, 65, 3, 8
+* = end_x
         !byte 255
 * = loc_data
 t_arrive !byte 20, 8, 5, 32, 19, 17, 21, 1, 4, 32, 9, 19, 32, 15, 14, 32, 20, 8, 5, 32, 20, 5, 19, 20, 32, 18, 15, 1, 4, 46, 0
@@ -265,8 +291,11 @@ t_set14 !byte 9, 32, 3, 1, 14, 39, 20, 32, 18, 5, 1, 4, 32, 20, 8, 1, 20, 46, 0
 t_set15 !byte 1, 32, 16, 15, 19, 20, 32, 9, 14, 32, 20, 8, 5, 32, 7, 18, 15, 21, 14, 4, 46, 0
 t_hear0 !byte 4, 18, 9, 16, 33, 32, 18, 9, 7, 8, 20, 32, 2, 5, 8, 9, 14, 4, 32, 20, 8, 1, 20, 32, 23, 1, 12, 12, 46, 0
 t_hear1 !byte 4, 18, 9, 16, 46, 32, 4, 18, 9, 16, 46, 0
-t_hear2 !byte 20, 8, 5, 32, 12, 15, 6, 20, 32, 3, 18, 5, 1, 11, 19, 46, 0
-t_hear3 !byte 23, 9, 14, 4, 32, 9, 14, 32, 20, 8, 5, 32, 19, 8, 5, 4, 32, 18, 15, 15, 6, 46, 0
+t_hear2 !byte 1, 32, 23, 8, 9, 19, 16, 5, 18, 58, 32, 34, 4, 9, 4, 32, 20, 8, 5, 25, 32, 16, 1, 25, 63, 34, 0
+t_hear3 !byte 20, 8, 5, 32, 12, 15, 6, 20, 32, 3, 18, 5, 1, 11, 19, 46, 0
+t_hear4 !byte 23, 9, 14, 4, 32, 9, 14, 32, 20, 8, 5, 32, 19, 8, 5, 4, 32, 18, 15, 15, 6, 46, 0
+t_scene_cells0 !byte 0, 33, 18, 140, 1, 22, 58, 140, 255
+t_scene0 !byte 20, 8, 5, 32, 11, 5, 5, 16, 5, 18, 32, 2, 12, 15, 3, 11, 19, 32, 20, 8, 5, 32, 18, 15, 1, 4, 46, 0
 t_words
         !byte 19, 9, 7, 14, 16, 15, 19, 20, 0, 0, 0, 0
         !byte 20, 15, 12, 12, 0, 0, 0, 0, 0, 0, 0, 0

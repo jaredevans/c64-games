@@ -3,7 +3,8 @@
 ;
 ; A talk file, "TALK <place><cast letter>" (tools/make_disk.py), is loaded to TALK_BUF: the portrait,
 ; the eye sprites (padded to TALK_EYES_LEN), then three bytes that say whose file it is (TALK_MAGIC,
-; place, cast index) and that person's dialogue block at DLG_BLOCK (tools/make_dialogue.py).
+; place, slot) and that person's dialogue block at DLG_BLOCK (tools/make_dialogue.py). The slot is their
+; cast index; FACE_SLOT is the file "FACE <place>", which somebody has from when they are confronted.
 
 REU_CMD      = $df01            ; RAM Expansion Unit (1700/1750/1764, or an emulated one)
 REU_C64      = $df02            ; 2 bytes: C64 address
@@ -19,8 +20,9 @@ LOAD         = $ffd5            ; through the $0330 vector, so fastload cartridg
 KSTATUS      = $90              ; KERNAL I/O status
 KDEVICE      = $ba              ; the device the game was loaded from
 ROW_LOADING  = 11
-TALK_MAGIC   = 'O' & $7f        ; (the format: tools/make_disk.py TALK_MAGIC has the same letter)
-TALK_LEN     = VIC_BANK - TALK_BUF      ; the REU keeps the whole area: slot = cast index * $2000, bank 0
+TALK_MAGIC   = 'P' & $7f        ; (the format: tools/make_disk.py TALK_MAGIC has the same letter)
+TALK_LEN     = VIC_BANK - TALK_BUF      ; the REU keeps the whole area: slot * $2000
+FACE_SLOT    = 8
 
 ; talk_load: the talk person's file into TALK_BUF. C=0 if it is there, C=1 if it can't be read.
 ; Nothing to do when that person's file is there already. With an REU, a file loaded once is kept
@@ -29,27 +31,48 @@ TALK_LEN     = VIC_BANK - TALK_BUF      ; the REU keeps the whole area: slot = c
 ; Called with the display off and IRQs disabled; leaves them so.
 !zone talk_load
 talk_load
+        lda talk_person         ; their own file, or the one for the confrontation?
+        cmp face_cast
+        bne +
+        lda face_after
+        jsr need_met
         lda talk_person
+        bcc +
+        lda #FACE_SLOT
++       sta talk_slot_n
         cmp talk_loaded
         beq .ok
-        tax
         lda reu_present
         beq .disk
-        lda eye_bit_8,x
-        and talk_cached
+        jsr .bit
+        and talk_cached,y
         beq .disk
-        stx talk_loaded
+        lda talk_slot_n
+        sta talk_loaded
         jsr talk_slot           ; cached: one DMA, no disk
         lda #REU_FETCH
         jsr reu_xfer
 .ok     clc
         rts
+.bit    ldy #0                  ; A = the slot's bit in talk_cached + Y
+        lda talk_slot_n
+        cmp #8
+        bcc +
+        iny
++       and #7
+        tax
+        lda eye_bit_8,x
+        rts
 .disk   lda #$ff                ; until it has arrived whole
         sta talk_loaded
         jsr loading_show
-        ldx #4                  ; "TALK ", the place number, the cast letter
+        ldy talk_slot_n
+        ldx #4                  ; "TALK ", the place number, the cast letter; or "FACE ", the place number
 -       lda talk_file,x
-        sta disk_name,x
+        cpy #FACE_SLOT
+        bne +
+        lda face_file,x
++       sta disk_name,x
         dex
         bpl -
         lda loc_place
@@ -59,7 +82,10 @@ talk_load
         lda cast_letter,x
         sta disk_name+6
         lda #TALK_NAME_LEN
-        sta disk_name_len
+        cpy #FACE_SLOT
+        bne +
+        lda #TALK_NAME_LEN-1
++       sta disk_name_len
 !ifdef NODRIVE {                ; tests/test_talk_load.py: the drive has been switched off
         lda #9
         sta KDEVICE
@@ -77,7 +103,7 @@ talk_load
 +
 }
 !ifdef OLDTALK {                ; tests/test_talk_load.py: a file in the format before this one
-        lda #'N' & $7f
+        lda #'O' & $7f
         sta DLG_BUF
 }
 !ifdef LOADKEYS {               ; tests/test_talk_load.py: X, RETURN, RETURN typed during the load
@@ -98,20 +124,18 @@ talk_load
         cmp loc_place
         bne .fail
         lda DLG_BUF+2
-        cmp talk_person
+        cmp talk_slot_n
         bne .fail
         sta talk_loaded
         lda reu_present         ; keep it for next time
-        beq .ok
-        ldx talk_person
+        beq +
         jsr talk_slot
         lda #REU_STASH
         jsr reu_xfer
-        ldx talk_person
-        lda eye_bit_8,x
-        ora talk_cached
-        sta talk_cached
-        clc
+        jsr .bit
+        ora talk_cached,y
+        sta talk_cached,y
++       clc
         rts
 .fail   sec
         rts
@@ -223,20 +247,23 @@ text_put
         inc zp_dst+1
 +       rts
 
-; talk_slot: set up the REU transfer of TALK_BUF for cast index X
+; talk_slot: set up the REU transfer of TALK_BUF for slot talk_slot_n
 talk_slot
         lda #<TALK_BUF
         sta reu_c64
         sta reu_off
         lda #>TALK_BUF
         sta reu_c64+1
-        txa
+        lda talk_slot_n
         asl
         asl
         asl
         asl
         asl
-        sta reu_off+1           ; X * $2000
+        sta reu_off+1           ; slot * $2000
+        lda #0
+        rol
+        sta reu_bank            ; (slot 8: bank 1)
         lda #<TALK_LEN
         sta reu_len
         lda #>TALK_LEN
@@ -246,7 +273,7 @@ talk_slot
         !error "talk_slot: TALK_BUF must start a page"
 }
 
-; reu_xfer: A = REU_STASH or REU_FETCH: reu_len bytes between C64 reu_c64 and REU bank 0 reu_off.
+; reu_xfer: A = REU_STASH or REU_FETCH: reu_len bytes between C64 reu_c64 and REU bank reu_bank, reu_off.
 ; The CPU waits while the REU copies.
 !zone reu_xfer
 reu_xfer
@@ -259,8 +286,9 @@ reu_xfer
         sta REU_ADDR
         lda reu_off+1
         sta REU_ADDR+1
-        lda #0
+        lda reu_bank
         sta REU_ADDR+2
+        lda #0
         sta REU_CTRL
         lda reu_len
         sta REU_LEN
@@ -324,13 +352,17 @@ reu_detect
 
 ; ---- data ----
 talk_file   !text "TALK "
+face_file   !text "FACE "
 TALK_NAME_LEN = 7
 disk_name   !fill 16, 0
 disk_name_len !byte 0
 dl_to       !word 0
 dl_err      !byte 0
 talk_loaded !byte $ff           ; cast index whose file is in TALK_BUF ($ff: none)
-talk_cached !byte 0             ; bit per cast index: that file is in the REU
+talk_cached !byte 0             ; bit per slot: that file is in the REU
+face_cached !byte 0             ; ... slot 8
+talk_slot_n !byte 0             ; the slot of the file that is wanted
+reu_bank    !byte 0
 talk_disk_loads !byte 0         ; talk files read from disk (tests)
 reu_present !byte 0
 reu_probe   !byte 0

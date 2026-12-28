@@ -36,10 +36,16 @@ places/<name>.txt (';' starts a comment):
     ALL ...
                                       The game puts the speaker's name in front of these lines; name and
                                       line together have 40 columns.
-  hear in CELLAR 3 3 9 5 until flag SHUT     a line on entering this rectangle (of the town without 'in'),
-    say <text>                          until a word is known or a flag is set; without 'until' always
-  ending after v CORWIN proofs CARTS BARRELS need 2     leaving v once CORWIN is answered ends the
-                                      game: dialogue/<name>/ending.txt, 'good' with 2 of the proofs
+  scene after flag TOLD               from when this flag, set in a conversation, is set and the conversation left (of
+    say <text>                          several the last in the file counts): people stand somewhere else, from
+    person b 35 42 after flag PAID      then on or once 'after' is met too, and the map changes, in the town or in
+    tile SHED 22 10 BARREL              a room
+  hear in CELLAR 3 3 9 5 after WORD until flag SHUT once     a line on entering this rectangle (of the town
+    say <text>                          without 'in'), from when a word is known or a flag is set ('after' takes
+                                      two words, too) until another is. 'once': the first time only. All three
+                                      are optional; of several the first in the file counts that has its time
+  ending 30 43                        after the confession (dialogue/<name>/confront.txt) dialogue/<name>/ending.txt
+                                      is shown; then the squad stands here, if the player stays
 
 Words: ids 0-15 are shared by all locations (dialogue/shared.txt), 16 and up belong to this one: the
 known ones, then every word an answer reveals, then what the spots and the finds teach. Only its find
@@ -62,9 +68,10 @@ MEMBERS = make_dialogue.MEMBERS
 HOWS = ['person', 'beside', 'on']
 SHARED_N = 16                   # word ids 0-15 are shared
 MAX_LOCAL, MAX_FLAGS, MAX_SPOTS, MAX_CAST, MAX_PLACES = 48, 64, 16, 8, 8
-MAX_KNOWN, MAX_PROOFS = 16, 8
-MAX_FINDS, MAX_LOOKS, MAX_KINDTILES, MAX_SETS, MAX_HEARS = 16, 16, 64, 48, 16
+MAX_KNOWN = 16
+MAX_FINDS, MAX_LOOKS, MAX_KINDTILES, MAX_SETS, MAX_HEARS = 16, 16, 64, 48, 24
 MAX_ROOMS, MAX_WAYS, ROOM_NAME_W = 8, 24, 14
+MAX_SCENES, MAX_SCENE_PEOPLE, MAX_SCENE_CELLS = 4, 7, 63      # (scene.asm: 4 bytes per cell, one-byte index)
 PLAIN = ('GROUND', 'ROAD', 'FLOOR', 'DARK')      # tiles with nothing to see on them
 MAX_CELLS = 85                  # map cells one spot changes (spots.asm: 3 bytes each, one-byte index)
 TITLE_W, MSG_W = 10, 40
@@ -106,8 +113,8 @@ def _until(f, stops):
 def _parse(path, tiles):
     """The place file as a dict. Every error names the file and the line."""
     p = {'title': None, 'arrive': None, 'map': None, 'rooms': [], 'ways': [], 'known': [], 'cast': [],
-         'spots': [], 'finds': [], 'looks': [], 'kinds': [], 'hears': [], 'ending': None, 'map_lines': []}
-    spot = find = remarks = told = None # what the indented lines belong to
+         'spots': [], 'finds': [], 'looks': [], 'kinds': [], 'hears': [], 'scenes': [], 'ending': None, 'map_lines': []}
+    spot = find = remarks = told = scene = None     # what the indented lines belong to
     n = 0
 
     def bad(msg):
@@ -152,8 +159,31 @@ def _parse(path, tiles):
                 if word != 'say':
                     bad(f'unknown line {raw.strip()!r}')
                 told['say'] = message(rest)
+            elif scene is not None:
+                if word == 'say':
+                    scene['say'] = message(rest)
+                elif word == 'person':
+                    m = re.fullmatch(r'(\S) (\d+) (\d+)(?: after (.+))?', rest)
+                    c = next((c for c in p['cast'] if m and c['letter'] == m[1]), None)
+                    if not c:
+                        bad(f'person {m[1]}: not in the cast' if m else 'person <cast letter> X Y [after WORD or flag FLAG]')
+                    if c['tiles']:
+                        bad(f"{c['name']} is drawn on the map: use tile")
+                    if m[1] in [w['letter'] for w in scene['people']]:
+                        bad(f"{c['name']} is in this scene twice")
+                    scene['people'].append({'letter': m[1], 'name': c['name'], 'at': (int(m[2]), int(m[3])), 'line': n,
+                                            'after': make_dialogue.parse_needs(f'{path}, line {n}', m[4], 1) if m[4] else []})
+                elif word == 'tile':
+                    m = re.fullmatch(r'(?:([A-Z]+) )?(\d+) (\d+) (\S+)', rest)
+                    if not m:
+                        bad('tile [ROOM] X Y TILE')
+                    scene['tiles'].append({'room': m[1], 'x': int(m[2]), 'y': int(m[3]), 'tile': tile(m[4]), 'line': n})
+                    if len(scene['tiles']) > MAX_SCENE_CELLS:
+                        bad(f'more than {MAX_SCENE_CELLS} tiles in a scene')
+                else:
+                    bad(f'unknown line {raw.strip()!r}')
             elif spot is None:
-                bad(f'indented line outside a way, hear, use, find, look or kind: {raw.strip()!r}')
+                bad(f'indented line outside a way, scene, hear, use, find, look or kind: {raw.strip()!r}')
             elif word in ('say', 'again', 'else'):
                 if word == 'else' and not spot['needs']:
                     bad('else is for a use with needs')
@@ -169,7 +199,7 @@ def _parse(path, tiles):
             else:
                 bad(f'unknown line {raw.strip()!r}')
             continue
-        spot = find = remarks = told = None
+        spot = find = remarks = told = scene = None
         if word == 'title':
             if not 1 <= len(rest) <= TITLE_W:
                 bad(f'title {rest!r}: 1 to {TITLE_W} characters')
@@ -266,21 +296,30 @@ def _parse(path, tiles):
             remarks = {'tiles': names, 'lines': {}, 'line': n}
             p['kinds'].append(remarks)
         elif word == 'hear':
-            m = re.fullmatch(r'(?:in ([A-Z]+) )?(\d+) (\d+) (\d+) (\d+)(?: until (.+))?', rest)
+            m = re.fullmatch(r'(?:in ([A-Z]+) )?(\d+) (\d+) (\d+) (\d+)(?: after (.+?))?(?: until (.+?))?( once)?', rest)
             if not m or int(m[2]) > int(m[4]) or int(m[3]) > int(m[5]):
-                bad('hear [in ROOM] X0 Y0 X1 Y1 [until WORD or flag FLAG]')
+                bad('hear [in ROOM] X0 Y0 X1 Y1 [after WORD [WORD] or flag FLAG] [until WORD or flag FLAG] [once]')
             told = {'room': m[1], 'rect': [int(v) for v in m.groups()[1:5]], 'say': None, 'line': n,
-                    'until': make_dialogue.parse_needs(f'{path}, line {n}', m[6]) if m[6] else []}
+                    'after': make_dialogue.parse_needs(f'{path}, line {n}', m[6], make_dialogue.MAX_AFTER) if m[6] else [],
+                    'until': make_dialogue.parse_needs(f'{path}, line {n}', m[7]) if m[7] else [], 'once': bool(m[8])}
             if len(told['until']) > 1:
                 bad('until takes one word or flag')
             p['hears'].append(told)
             if len(p['hears']) > MAX_HEARS:
                 bad(f'more than {MAX_HEARS} sounds')
+        elif word == 'scene':
+            m = re.fullmatch(r'after (flag [A-Z]+)', rest)
+            if not m:
+                bad('scene after flag FLAG')
+            scene = {'after': m[1], 'say': None, 'people': [], 'tiles': [], 'line': n}
+            p['scenes'].append(scene)
+            if len(p['scenes']) > MAX_SCENES:
+                bad(f'more than {MAX_SCENES} scenes')
         elif word == 'ending':
-            m = re.fullmatch(r'after (\S) (\S+) proofs (.+) need (\d+)', rest)
-            if not m or m[1] not in letters() or not 1 <= int(m[4]) <= len(m[3].split()) <= MAX_PROOFS:
-                bad('ending after <cast letter> <TOPIC> proofs <WORDS> need <how many>')
-            p['ending'] = {'who': m[1], 'topic': m[2], 'proofs': m[3].split(), 'need': int(m[4]), 'line': n}
+            m = re.fullmatch(r'(\d+) (\d+)', rest)
+            if not m or p['ending']:
+                bad('once: ending X Y, the cell in the town where the squad stands afterwards')
+            p['ending'] = {'at': (int(m[1]), int(m[2])), 'line': n}
         else:
             bad(f'unknown line {raw!r}')
     for k in ('title', 'arrive'):
@@ -289,10 +328,11 @@ def _parse(path, tiles):
     for s in p['spots']:
         if s['say'] is None:
             raise ValueError(f"{path}, line {s['line']}: this use has no say")
-    for w in [*p['ways'], *p['hears']]:
-        n = w['line']
-        if w['say'] is None:
-            bad(f"this {'way' if 'from' in w else 'hear'} has no say")
+    for kind in ('way', 'hear', 'scene'):
+        for w in p[kind + 's']:
+            n = w['line']
+            if w['say'] is None:
+                bad(f'this {kind} has no say')
     for x in p['finds']:
         n = x['line']
         if x['say'] is None:
@@ -335,6 +375,11 @@ def _number_rooms(p, bad):
             w[k] = (number(w['line'], w[k][0], w[k][1:]), *w[k][1:])
     for x in [*p['finds'], *p['looks']]:
         x['room'] = number(x['line'], x['room'], (x['x'], x['y']))
+    for s in p['scenes']:
+        for who in s['people']:
+            number(who['line'], None, who['at'])
+        for x in s['tiles']:
+            x['room'] = number(x['line'], x['room'], (x['x'], x['y']))
     for h in p['hears']:
         h['room'] = number(h['line'], h['room'], h['rect'][:2], h['rect'][2:])
 
@@ -372,6 +417,90 @@ def _check_ways(p, grid, names, bad):
                 bad(w['line'], 'there is an exit at that cell')
 
 
+def scene_grid(p, scene, grid):
+    """This grid (a location's town and rooms) as a scene changes it."""
+    grid = bytearray(grid)
+    for x in scene['tiles'] if scene else ():
+        grid[(rows_of(x['room']) + x['y']) * make_map.W + x['x']] = p['tiles'][x['tile']]
+    return grid
+
+
+def _check_scenes(p, grid, bad):
+    """In every scene people stand where somebody can stand, each in a cell of their own, and no doorway is shut."""
+    m = p['map']
+    said = {t['set'] for who in p['people'].values() for t in who['topics'].values()} | {p['face'] and p['face']['until']}
+    ways = {k: {w[k] for w in p['ways']} for k in ('from', 'to')}
+    exits = {(0, x, y) for e in m['exits'] for x in range(e['rect'][0], e['rect'][2] + 1) for y in range(e['rect'][1], e['rect'][3] + 1)}
+    for s in p['scenes']:
+        if s['after'][5:] not in said:
+            bad(s['line'], f"{s['after']} is not set in a conversation, and a scene begins when one is left")
+        for x in s['tiles']:
+            if p['tiles'][x['tile']] >= make_tiles.BLOCK_BASE and (x['room'], x['x'], x['y']) in ways['from'] | ways['to'] | exits:
+                bad(x['line'], f"{x['x']} {x['y']} is a way or an exit, or where one leads")
+        there = scene_grid(p, s, grid)
+        placed = {w['letter']: w for w in s['people']}
+        cells = {}                      # where everybody may be in this scene
+        for w in m['people']:
+            x0, y0, x1, y1 = w['box'] or (w['x'], w['y'], w['x'], w['y'])
+            new = placed.get(w['letter'])
+            cells[w['name']] = ({new['at']} if new else set()) | (set() if new and not new['after'] else
+                                {(x, y) for x in range(x0, x1 + 1) for y in range(y0, y1 + 1)})
+        for w in s['people']:
+            x, y = w['at']
+            if w['name'] not in cells:
+                bad(w['line'], f"{w['name']} is nowhere on the map")
+            if there[y * make_map.W + x] >= make_tiles.BLOCK_BASE:
+                bad(w['line'], f'nobody can stand at {x} {y}')
+            if [x, y] in [list(h) for h in m['hot']]:
+                bad(w['line'], f'{x} {y} is a hot spot')
+            if (0, x, y) in ways['from'] | ways['to'] | exits:
+                bad(w['line'], f'{x} {y} is a way or an exit, or where one leads')
+            for name, at in cells.items():
+                if name != w['name'] and (x, y) in at:
+                    bad(w['line'], f'{x} {y} is where {name} is')
+
+
+def _check_ending(p, grid, bad):
+    """After the ending the squad stands somewhere in the town, in a scene that begins with the confession."""
+    (x, y), line, after = p['ending']['at'], p['ending']['line'], f"flag {p['face']['until']}"
+    scene = next((s for s in p['scenes'] if s['after'] == after), None)
+    if not scene:
+        bad(line, f'an ending needs a scene after {after}: its line is what the squad reads then')
+    if not (x < make_map.W and y < make_map.H) or scene_grid(p, scene, grid)[y * make_map.W + x] >= make_tiles.BLOCK_BASE or \
+            [x, y] in [list(h) for h in p['map']['hot']]:
+        bad(line, f'nobody can stand at {x} {y}')
+    placed = {w['letter']: w for w in scene['people']}
+    for w in p['map']['people']:
+        x0, y0, x1, y1 = w['box'] or (w['x'], w['y'], w['x'], w['y'])
+        new = placed.get(w['letter'])
+        if new and new['at'] == (x, y) or not (new and not new['after']) and x0 <= x <= x1 and y0 <= y <= y1:
+            bad(line, f"{x} {y} is where {w['name']} is")
+    if any((0, x, y) == w['from'] for w in p['ways']) or any(e['rect'][0] <= x <= e['rect'][2] and e['rect'][1] <= y <= e['rect'][3] for e in p['map']['exits']):
+        bad(line, f'{x} {y} is a way or an exit')
+
+
+def hidden(who, known=(), end_flag=None):
+    """Answers that another version of the topic would hide for good: a version has to teach the words and set
+    the flags of the topics behind it. Not counted: versions after end_flag, words in known, and what a
+    version itself waits for (it is there already). A version that is harder to open than the topic behind it
+    gives nothing for certain."""
+    out = []
+
+    def gives(t):
+        return {*t['reveals'], *(t['aside'] or {'reveals': []})['reveals'], *([f"flag {t['set']}"] if t['set'] else [])}
+    for i, name in enumerate(who['order']):
+        v = who['topics'][name]
+        if not v['after'] or v['after'] == [f'flag {end_flag}']:
+            continue
+        there = set(known) | (set(v['after']) if len(v['after']) == 1 else set())
+        for other in who['order'][i + 1:]:
+            t = who['topics'][other]
+            opens = not v['needs'] or t['needs'] and set(t['needs']) <= set(v['needs'])
+            if any(make_dialogue.matches(a, b) for a in v['keys'] for b in t['keys']):
+                out += [f"{who['name']}, topic {name}: hides {x}, which topic {other} gives" for x in sorted(gives(t) - there - (gives(v) if opens else set()))]
+    return out
+
+
 def load(name, root=NL, extra_meta=()):
     """Read and check one location. The result has the place file's parts plus: people (dialogue by cast
     letter), keywords (index = word id, '' = unused shared id), known_ids, flags, map (make_map.convert), the rooms'
@@ -396,7 +525,7 @@ def load(name, root=NL, extra_meta=()):
     talk = root / 'dialogue' / name
     said = {}
     for f in sorted(talk.glob('*.txt')) if talk.is_dir() else ():
-        if f.name != 'ending.txt':
+        if f.name not in ('ending.txt', 'confront.txt'):
             who = make_dialogue.parse(f)
             if who['letter'] not in letters:
                 raise ValueError(f"{f}: person {who['letter']} is not in the cast of {path}")
@@ -406,15 +535,19 @@ def load(name, root=NL, extra_meta=()):
         if c['letter'] in said and not c['portrait']:
             bad(c['line'], f"{c['name']} talks, so there has to be a portrait")
 
+    # ... and one of them confronted (dialogue/README.md)
+    face = p['face'] = None
+    if (talk / 'confront.txt').exists():
+        face = p['face'] = make_dialogue.parse_confront(talk / 'confront.txt', {c['name'].split()[-1]: c['name'].split()[-1] for c in p['cast']})
+        if face['letter'] not in said:
+            raise ValueError(f"{talk}/confront.txt: person {face['letter']} has no file of their own")
+
     # words and flags
     shared, at_start = shared_words(root)
     words = shared + [''] * (SHARED_N - len(shared))
     reveals = [w for who in p['people'].values() for t in who['order'] for w in who['topics'][t]['reveals']]
     asides = [(who, t, w) for who in p['people'].values() for t in who['order'] if who['topics'][t]['aside']
               for w in who['topics'][t]['aside']['reveals']]
-    for who, t, w in asides if p['ending'] else ():
-        if w in p['ending']['proofs']:
-            raise ValueError(f"dialogue/{name}, {who['name']}, topic {t}: {w} is a proof: nobody in the squad can just say it")
     reveals += [w for _, _, w in asides]
     learned = [s['learn'] for s in p['spots'] if s['learn']]
     found = [x['word'] for x in p['finds']]
@@ -427,9 +560,26 @@ def load(name, root=NL, extra_meta=()):
     p['known_ids'] = [words.index(w) for w in at_start + p['known']]
     if len(p['known_ids']) > MAX_KNOWN:
         raise ValueError(f'{path}: {len(p["known_ids"])} words known on arrival, at most {MAX_KNOWN}')
-    p['flags'] = list(dict.fromkeys(s['set'] for s in p['spots'] if s['set']))
-    if len(p['flags']) + len(p['spots']) > MAX_FLAGS:
-        raise ValueError(f'{path}: more than {MAX_FLAGS} flags (one per spot and per set)')
+    p['flags'] = list(dict.fromkeys([*(s['set'] for s in p['spots'] if s['set']),
+                                     *(t['set'] for who in p['people'].values() for t in who['topics'].values() if t['set'])]))
+    def bad_face(msg):
+        raise ValueError(f'dialogue/{name}/confront.txt: {msg}')
+    if face:
+        if face['until'] in p['flags']:
+            bad_face(f"flag {face['until']} is for the confession to set, and something else does")
+        for who, t, w in asides:
+            if any(w in d['by'] for d in face['denials']):
+                bad_face(f"{w} answers a denial, so nobody in the squad can just say it ({who['name']}, topic {t})")
+        p['flags'].append(face['until'])
+    n = len(p['flags'])             # after them everything that is done or heard once has one of its own
+    for x in [*p['spots'], *p['hears']]:
+        x['flag'] = n if x.get('once') or x in p['spots'] else None
+        n += x['flag'] is not None
+    if face:                        # ... begun, then one per denial
+        face['done'] = n
+        n += 1 + len(face['denials'])
+    if n > MAX_FLAGS:
+        raise ValueError(f"{path}: {n} flags, at most {MAX_FLAGS} (one per spot, per 'once', per set and per denial)")
 
     # a find's word: only from there, not to be mistaken for another word, and in the line that gives it
     for x in p['finds']:
@@ -446,18 +596,32 @@ def load(name, root=NL, extra_meta=()):
         for need in needs:
             if need.startswith('flag '):
                 if need[5:] not in p['flags']:
-                    bad_need(f'needs {need}: no spot sets it')
+                    bad_need(f'needs {need}: nothing sets it')
             elif need not in words:
                 bad_need(f'needs {need}, a word nobody can find')
     for h in p['hears']:
-        needs_ok(h['until'], lambda msg, h=h: bad(h['line'], msg))
+        needs_ok(h['after'] + h['until'], lambda msg, h=h: bad(h['line'], msg))
+    if face:
+        needs_ok([f"flag {face['after']}", *(x for d in face['denials'] for x in d['by']),
+                  *(x for d in face['denials'] for r in d['replies'] for x in r['after']),
+                  *(x for t in face['topics'].values() for x in t['after']), *(x for after, _ in face['greets'] for x in after)], bad_face)
+    for s in p['scenes']:
+        needs_ok([s['after']], lambda msg, s=s: bad(s['line'], msg))
+        for w in s['people']:
+            needs_ok(w['after'], lambda msg, w=w: bad(w['line'], msg))
     for s in p['spots']:
         needs_ok(s['needs'], lambda msg, s=s: bad(s['line'], msg))
     for who in p['people'].values():
         for t in who['order']:
             def bad_need(msg, who=who, t=t):
                 raise ValueError(f"dialogue/{name}, {who['name']}, topic {t}: {msg}")
-            needs_ok(who['topics'][t]['needs'], bad_need)
+            needs_ok(who['topics'][t]['needs'] + who['topics'][t]['after'], bad_need)
+        for needs, _ in who['greets']:
+            def bad_greeting(msg, who=who):
+                raise ValueError(f"dialogue/{name}, {who['name']}, greeting: {msg}")
+            needs_ok(needs, bad_greeting)
+        for lost in hidden(who, at_start + p['known'], face and face['until']):
+            raise ValueError(f'dialogue/{name}, {lost}')
 
     # where finds and looks are: something to be seen, with room for the squad beside or on it
     grid = p['grid'] = m['data'] + b''.join(r['data'] for r in p['rooms'])
@@ -484,6 +648,10 @@ def load(name, root=NL, extra_meta=()):
                 s['cells'].append((x, y, under))
             if s['become'] and code in [codes[t] for t in s['what']]:
                 s['cells'].append((x, y, codes[s['become']]))
+        for x, y, code in s['cells']:
+            room = room_at(y)
+            if room and code < make_tiles.BLOCK_BASE and not 2 <= y - rows_of(room) <= 15:
+                bad(s['line'], f"opens {x} {y - rows_of(room)} in {p['rooms'][room - 1]['key']}: the squad can only be in rows 2 to 15 of a room")
         if (s['open'] or s['become']) and not s['cells']:
             bad(s['line'], 'nothing on the map to change')
         where = ['the town' if not r else p['rooms'][r - 1]['key'] for r in sorted({room_at(y) for _, y, _ in s['cells']})]
@@ -495,24 +663,26 @@ def load(name, root=NL, extra_meta=()):
         if s['become'] and s['become'] not in s['what']:
             s['what'].append(s['become'])       # still the same spot once it is done
     _check_ways(p, grid, names, bad)
+    p['tiles'] = codes
 
     e = p['ending']
     if e:
-        if e['who'] not in p['people'] or e['topic'] not in p['people'][e['who']]['order']:
-            bad(e['line'], f"{e['who']} has no topic {e['topic']}")
-        for w in e['proofs']:
-            if w not in words:
-                bad(e['line'], f'proof {w}, a word nobody can find')
-        e['texts'] = make_dialogue.parse_ending(talk / 'ending.txt')
-        if set(e['texts']) != {'good', 'open'}:
-            raise ValueError(f'{talk}/ending.txt: needs a good and an open ending')
-    p['tiles'] = codes
+        if not face:
+            bad(e['line'], f'an ending needs a confession: dialogue/{name}/confront.txt')
+        e['text'] = make_dialogue.parse_ending(talk / 'ending.txt')
+
+        def bad_end(msg):
+            raise ValueError(f'dialogue/{name}/ending.txt: {msg}')
+        needs_ok([x for part in e['text'] for x in part['after']], bad_end)
+    _check_scenes(p, grid, bad)
+    if e:
+        _check_ending(p, grid, bad)
     return p
 
 
 def check_exits(places):
     """Every exit of these locations (a list of load() results) leads to a cell of one of them where the squad
-    can stand: open ground, no radiation, nobody's place, and not in an exit itself."""
+    can stand: open ground, no radiation, nobody's place, and neither an exit nor a way itself."""
     by_name = {p['name']: p for p in places}
     for p in places:
         for e in p['map']['exits']:
@@ -529,6 +699,8 @@ def check_exits(places):
                 raise ValueError(f'{where}: somebody stands there')
             if any(r[0] <= x <= r[2] and r[1] <= y <= r[3] for r in (o['rect'] for o in m['exits'])):
                 raise ValueError(f'{where}: that is an exit too')
+            if any(w['from'] == (0, x, y) for w in by_name[e['place']]['ways']):
+                raise ValueError(f'{where}: that is a way into a room')
 
 
 def _place_asm(p, packed):
@@ -620,7 +792,7 @@ def _place_asm(p, packed):
         put(f'spot_what{i}', *((s['codes'] + [none] * 3)[i] for s in spots))
         put(f'spot_need{i}', *((s['need_codes'] + [none] * 3)[i] for s in spots))
     put('spot_once', *(int(s['once']) for s in spots))
-    put('spot_done', *(len(p['flags']) + i for i in range(len(spots))))
+    put('spot_done', *(s['flag'] for s in spots))
     put('spot_learn', *(p['keywords'].index(s['learn']) if s['learn'] else none for s in spots))
     put('spot_set', *(p['flags'].index(s['set']) if s['set'] else none for s in spots))
     for key, table in (('cells', 'spot_cells'), ('say', 'spot_say'), ('again', 'spot_again'), ('else', 'spot_else')):
@@ -661,18 +833,37 @@ def _place_asm(p, packed):
     for i, k in enumerate(('x0', 'y0', 'x1', 'y1')):
         put(f'hear_{k}', *(row(h['room'], h['rect'][i]) if i % 2 else h['rect'][i] for h in hears))
     put('hear_until', *(make_dialogue.need_code(h['until'][0], p['keywords'], p['flags']) if h['until'] else none for h in hears))
+    for i in range(2):
+        put(f'hear_after{i}', *(([make_dialogue.need_code(x, p['keywords'], p['flags']) for x in h['after']] + [none] * 2)[i] for h in hears))
+    put('hear_done', *(none if h['flag'] is None else h['flag'] for h in hears))
     names('t_hear', 'hear_say', [h['say'] for h in hears])
+
+    scenes, n = p['scenes'], MAX_SCENE_PEOPLE
+    put('scene_n', len(scenes))
+    put('scene_after', *(make_dialogue.need_code(s['after'], p['keywords'], p['flags']) for s in scenes))
+    at = [next((w for w in s['people'] if i < len(who) and w['letter'] == who[i]['letter']), None) for s in scenes for i in range(n)]
+    put('scene_x', *(w['at'][0] if w else none for w in at))
+    put('scene_y', *(w['at'][1] if w else 0 for w in at))
+    put('scene_need', *(make_dialogue.need_code(w['after'][0], p['keywords'], p['flags']) if w and w['after'] else none for w in at))
+    cells = [text(f't_scene_cells{i}', [v for x in s['tiles'] for v in (x['room'], x['x'], row(x['room'], x['y']), codes[x['tile']])], (255,))
+             for i, s in enumerate(scenes)]
+    put('scene_cells_lo', *(f'<{lb}' for lb in cells))
+    put('scene_cells_hi', *(f'>{lb}' for lb in cells))
+    names('t_scene', 'scene_say', [s['say'] for s in scenes])
+
+    face = p['face']
+    put('face_cast', *([letters.index(face['letter']), make_dialogue.need_code(f"flag {face['after']}", p['keywords'], p['flags']),
+                        p['flags'].index(face['until']), face['done']] if face else [none]))
 
     e = p['ending']
     if e:
-        order = p['people'][e['who']]['order']
-        put('end_cast', letters.index(e['who']), order.index(e['topic']), e['need'], len(e['proofs']),
-            *(p['keywords'].index(w) for w in e['proofs']))
-        for k, lines in e['texts'].items():
-            text(f't_end_{k}', [c for ln in lines for c in scr(ln) + [0]], (255,))
-            put(f'end_{k}', f't_end_{k}', word=True)
+        put('end_x', *e['at'])
+        text('t_end', [c for part in e['text'] for c in (
+            make_dialogue.need_code(part['after'][0], p['keywords'], p['flags']) if part['after'] else none,
+            *(c for ln in part['lines'] for c in scr(ln) + [0]), 255)], (make_dialogue.END_LIST,))
+        put('end_text', 't_end', word=True)
     else:
-        put('end_cast', 255)
+        put('end_x', none)
     data.append('t_words')
     data += ['        !byte ' + ', '.join(str(c) for c in make_dialogue.word_codes(w)) for w in p['keywords'][SHARED_N:]]
     data.append('!if * > LOC_END {\n        !error "this location is too big for memory (LOC_END)"\n}')
@@ -685,7 +876,7 @@ def _ids(p):
     a += [f'KW_{w} = {i}' for i, w in enumerate(p['keywords']) if w]
     a += [f'FLAG_{f} = {i}' for i, f in enumerate(p['flags'])]
     a += [f'CAST_{c["letter"].upper()} = {i}' for i, c in enumerate(p['cast'])]
-    a += [f'TOPIC_{c.upper()}_{t} = {i}' for c, who in p['people'].items() for i, t in enumerate(who['order'])]
+    a += [f'TOPIC_{c.upper()}_{t.replace(" ", "_")} = {i}' for c, who in p['people'].items() for i, t in enumerate(who['order'])]
     return '\n'.join(a) + '\n'
 
 
@@ -701,7 +892,7 @@ def write_shared(root=NL, gen=NL / 'gen'):
 
 def build(name, root=NL, gen=None, extra_meta=()):
     """load() plus its generated files in gen/: the maps (<name>.bin, <name>_<room>.bin and <name>.json for
-    the tests, .pak as they go into the file), place_<name>.asm, talk_<name>_<letter>.asm, <name>_ids.inc and shared.inc. Adds 'sizes', the
+    the tests, .pak as they go into the file), place_<name>.asm, talk_<name>_<letter>.asm, face_<name>.asm, <name>_ids.inc and shared.inc. Adds 'sizes', the
     bytes of each person's dialogue block, and 'gen'."""
     p = load(name, root, extra_meta)
     gen = Path(gen or NL / 'gen')
@@ -724,6 +915,12 @@ def build(name, root=NL, gen=None, extra_meta=()):
         if p['sizes'][c] > make_dialogue.DLG_MAX:
             raise ValueError(f"dialogue/{name}, {who['name']}: {p['sizes'][c]} bytes, at most {make_dialogue.DLG_MAX}")
         genfile.write(gen / f'talk_{name}_{c}.asm', make_dialogue.block_file(block))
+    if p['face']:
+        block = make_dialogue.block(p['face']['letter'], p['face'], p['keywords'], p['flags'])
+        p['face']['size'] = make_dialogue.data_size(block)
+        if p['face']['size'] > make_dialogue.DLG_MAX:
+            raise ValueError(f"dialogue/{name}/confront.txt: {p['face']['size']} bytes, at most {make_dialogue.DLG_MAX}")
+        genfile.write(gen / f'face_{name}.asm', make_dialogue.block_file(block))
     p['gen'] = gen
     return p
 

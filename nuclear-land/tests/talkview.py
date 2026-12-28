@@ -38,8 +38,10 @@ def render_panel(font, rows):
     return out
 
 
-def panel_rows(name, role, holding, entries):
+def panel_rows(name, role, holding, entries, crowd=None):
     rows = dict(enumerate(header(name, role, holding)))
+    if crowd is not None:
+        rows[2] = [(make_dialogue.mixed(crowd), LGREY)]
     for i, line in enumerate(conversation(entries)):
         rows[CONV_ROW + i] = line
     return rows

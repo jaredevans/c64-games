@@ -18,7 +18,8 @@ def _files(name, number, numbers, gen, extra_meta):
     """One location (make_place.build()) and its files [(disk name, bytes)]."""
     p = make_place.build(name, gen=gen, extra_meta=extra_meta)
     return p, [(f'place {number}', make_disk.place_file(p, number, dict(numbers)))] + \
-        [(f'talk {number}{c}', make_disk.talk_file(p, c, number)) for c in p['people']]
+        [(f'talk {number}{c}', make_disk.talk_file(p, c, number)) for c in p['people']] + \
+        ([(f'face {number}', make_disk.talk_file(p, p['face']['letter'], number, face=True))] if p['face'] else [])
 
 
 def build(defines=None, out=None, extra_places=(), extra_meta=None):

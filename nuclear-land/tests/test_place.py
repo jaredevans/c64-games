@@ -58,7 +58,7 @@ def main():
     got = [(s['member'], s['how'], s['what'], s['needs'], s['once'], s['learn'], s['set'], s['cells'], s['say'], s['again'])
            for s in p['spots']]
     want = [
-        ('VESNA', 'person', ['b'], [], False, None, None,
+        ('VESNA', 'person', ['b'], [], False, None, 'INSIDE',
          [(31, 13, t['ROAD']), (32, 13, t['ROAD_LANE_V']), (33, 13, t['ROAD'])],
          'vesna talks brandt into opening up.', 'the gate stands open.'),
         ('DIALS', 'beside', ['VALVE'], [], False, 'TAPPED', None, [], 'dials: someone tapped the coolant line!', None),
@@ -80,17 +80,20 @@ def main():
     for g, w in zip(got, want, strict=True):
         check(g == w, f'spot: {w[0]} {w[1]} {" ".join(w[2])}' + ('' if g == w else f': {g}'))
     kw = p['keywords']
-    check(kw[:3] == ['NAME', 'JOB', 'CINDERHILL'] and len(kw) == 16 + 35 and kw[16:18] == ['REACTOR', 'VOSS'],
+    check(kw[:3] == ['NAME', 'JOB', 'CINDERHILL'] and len(kw) == 16 + 36 and kw[16:18] == ['REACTOR', 'VOSS'],
           'shared words have ids 0-15, Cinderhill\'s own 16 and up')
     check([kw[i] for i in p['known_ids']] == ['NAME', 'JOB', 'REACTOR', 'VOSS'], 'known on arrival: NAME JOB REACTOR VOSS')
-    check(p['flags'] == ['TREATED', 'OPENED'], 'two named flags')
-    e = p['ending']
-    check((e['who'], e['topic'], e['proofs'], e['need']) == ('v', 'CORWIN', ['CARTS', 'BARRELS', 'TRACKS', 'TAPPED', 'DRUMS', 'LEDGER'], 2), 'the ending')
+    check(p['flags'] == ['INSIDE', 'TREATED', 'OPENED', 'READS', 'NIGHT', 'NAMED', 'COMING', 'ENDED'], 'the flags that spots and answers set')
+    check(p['ending']['at'] == (30, 43) and p['face']['until'] == 'ENDED', 'after the ending the squad stands in front of the town hall')
     check([c['letter'] for c in p['cast']] == list('hbtjopcv') and p['cast'][7]['tiles'] == ['VOSS_BODY', 'VOSS_HEAD'], 'the cast')
     check(make_place.place_list() == ['cinderhill'], 'Cinderhill is place 0, and the only one on the disk')
     size = len(make_disk.place_file(p, 0, {'cinderhill': 0})) - 2
     check(3000 < size <= 0x9180 - 0x5800, f'the location file fits ({size} bytes)')
 
+    broken('an ending on a wall', 'ending 30 43', 'ending 30 38', 'nobody can stand')
+    broken('an ending where somebody stands', 'ending 30 43', 'ending 32 40', 'WARDEN BRANDT')
+    broken('an ending in no scene', 'scene after flag ENDED', 'scene after flag NAMED', 'scene after flag ENDED',
+           line=(NL / 'places' / 'cinderhill.txt').read_text().split('ending 30 43')[0].count('\n') + 1)
     broken('an unknown tile', 'beside VALVE', 'beside VALVES', 'VALVES')
     broken('someone who is not in the cast', 'person j once', 'person z once', 'person z')
     broken('an unknown squad member', 'use ROOK beside RUTS_H', 'use BROOK beside RUTS_H', 'VESNA')
@@ -101,8 +104,7 @@ def main():
     broken('9 in the cast', 'cast v VOSS', 'cast w WALT colour 1\ncast v VOSS', '8 cast', line=15)
     broken('17 spots', '; outside the back fence\n', 'use ROOK on ROAD\n  say x\n' * 11, '16 spots', line=False)
     broken('49 local words', 'known REACTOR VOSS', 'known REACTOR VOSS ' + ' '.join(f'W{chr(65 + i // 26)}{chr(65 + i % 26)}'
-                                                                                 for i in range(14)), '49', line=False)
-    broken('an ending on a topic that does not exist', 'after v CORWIN', 'after v MONEY', 'MONEY')
+                                                                                 for i in range(13)), '49', line=False)
     broken('something to open that is not on the map', 'open GATE', 'open HATCH_OPEN', 'nothing on the map',
            line=next(s['line'] for s in p['spots']))
     broken('a spot that changes 86 cells or more', 'learn TRACKS', 'learn TRACKS\n  become ROAD_CRACK', '85', line=False,
@@ -135,6 +137,20 @@ def main():
             else:
                 check(False, f'refused: a room with {why}')
 
+    # a skill spot can't open floor where the squad must not be
+    for why, row, x, word in (('above the rows on screen', 1, 5, 'rows 2 to 15'), ('below them', 16, 5, 'rows 2 to 15')):
+        with tempfile.TemporaryDirectory() as td:
+            f = copy_root(td) / 'maps' / 'cinderhill-tunnels.txt'
+            lines = f.read_text().split('\n')
+            lines[row] = lines[row][:x] + 'B' + lines[row][x + 1:]
+            f.write_text('\n'.join(lines))
+            try:
+                make_place.load('cinderhill', Path(td))
+            except ValueError as e:
+                check(word in str(e) and 'TUNNELS' in str(e), f'refused: a spot that opens floor {why} ({str(e).split("places/")[-1]})')
+            else:
+                check(False, f'refused: a spot that opens floor {why}')
+
     # things in rooms
     rook = 'use ROOK beside RUTS_H RUTS_V\n'
     hear = 'hear in CELLAR 7 3 9 5\n  say x\n'
@@ -146,7 +162,30 @@ def main():
     broken('a sound outside its room', rook, 'hear in CELLAR 7 3 40 5\n  say x\n' + rook, 'off the map')
     broken('a sound in an unknown room', rook, 'hear in ATTIC 7 3 9 5\n  say x\n' + rook, 'ATTIC')
     broken('a sound until something nobody finds', rook, 'hear 7 3 9 5 until FOREVER\n  say x\n' + rook, 'FOREVER')
-    broken('17 sounds', rook, hear * 17 + rook, '16 sounds', line=False)
+    broken('a sound after something nobody finds', rook, 'hear 7 3 9 5 after FOREVER once\n  say x\n' + rook, 'FOREVER')
+    broken('a sound after three words', rook, 'hear 7 3 9 5 after NAME JOB VOSS until HATCH\n  say x\n' + rook, '1 to 2 words')
+    broken('25 sounds', rook, hear * 25 + rook, '24 sounds', line=False)
+    flags = [x['flag'] for x in [*p['spots'], *p['hears']] if x['flag'] is not None]
+    check(sorted(flags) == list(range(len(p['flags']), len(p['flags']) + len(flags))) and len(p['flags']) + len(flags) <= 64,
+          f'every spot and every sound heard once has a flag of its own ({len(p["flags"]) + len(flags)} of 64)')
+
+    # scenes: somebody has to be able to stand there
+    def scene(why, word, *lines, line=False, after='flag READS'):
+        broken(why, rook, f'scene after {after}\n' + ''.join(f'  {ln}\n' for ln in lines) + rook, word, line=line)
+    for why, at, word in (('on a wall', '40 40', 'stand'), ('on a hot spot', '7 5', 'hot'), ('in a doorway', '30 39', 'way'),
+                          ("in Corwin's place", '31 40', 'CORWIN'), ("on Pip's round", '10 24', 'PIP')):
+        scene(f'a scene with somebody {why}', word, 'say x', f'person h {at}')
+    scene('a scene with two people in one cell', 'BRANDT', 'say x', 'person h 32 44', 'person b 32 44')
+    scene('a scene with somebody in two places', 'BRANDT', 'say x', 'person b 32 44', 'person b 33 44')
+    scene('a scene with somebody drawn on the map', 'tile', 'say x', 'person v 32 44')
+    scene('a scene with nobody we know', 'person z', 'say x', 'person z 32 44')
+    scene('a scene after something nobody sets', 'FOREVER', 'say x', after='flag FOREVER')
+    scene('a scene that only a skill spot begins', 'conversation', 'say x', after='flag INSIDE')
+    scene('a scene after a word', 'scene after flag', 'say x', after='CARTS')
+    scene('a scene without a message', 'no say', 'person b 32 44')
+    scene('a scene with a tile in an unknown room', 'ATTIC', 'say x', 'tile ATTIC 5 5 FLOOR')
+    scene('a scene that shuts a doorway', 'way', 'say x', 'tile 30 39 BARREL')
+    broken('five scenes', rook, 'scene after flag READS\n  say x\n' * 5 + rook, '4 scenes', line=False)
 
     # exits are checked with every location at hand
     def exits(line, word):
@@ -163,6 +202,8 @@ def main():
     exits('exit 5 41 5 41 testroad 10 21', 'hot')
     exits('exit 5 41 5 41 testroad 30 18', 'somebody')
     exits('exit 5 41 5 41 testroad 25 19', 'an exit')
+    way = next(w['from'] for w in make_place.load('testroad')['ways'] if not w['from'][0])
+    exits(f'exit 5 41 5 41 testroad {way[1]} {way[2]}', 'a way')
     for line, word in (('exit 7 41 7 41 testroad 29 18', 'walk'), ('exit 32 24 32 24 testroad 29 18', 'start')):
         try:
             make_place.load('cinderhill', extra_meta=[line])

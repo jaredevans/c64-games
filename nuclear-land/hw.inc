@@ -73,6 +73,7 @@ COL_YELLOW = 7
 COL_ORANGE = 8
 COL_LRED  = 10
 COL_DGREY = 11
+COL_BORDER  = COL_DGREY
 COL_GREEN = 5
 COL_LGREEN = 13
 COL_LBLUE = 14
@@ -83,6 +84,8 @@ SCNKEY      = $ff9f
 GETIN       = $ffe4
 KEYBUF      = $0277     ; keyboard buffer
 KEYBUF_N    = $c6       ; characters in it
+SFDX        = $cb       ; the key that is down (KERNAL SCNKEY), 64: none
+KEY_F1      = 133       ; as GETIN has it
 
 ; ---- zero page ----
 cam_x       = $02

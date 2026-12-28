@@ -22,15 +22,11 @@ BASE = 'person h\nname X\nrole Y\ngreet Hi.\ndeflect No.\nunknown What?\n'
 
 
 def made_up(td, script):
-    """A place called bad in td, on the test road's map, with one person, a find and an ending."""
+    """A place called bad in td, on the test road's map, with one person and a find."""
     root = Path(td)
-    if 'topic DONE' not in script:
-        script += 'topic DONE\n  say The PROOF is here.\n'
     shutil.copytree(NL / 'maps', root / 'maps')
     for f, text in (('places/bad.txt', 'title BAD\narrive hello.\nmap testroad\ncast h X colour 1 portrait hesper\n'
-                     'known REACTOR VOSS\nperson h 30 18\nfind NAIL at 31 18\n  say a nail.\n'
-                     'ending after h DONE proofs PROOF need 1\n'),
-                    ('dialogue/bad/ending.txt', 'ending good\nGood.\nending open\nOpen.\n'),
+                     'known REACTOR VOSS\nperson h 30 18\nfind NAIL at 31 18\n  say a nail.\n'),
                     ('dialogue/shared.txt', 'NAME known\nJOB known\n'), ('dialogue/bad/h.txt', script)):
         (root / f).parent.mkdir(parents=True, exist_ok=True)
         (root / f).write_text(text)
@@ -49,13 +45,12 @@ def main():
     check(not any(w in t['reveals'] for p in d['people'].values() for t in p['topics'].values()
                   for w in ('TRACKS', 'TAPPED')), 'no answer reveals TRACKS or TAPPED')
 
-    # the two ending texts (dialogue/cinderhill/ending.txt), wrapped to the ending screen's 36 columns,
-    # each fitting its rows
-    end = d['ending']['texts']
-    for k, ls in end.items():
-        check(all(len(ln) <= make_dialogue.END_WIDTH for ln in ls) and 3 <= len(ls) <= make_dialogue.END_ROWS
-              and '' in ls, f'ending {k}: {len(ls)} lines of at most {make_dialogue.END_WIDTH} columns, paragraphs apart')
-    check(' '.join(end['good'][:2]) == 'The squad brings Abel Voss up out of the dark.', 'good ending starts as written')
+    # the ending (dialogue/cinderhill/ending.txt), wrapped to the ending screen's 36 columns: with every sentence it fits
+    parts = d['ending']['text']
+    lines = [ln for x in parts for ln in x['lines']]
+    check(all(len(ln) <= make_dialogue.END_WIDTH for ln in lines) and 10 <= len(lines) <= make_dialogue.END_ROWS, f'the ending: {len(lines)} lines of at most {make_dialogue.END_WIDTH} columns')
+    check([x['after'] for x in parts] == [[], ['flag READS'], ['CARTS'], ['BARRELS'], ['RUNOFF'], ['flag NIGHT'], []] and
+          ' '.join(parts[0]['lines']).startswith('In front of the whole town,'), 'a sentence each for five who may speak up')
 
     def topic(who, name):
         return d['people'][who]['topics'][name]
@@ -82,6 +77,60 @@ def main():
     check(j.ask('CARTS') == j.p['deflect'] and kw.index('CARTS') not in j.known, 'Jory is locked by the fever')
     j = Talk('j', flags=('TREATED',))
     check(j.ask('CARTS') == topic('j', 'CARTS')['say'], 'treated, Jory talks')
+
+    # answers and greetings that depend on what the squad knows: versions of a topic, the first that applies counts
+    k = make_place.load('testroad')['people']['k']
+    t = Talk('k', place='testroad')
+    check(t.enter() == k['greets'][-1][1] == k['greet'], 'nothing known: the ordinary greeting')
+    plain = t.ask('GOSSIP')
+    check(not t.holding_back(), 'a version that does not apply yet is not "holding something back"')
+    t.known.append(t.keywords.index('RIBBON'))
+    check(t.enter() == k['greets'][0][1] != k['greet'], 'RIBBON known: another greeting')
+    t.ask('ROAD')
+    check(t.holding_back() and t.ask('GOSSIP') != plain and t.flags == {'TOLD'}, 'and another answer, which sets TOLD')
+    check(t.ask('ROAD') == k['topics']['ROAD after flag TOLD']['say'] and not t.holding_back(),
+          'TOLD changes ROAD: answered now, so nothing is held back')
+    check(k['order'].index('GOSSIP after RIBBON') < k['order'].index('GOSSIP'), 'versions come first')
+    for ok, body in (('a flag that the version itself waits for is set already', 'topic PUMP after flag WET\n  say A.\ntopic PUMP\n  set WET\n  say B.\n'),
+                     ('a version with the same word', 'topic PUMP after NAIL\n  say The WELL.\ntopic PUMP\n  say A WELL.\n')):
+        with tempfile.TemporaryDirectory() as td:
+            made = make_place.load('bad', made_up(td, BASE + body))
+            check('PUMP' in made['people']['h']['topics'], f'accepted: {ok}')
+
+    # Corwin's story slips once the squad has seen the truth, and never sounds like a secret
+    def ids(*words):
+        return [d['keywords'].index(w) for w in words]
+    versions = [t for t in d['people']['c']['topics'].values() if t['after'] and not t['after'][0].startswith('flag ')]
+    for v in versions:
+        lie = Talk('c').ask(v['keys'][0])
+        changed = [Talk('c', known=ids(w)) for w in v['after']]
+        check(all(c.ask(k) == v['say'] != lie and c.wants() == v['aside']['member'] for c in changed for k in v['keys']),
+              f"the mayor on {v['keys'][0]}: another story after {' or '.join(v['after'])}, and {v['aside']['member']} notices")
+    check([v['keys'][0] for v in versions] == ['TANKS', 'TRACKS', 'BARRELS', 'TAPPED', 'CARTS', 'VOSS', 'LEDGER'], 'seven of his lies slip')
+    c = Talk('c')
+    for t in c.p['topics'].values():
+        for k in t['keys']:
+            c.ask(k)
+    check(not c.holding_back(), 'Corwin never shows "holding something back"')
+
+    # errands: what one person says, told to another
+    t = Talk('h')
+    t.ask('CARTS')
+    check(not t.flags, 'CARTS is only a word until Jory has told')
+    t = Talk('h', known=ids('CARTS'))
+    check("I'll read them" in ' '.join(t.ask('CARTS')) and t.flags == {'READS'}, 'told what Jory saw, Hesper will read out the numbers')
+    check('Tamsin has a point.' in ' '.join(Talk('b', known=ids('RUNOFF')).ask('RUNOFF')) and
+          'point' not in ' '.join(Talk('b').ask('RUNOFF')), 'told about the runoff, the Warden admits it')
+    t = Talk('b', known=ids('TRACKS'))
+    t.ask('VOSS')
+    check(t.flags == {'NIGHT'}, 'the night at the gate counts later')
+    up = lambda word: ' '.join(Talk('v', flags=('NAMED', 'COMING')).ask(word))
+    check('come up' not in up('CORWIN').lower() and up('CORWIN') == up('MAYOR'), f"up in the town, Voss doesn't ask to be brought up ({up('CORWIN')})")
+    check('every two hours' not in up('JOB').lower(), f"and isn't at the dials ({up('JOB')})")
+    for letter, known, flags in (('c', ['LEDGER'], ()), ('h', ['GAUGE'], ()), ('b', [], ('INSIDE',)), ('t', ['RUNOFF'], ()),
+                                 ('j', [], ('TREATED',)), ('o', ['BISCUIT'], ()), ('p', ['BOLT'], ())):
+        check(Talk(letter, known=ids(*known), flags=flags).enter() != Talk(letter).enter() == d['people'][letter]['greet'],
+              f"{d['people'][letter]['name']} greets the squad differently after {' '.join([*known, *flags])}")
 
     # the squad speaks up: an aside after an answer, Vesna's hint after a brush-off
     with tempfile.TemporaryDirectory() as td:
@@ -115,12 +164,21 @@ def main():
     for why, word, body in (('PUMP and PUMPS (same first 4 letters)', 'collide', 'topic PUMP\n  say A.\ntopic PUMPS\n  say B.\n'),
                       ('a 25-letter word (no line fits 24 columns)', 'wider', 'topic PUMP\n  say ' + 'A' * 25 + '\n'),
                       ('an answer longer than the 15-line conversation area', 'lines', 'topic PUMP\n  say ' + 'word ' * 80 + '\n'),
-                      ('34 topics (32 asked-bits per person)', '34 topics',
+                      ('33 topics (32 asked-bits per person)', '33 topics',
                        ''.join(f'topic K{chr(65 + i // 26)}{chr(65 + i % 26)}X\n  say A.\n' for i in range(33))),
                       ('an else without a need', 'else', 'topic PUMP\n  say A.\n  else B.\n'),
                       ('a need for a word nobody can learn', 'nobody can find', 'topic PUMP\n  needs BANANA\n  hint A.\n  say A.\n'),
-                      ('a need for an unknown flag', 'no spot sets', 'topic PUMP\n  needs flag BANANA\n  hint A.\n  say A.\n'),
+                      ('a need for an unknown flag', 'nothing sets', 'topic PUMP\n  needs flag BANANA\n  hint A.\n  say A.\n'),
                       ('four words in one need', '1 to 3 words', 'topic PUMP\n  needs NAME JOB REACTOR VOSS\n  say A.\n'),
+                      ('two topics with one key and no after', 'collide', 'topic PUMP\n  say A.\ntopic PUMP\n  say B.\n'),
+                      ('a version behind the ordinary topic', 'collide', 'topic PUMP\n  say A.\ntopic PUMP after NAIL\n  say B.\n'),
+                      ('three words after after', '1 to 2 words', 'topic PUMP after NAIL NAME JOB\n  say A.\n'),
+                      ('a version for a flag nobody sets', 'nothing sets', 'topic PUMP after flag BANANA\n  say A.\n'),
+                      ('a greeting for a word nobody can find', 'nobody can find', 'greeting after BANANA\n  say A.\ntopic PUMP\n  say A.\n'),
+                      ('a greeting without a say', 'greeting', 'greeting after NAIL\ntopic PUMP\n  say A.\n'),
+                      ('a version that hides a word', 'WELL', 'topic PUMP after NAIL\n  say A.\ntopic PUMP\n  say The WELL.\n'),
+                      ('a version that hides a flag', 'WET', 'topic PUMP after NAIL\n  say A.\ntopic PUMP\n  set WET\n  say B.\n'),
+                      ('a version that hides a word behind a need of its own', 'WELL', 'topic PUMP after NAIL\n  needs WELL\n  hint A.\n  say The WELL.\ntopic PUMP\n  say The WELL.\n'),
                       ('a leftover trust tier', 'tier', 'topic PUMP\n  tier WARY\n  say A.\n'),
                       ('a leftover starting trust', 'start', 'start WARY\ntopic PUMP\n  say A.\n'),
                       ('question, answer and aside of 16 lines', '16 lines', 'topic PUMP\n  say ' + 'eleven11111 ' * 24 + '\n  aside ROOK ' + 'a' * 24 + ' b\n'),
@@ -131,8 +189,7 @@ def main():
                       ('a word in a hint', 'CAPITALS', 'topic PUMP\n  needs NAME\n  say A.\n  hint The PUMP, maybe.\n'),
                       ('an aside by a stranger', 'BROOK', 'topic PUMP\n  say A.\n  aside BROOK B.\n'),
                       ('two asides in one topic', 'aside', 'topic PUMP\n  say A.\n  aside ROOK B.\n  aside DIALS C.\n'),
-                      ("a find's word in an aside", 'somewhere else', 'topic PUMP\n  say A.\n  aside ROOK A NAIL.\n'),
-                      ('a proof in an aside', 'proof', 'topic PUMP\n  say The PROOF is here.\ntopic DONE\n  say A.\n  aside ROOK So that is PROOF.\n')):
+                      ("a find's word in an aside", 'somewhere else', 'topic PUMP\n  say A.\n  aside ROOK A NAIL.\n')):
         with tempfile.TemporaryDirectory() as td:
             root = made_up(td, base + body)
             try:

@@ -2,7 +2,8 @@
 ;
 ; Matching: a typed word hits a keyword if they are equal, or if both have 4+ letters and their
 ; first 4 agree (tools/make_dialogue.py stores each keyword as its first 4 letters + its length).
-; A topic either answers at once or needs a find: up to three needs codes, any one of them met is
+; A topic can have versions with a condition ('after'), which come first: the first that applies counts.
+; An answer can set a flag. A topic either answers at once or needs a find: up to three needs codes, any one of them met is
 ; enough. Until then the person brushes the question off and is "holding something back" (held bit),
 ; until it is asked again and answered (asked bit). Answers reveal keywords, which join the squad's
 ; Known list once.
@@ -20,62 +21,78 @@ talk_meet
         sta talk_wants
         rts
 
-; talk_ask: answer the word in input_buf/input_len
+; talk_greet: the first of the person's greetings that applies
+!zone talk_greet
+talk_greet
+        ldy #DLG_GREET
+        jsr dlg_ptr_src
+.next   ldy #0
+        jsr applies
+        bcs .this               ; (the last one always does)
+        lda zp_src
+        adc #GREET_SIZE
+        sta zp_src
+        bcc .next
+        inc zp_src+1
+        bne .next
+.this   ldy #2
+        lda (zp_src),y
+        sta txt_ptr
+        iny
+        lda (zp_src),y
+        sta txt_ptr+1
+        lda #COL_LGREY
+        sta bm_fg
+        jmp conv_lines
+
+; dlg_ptr_src: zp_src = the word at (dlg_ptr) + Y
+dlg_ptr_src
+        lda (dlg_ptr),y
+        sta zp_src
+        iny
+        lda (dlg_ptr),y
+        sta zp_src+1
+        rts
+
+; applies: C=1 if the condition at (zp_src) + Y does: two needs codes, none at all or one of them met.
+; Clobbers A, X, Y.
+!zone applies
+applies
+        lda (zp_src),y          ; (NEED_NONE is met)
+        jsr need_met
+        bcs .out
+        iny
+        lda (zp_src),y
+        cmp #NEED_NONE          ; but no second need is not a need met
+        beq .no
+        jmp need_met
+.no     clc
+.out    rts
+
+; talk_ask: answer the word in input_buf/input_len: the first topic with that keyword that applies
 !zone talk_ask
 talk_ask
         lda #NOBODY
         sta talk_wants
+        lda conf_mode
+        beq +
+        jmp conf_ask            ; confront.asm
++
         ldy #DLG_KEYS
         lda (dlg_ptr),y
-        sta zp_src
+        sta tr_key
         iny
         lda (dlg_ptr),y
-        sta zp_src+1
+        sta tr_key+1
         ldy #DLG_NKEYS
         lda (dlg_ptr),y
-        sta tr_n
-.key    lda tr_n
-        bne +
+        sta tr_keys
+.find   jsr key_find
+        bcs +
         ldy #DLG_UNKNOWN        ; no topic: "never heard of it"
         jmp .lines
-+       ldy #4                  ; keyword length
-        lda input_len
-        cmp #4
-        bcc .short
-        lda (zp_src),y          ; typed 4+: the keyword must be 4+ too, first 4 letters agree
-        cmp #4
-        bcc .next
-        ldy #3
-        bne .cmp
-.short  lda (zp_src),y          ; typed 1-3: same length, all letters agree
-        cmp input_len
-        bne .next
-        ldy input_len
-        dey
-.cmp    lda input_buf,y
-        cmp (zp_src),y
-        bne .next
-        dey
-        bpl .cmp
-        jmp .hit
-.next   lda zp_src
-        clc
-        adc #KEY_SIZE
-        sta zp_src
-        bcc +
-        inc zp_src+1
-+       dec tr_n
-        jmp .key
-
-.hit    ldy #5                  ; topic index -> zp_src = topics + index * TOPIC_SIZE
-        lda (zp_src),y
-        sta tr_t
-        ldy #DLG_TOPICS
-        lda (dlg_ptr),y
-        sta zp_src
-        iny
-        lda (dlg_ptr),y
-        sta zp_src+1
++       ldy #DLG_TOPICS         ; zp_src = topics + index * TOPIC_SIZE
+        jsr dlg_ptr_src
         ldx tr_t
         beq +
 -       lda zp_src
@@ -86,7 +103,10 @@ talk_ask
         inc zp_src+1
 ++      dex
         bne -
-+       jsr topic_open
++       ldy #TOPIC_AFTER        ; a version for later? The next one with this keyword, then
+        jsr applies
+        bcc .find
+        jsr topic_open
         bcs .answer
         ldy #TOPIC_HINT
         jsr talk_offer
@@ -101,7 +121,12 @@ talk_ask
         sta held,x
         jsr .print
         jmp talk_header
-.answer ldy #TOPIC_ASIDE
+.answer ldy #TOPIC_SET
+        lda (zp_src),y
+        cmp #$ff
+        beq +
+        jsr flag_set
++       ldy #TOPIC_ASIDE
         jsr talk_offer
         ldy #TOPIC_REVEAL       ; keep the reveal list; conv_lines doesn't touch zp_src, but be safe
         lda (zp_src),y
@@ -121,11 +146,15 @@ talk_ask
         jsr asked_bit
         ora asked,x
         sta asked,x
-        lda tr_bit              ; no longer held back
+-       lda tr_bit              ; no longer held back, nor are the versions behind this one
         eor #$ff
         and held,x
         sta held,x
-        jsr known_learn         ; keywords the answer reveals join the Known list
+        jsr key_find
+        bcc +
+        jsr asked_bit
+        jmp -
++       jsr known_learn         ; keywords the answer reveals join the Known list
         jsr talk_header
         jmp known_draw
 
@@ -137,6 +166,49 @@ talk_ask
 .print  lda #COL_LGREY
         sta bm_fg
         jmp conv_lines
+
+; key_find: the next keyword from tr_key on (tr_keys are left) that the typed word hits. C=1: tr_t = its topic.
+; Clobbers A, X, Y, zp_src.
+!zone key_find
+key_find
+        lda tr_keys
+        bne +
+        clc
+        rts
++       dec tr_keys
+        lda tr_key
+        sta zp_src
+        clc
+        adc #KEY_SIZE
+        sta tr_key
+        lda tr_key+1
+        sta zp_src+1
+        adc #0
+        sta tr_key+1
+        ldy #4                  ; keyword length
+        lda input_len
+        cmp #4
+        bcc .short
+        lda (zp_src),y          ; typed 4+: the keyword must be 4+ too, first 4 letters agree
+        cmp #4
+        bcc key_find
+        ldy #3
+        bne .cmp
+.short  lda (zp_src),y          ; typed 1-3: same length, all letters agree
+        cmp input_len
+        bne key_find
+        ldy input_len
+        dey
+.cmp    lda input_buf,y
+        cmp (zp_src),y
+        bne key_find
+        dey
+        bpl .cmp
+        ldy #5
+        lda (zp_src),y
+        sta tr_t
+        sec
+        rts
 
 ; known_learn: the word ids at tr_rev, up to $ff, join the Known list. Clobbers A, X, Y.
 !zone known_learn
@@ -351,3 +423,5 @@ member_bit !byte 1, 2, 4, 8, 16, 32, 64, 128
 tr_n    !byte 0
 tr_t    !byte 0
 tr_bit  !byte 0
+tr_key  !word 0                 ; where key_find goes on
+tr_keys !byte 0                 ; ... and how many are left

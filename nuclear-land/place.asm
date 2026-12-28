@@ -111,15 +111,6 @@ place_enter
         jsr state_save          ; state.asm
         pla
         jsr place_load
-        lda loc_map
-        sta zp_src
-        lda loc_map+1
-        sta zp_src+1
-        lda #<map_data
-        sta zp_dst
-        lda #>map_data
-        sta zp_dst+1
-        jsr map_unpack
         lda loc_place
         cmp talk_place
         beq +
@@ -128,10 +119,11 @@ place_enter
         stx talk_loaded
         inx
         stx talk_cached         ; ...and in the REU
+        stx face_cached
 +       jsr state_load
         lda #0
-        jsr room_enter
-        jsr spots_reapply
+        sta cur_room
+        jsr place_refresh       ; scene.asm: the map and the people
         ldx pe_x
         ldy pe_y
         cpx #$ff
@@ -141,7 +133,6 @@ place_enter
 +       stx leader_x
         sty leader_y
         jsr cam_set
-        jsr people_init
         jsr town_back
         lda loc_arrive
         ldx loc_arrive+1

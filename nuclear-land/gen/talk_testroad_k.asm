@@ -2,11 +2,20 @@
 * = $adc4
 dlg_k
         !word dlg_k_name, dlg_k_role
-        !byte 5, 5
-        !word dlg_k_greet, dlg_k_deflect, dlg_k_unknown, dlg_k_keys, dlg_k_topics
+        !byte 8, 8
+        !word dlg_k_greets, dlg_k_deflect, dlg_k_unknown, dlg_k_keys, dlg_k_topics, 0
 dlg_k_name   !byte 75, 69, 69, 80, 69, 82, 0
 dlg_k_role   !byte 82, 79, 65, 68, 32, 75, 69, 69, 80, 69, 82, 0
-dlg_k_greet
+dlg_k_greets
+        !byte 21, 255
+        !word dlg_k_greet0
+        !byte 255, 255
+        !word dlg_k_greet1
+dlg_k_greet0
+        !byte 84, 8, 1, 20, 39, 19, 32, 13, 25, 32, 18, 9, 2, 2, 15, 14, 32, 25, 15, 21, 39, 22, 5, 0
+        !byte 7, 15, 20, 32, 20, 8, 5, 18, 5, 46, 0
+        !byte 0
+dlg_k_greet1
         !byte 72, 1, 12, 20, 46, 32, 87, 8, 15, 32, 7, 15, 5, 19, 32, 20, 8, 5, 18, 5, 63, 0
         !byte 0
 dlg_k_deflect
@@ -19,19 +28,36 @@ dlg_k_keys
         !byte 20, 15, 12, 12, 4, 0
         !byte 20, 15, 23, 14, 4, 1
         !byte 18, 15, 1, 4, 4, 2
-        !byte 19, 20, 15, 18, 5, 3
-        !byte 6, 5, 22, 5, 5, 4
+        !byte 18, 15, 1, 4, 4, 3
+        !byte 19, 20, 15, 18, 5, 4
+        !byte 6, 5, 22, 5, 5, 5
+        !byte 7, 15, 19, 19, 6, 6
+        !byte 7, 15, 19, 19, 6, 7
 dlg_k_topics
         !byte 255, 255, 255
         !word dlg_k_t0_say, dlg_k_deflect, dlg_k_t0_rev, dlg_k_t0_aside, 0
         !byte 255, 255, 255
-        !word dlg_k_t1_say, dlg_k_deflect, dlg_k_t1_rev, 0, 0
-        !byte 20, 255, 255
-        !word dlg_k_t2_say, dlg_k_deflect, dlg_k_t2_rev, 0, dlg_k_t2_hint
         !byte 255, 255, 255
-        !word dlg_k_t3_say, dlg_k_deflect, dlg_k_t3_rev, dlg_k_t3_aside, 0
+        !word dlg_k_t1_say, dlg_k_deflect, dlg_k_t1_rev, 0, 0
+        !byte 255, 255, 255
+        !byte 255, 255, 255
+        !word dlg_k_t2_say, dlg_k_deflect, dlg_k_t2_rev, 0, 0
+        !byte 66, 255, 255
+        !byte 20, 255, 255
+        !word dlg_k_t3_say, dlg_k_deflect, dlg_k_t3_rev, 0, dlg_k_t3_hint
+        !byte 255, 255, 255
         !byte 255, 255, 255
         !word dlg_k_t4_say, dlg_k_deflect, dlg_k_t4_rev, dlg_k_t4_aside, 0
+        !byte 255, 255, 255
+        !byte 255, 255, 255
+        !word dlg_k_t5_say, dlg_k_deflect, dlg_k_t5_rev, dlg_k_t5_aside, 0
+        !byte 255, 255, 255
+        !byte 255, 255, 255
+        !word dlg_k_t6_say, dlg_k_deflect, dlg_k_t6_rev, 0, 0
+        !byte 21, 255, 2
+        !byte 255, 255, 255
+        !word dlg_k_t7_say, dlg_k_deflect, dlg_k_t7_rev, 0, 0
+        !byte 255, 255, 255
 dlg_k_t0_say
         !byte 84, 8, 5, 32, 84, 79, 76, 76, 32, 9, 19, 32, 15, 14, 5, 32, 20, 9, 14, 32, 15, 6, 0
         !byte 2, 5, 1, 14, 19, 46, 0
@@ -49,17 +75,22 @@ dlg_k_t1_say
         !byte 0
 dlg_k_t1_rev !byte 2, $ff
 dlg_k_t2_say
+        !byte 89, 15, 21, 32, 11, 14, 15, 23, 32, 1, 12, 12, 32, 73, 32, 11, 14, 15, 23, 0
+        !byte 1, 2, 15, 21, 20, 32, 9, 20, 46, 0
+        !byte 0
+dlg_k_t2_rev !byte $ff
+dlg_k_t3_say
         !byte 66, 5, 14, 20, 32, 14, 1, 9, 12, 19, 44, 32, 1, 12, 12, 32, 1, 12, 15, 14, 7, 0
         !byte 9, 20, 46, 32, 77, 9, 14, 4, 32, 25, 15, 21, 18, 32, 6, 5, 5, 20, 46, 0
         !byte 0
-dlg_k_t2_rev !byte $ff
-dlg_k_t2_hint !byte 0
+dlg_k_t3_rev !byte $ff
+dlg_k_t3_hint !byte 0
         !byte 86, 5, 19, 14, 1, 58, 32, 83, 15, 13, 5, 20, 8, 9, 14, 7, 32, 9, 19, 0
         !byte 19, 20, 21, 3, 11, 32, 9, 14, 32, 20, 8, 1, 20, 32, 2, 1, 18, 18, 5, 12, 46, 0
         !byte 77, 1, 18, 5, 14, 32, 19, 8, 15, 21, 12, 4, 32, 12, 15, 15, 11, 46, 0
         !byte 0
         !byte $ff
-dlg_k_t3_say
+dlg_k_t4_say
         !byte 73, 20, 32, 23, 1, 19, 32, 1, 32, 14, 9, 7, 8, 20, 32, 12, 9, 11, 5, 32, 1, 14, 25, 0
         !byte 15, 20, 8, 5, 18, 32, 14, 9, 7, 8, 20, 44, 32, 15, 14, 12, 25, 0
         !byte 12, 15, 14, 7, 5, 18, 46, 32, 84, 8, 5, 32, 23, 9, 14, 4, 32, 3, 1, 13, 5, 0
@@ -71,20 +102,31 @@ dlg_k_t3_say
         !byte 14, 5, 22, 5, 18, 32, 7, 9, 22, 5, 19, 32, 2, 1, 3, 11, 32, 1, 0
         !byte 19, 21, 16, 16, 5, 18, 46, 0
         !byte 0
-dlg_k_t3_rev !byte $ff
-dlg_k_t3_aside !byte 1
+dlg_k_t4_rev !byte $ff
+dlg_k_t4_aside !byte 1
         !byte 68, 9, 1, 12, 19, 58, 32, 73, 32, 23, 15, 21, 12, 4, 32, 8, 1, 22, 5, 32, 7, 15, 14, 5, 0
         !byte 6, 15, 18, 32, 20, 8, 5, 32, 12, 1, 13, 16, 46, 32, 84, 8, 5, 14, 32, 20, 8, 5, 0
         !byte 19, 21, 16, 16, 5, 18, 46, 32, 65, 32, 8, 1, 20, 32, 9, 19, 32, 15, 14, 12, 25, 32, 1, 0
         !byte 8, 1, 20, 46, 0
         !byte 0
         !byte $ff
-dlg_k_t4_say
+dlg_k_t5_say
         !byte 73, 20, 32, 3, 15, 13, 5, 19, 32, 1, 14, 4, 32, 7, 15, 5, 19, 46, 0
         !byte 0
-dlg_k_t4_rev !byte $ff
-dlg_k_t4_aside !byte 2
+dlg_k_t5_rev !byte $ff
+dlg_k_t5_aside !byte 2
         !byte 77, 1, 18, 5, 14, 58, 32, 84, 8, 5, 14, 32, 4, 18, 9, 14, 11, 32, 13, 15, 18, 5, 0
         !byte 23, 1, 20, 5, 18, 46, 0
         !byte 0
         !byte $ff
+dlg_k_t6_say
+        !byte 84, 8, 5, 32, 18, 9, 2, 2, 15, 14, 32, 13, 1, 18, 11, 19, 32, 1, 0
+        !byte 7, 18, 1, 22, 5, 46, 32, 78, 15, 2, 15, 4, 25, 32, 1, 19, 11, 19, 0
+        !byte 23, 8, 15, 19, 5, 46, 0
+        !byte 0
+dlg_k_t6_rev !byte $ff
+dlg_k_t7_say
+        !byte 78, 15, 20, 8, 9, 14, 7, 32, 5, 22, 5, 18, 32, 8, 1, 16, 16, 5, 14, 19, 32, 15, 14, 0
+        !byte 20, 8, 9, 19, 32, 18, 15, 1, 4, 46, 0
+        !byte 0
+dlg_k_t7_rev !byte $ff

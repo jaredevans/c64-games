@@ -1,5 +1,5 @@
 """No location on the disk has a dead end (tools/solve_place.py): from what the squad knows on arriving, every
-topic can be answered, every skill spot used, everybody reached and the good ending got. And the solver
+topic can be answered, every skill spot used, everybody reached and the ending reached. And the solver
 notices when that isn't so: broken copies, each blamed on the right thing. Locations are
 played together, since a word all of them share can be found in one and needed in another."""
 import shutil
@@ -31,12 +31,12 @@ def copy(td, changes):
     return root
 
 
-def broken(why, culprits, *changes, names=('cinderhill',)):
+def broken(why, culprits, *changes, names=('cinderhill',), solve=solve_place.solve):
     """With these changes the locations can't be solved, and the solver names the culprits."""
     with tempfile.TemporaryDirectory() as td:
         root = copy(td, changes)
         try:
-            solve_place.solve(names, root)
+            solve(names, root)
         except solve_place.Unsolvable as e:
             check(all(c in str(e) for c in culprits), f'{why}: {e}')
         else:
@@ -48,19 +48,18 @@ def main():
     check(len(steps) > 0, f"{' '.join(make_place.place_list())}: solved in {len(steps)} finds")
     steps = solve_place.solve(['cinderhill'])
     text = '\n'.join(steps)
-    for want in ('-> CARTS', '-> BARRELS', '-> TRACKS', '-> TAPPED', 'VOSS: CORWIN', 'the good ending'):
+    for want in ('-> CARTS', '-> BARRELS', '-> TRACKS', '-> TAPPED', 'VOSS: CORWIN', 'VOSS: COME -> flag COMING', 'the confrontation -> flag ENDED', 'the ending'):
         check(want in text, f'cinderhill: {next(s for s in steps if want in s) if want in text else want}')
     check('DIALS find GAUGE -> GAUGE' in steps, 'finds are among them')
     order = [next(i for i, s in enumerate(steps) if w in s) for w in ('VESNA', 'HATCH_OPEN', 'VOSS: NAME')]
     check(order == sorted(order), 'the gate comes before the hatch, and the hatch before Voss')
 
     place, pip = 'places/cinderhill.txt', 'dialogue/cinderhill/pip.txt'
-    broken('TRACKS needs what only the answer it opens reveals', ['ROOK beside RUTS_H', 'BRANDT: VOSS'],
+    broken('TRACKS needs what only the answer it opens reveals', ['ROOK beside RUTS_H', 'BRANDT: RUTS'],
            (place, 'use ROOK beside RUTS_H RUTS_V', 'use ROOK beside RUTS_H RUTS_V needs CIRCLE'),
-           ('dialogue/cinderhill/brandt.txt', 'topic VOSS\n', 'topic VOSS\n'),
-           ('dialogue/cinderhill/brandt.txt', 'needs TRACKS LOGBOOK\n  say ', 'needs TRACKS\n  say CIRCLE. '))
+           ('dialogue/cinderhill/brandt.txt', 'topic GATE\n', 'topic RUTS\n  needs TRACKS\n  hint Look.\n  say CIRCLE.\ntopic GATE\n'))
     broken("nobody treats Jory", ['TREATED', 'JORY'],
-           (place, "use MAREN person j once\n  set TREATED\n  say maren treats jory's fever.\n", ''))
+           (place, "use MAREN person j once\n  set TREATED\n  say maren treats jory's fever.\n", ''), (place, ' until flag TREATED once', ''), (place, '27 42 after flag TREATED', '27 42'))
     broken('nobody says HATCH', ['HATCH'], (pip, 'HATCH', 'hatch'))
     broken('the gate stays shut', ['DIALS beside HATCH', 'VOSS'],
            (place, '  open GATE\n', ''))
@@ -70,6 +69,38 @@ def main():
     broken('nobody can shift the grate', ['VOSS (nobody'], (place, '  become TUNNEL\n', ''), (place, 'way CELLAR 19 4 to TUNNELS 3 9\n  say the squad crawls in behind the pipes.\n', ''))
     broken('no stairs up from the cellar', ['CELLAR 9 4', 'no way back'],
            (place, 'way CELLAR 8 4 to 35 4\n  say the squad climbs back up into the yard.\n', ''))
+
+    # scenes: everybody and everything has to be in reach in each of them
+    scene = 'scene after flag READS\n  say x\n  %s\nuse ROOK beside RUTS_H'
+    broken('a scene that walls Odalys in', ['scene after flag READS', 'ODALYS'],
+           (place, 'use ROOK beside RUTS_H', scene % '\n  '.join(f'tile {x} {y} BARREL' for x, y in ((54, 16), (56, 16), (55, 15), (55, 17)))))
+    broken('a scene that shuts the yard', ['VOSS (nobody can get there)'],
+           (place, 'use ROOK beside RUTS_H', scene % 'tile 31 12 BARREL\n  tile 32 12 BARREL\n  tile 33 12 BARREL'))
+
+    # fetching Voss at the first chance, with almost nothing found
+    everything = solve_place.solve(['cinderhill'])
+    check(everything[-1].endswith('the ending'), 'the story can be finished')
+    early = solve_place.solve(['cinderhill'], early='COMING')
+    up = next(i for i, s in enumerate(early) if s.endswith('flag COMING'))
+    lost = {s.split(' -> ')[0] for s in everything} - {s.split(' -> ')[0] for s in early}
+    check(lost and all(s.startswith('MAYOR CORWIN: ') for s in lost), f'fetching Voss first ({up + 1} steps) only costs {len(lost)} answers of the mayor himself' +
+          ''.join(f'; {s}' for s in lost if not s.startswith('MAYOR CORWIN: ')))
+    check(early[-1].endswith('the ending') and up < 15, 'and the story can still be finished, with everybody who can speak up')
+
+    check(any('COMING' in s for s in solve_place.solve_all(['cinderhill'])), 'the command line tries both')
+    # a word only the mayor's ordinary talk has: fine if he is asked first, a dead end for a squad in a hurry
+    smith = (('dialogue/cinderhill/corwin.txt', 'say Dear Hesper.', 'say Ask the SMITH.'), ('dialogue/cinderhill/confront.txt', '  by LEDGER\n', '  by SMITH\n'))
+    with tempfile.TemporaryDirectory() as td:
+        check(solve_place.solve(['cinderhill'], copy(td, smith))[-1].endswith('the ending'), 'a denial that falls to something the mayor says himself: solved, if he is asked first')
+    broken('but not by the command line', ['denial 3 (needs SMITH)', 'straight for flag COMING'], *smith, solve=solve_place.solve_all)
+
+    # a confrontation: every denial can be answered
+    steps = solve_place.solve(['testroad'])
+    text = 'KEEPER: the confrontation -> flag GONE'
+    check(text in steps and steps.index(text) > steps.index('KEEPER: ROAD'), 'the keeper is confronted after everything he has to say')
+    broken('a denial nobody can answer', ['the confrontation: denial 2 (needs NAIL)'], 
+           ('places/testroad.txt', 'find NAIL at 31 18 by MAREN', 'find NAIL in LOFT at 19 8'),
+           ('places/testroad.txt', 'way SHED 23 11 to LOFT 22 11\n  say the squad climbs into the loft.\n', ''), names=('testroad',))
 
     # a step onto a doorway goes straight through: nobody can do anything from there
     secret = (place, 'find BOLT', 'find SECRET in TUNNELS at 2 8\n  say a secret.\nfind BOLT')
@@ -87,7 +118,7 @@ def main():
     # two locations: Pip's ROAD needs CINDERHILL, a shared word that only the keeper of the test road says
     both = ('cinderhill', 'testroad')
     there = (place, 'known REACTOR VOSS\n', 'known REACTOR VOSS\nexit 31 24 31 24 testroad 29 18\n')
-    road = (pip, 'topic GHOST', 'topic ROAD\n  needs CINDERHILL\n  hint Look.\n  say You came by the road, then.\ntopic GHOST')
+    road = (pip, 'topic GHOST\n', 'topic ROAD\n  needs CINDERHILL\n  hint Look.\n  say You came by the road, then.\ntopic GHOST\n')
     with tempfile.TemporaryDirectory() as td:
         steps = solve_place.solve(both, copy(td, (there, road)))
         said, used = 'testroad: KEEPER: TOWN -> CINDERHILL', 'cinderhill: PIP: ROAD'
