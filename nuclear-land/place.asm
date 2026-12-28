@@ -6,15 +6,7 @@
 !zone place_load
 place_load
         sta pl_place
-.try    lda #>TALK_TEXT
-        jsr clear_screen
-        lda #<(TALK_TEXT + ROW_LOADING*40 + 15)
-        ldx #>(TALK_TEXT + ROW_LOADING*40 + 15)
-        jsr text_at
-        lda #<txt_loading
-        ldx #>txt_loading
-        jsr text_put
-        jsr loading_on
+.try    jsr loading_text
         ldx #PLACE_FILE_LEN-1
 -       lda place_file,x
         sta disk_name,x
@@ -94,6 +86,18 @@ LOADFAIL_FIRST = 1
         cmp #0
         beq .key
         jmp .try
+
+; loading_text: "loading..." on the text screen
+loading_text
+        lda #>TALK_TEXT
+        jsr clear_screen
+        lda #<(TALK_TEXT + ROW_LOADING*40 + 15)
+        ldx #>(TALK_TEXT + ROW_LOADING*40 + 15)
+        jsr text_at
+        lda #<txt_loading
+        ldx #>txt_loading
+        jsr text_put
+        jmp loading_on
 
 ; place_enter: load place A and put the squad on its cell (X, Y), or on its start cell if X = $ff: the
 ; townspeople, the camera, both screens and the message. Leaves the display off and IRQs disabled:

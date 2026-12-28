@@ -32,7 +32,8 @@ def main():
     # 218) start/end a few pixels earlier or later depending on where the main loop is when the raster
     # IRQ fires (an M1 trait that differs between builds), so they are not compared here
     vice.check(same(24, 160), 'map band, leader and townspeople as before')
-    vice.check(same(168, 184), 'names and health bars as before')
+    vice.check(same(167, 184), 'the white line, names and health bars as before')
+    vice.check(all(nearest_index(shot.getpixel((x0 + x, y0 + 167))) == 1 for x in range(320)), 'the line is white')
     cyan = sum(1 for y in range(23, 160) for x in range(320) if nearest_index(shot.getpixel((x0 + x, y0 + y))) == CYAN)
     vice.check(cyan >= 40, f'Hesper drawn again ({cyan} cyan px)')
 

@@ -9,7 +9,7 @@ import vice  # noqa: E402
 from c64render import nearest_index, set_palette  # noqa: E402
 
 LRED, GREEN = 10, 5
-BLACK_ROWS = list(range(8, 23)) + list(range(160, 168))
+BLACK_ROWS = list(range(8, 23)) + list(range(160, 167))
 
 
 def main():

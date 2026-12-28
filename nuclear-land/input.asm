@@ -64,8 +64,8 @@ input_read
         sta act_pending
 +       rts
 
-; decode_action: kb_row1/2/3/7 -> A = ACT_LEAD0..3, ACT_TALK, ACT_USE or ACT_NONE.
-; Pure. Priority 1 > 2 > 3 > 4 > T > U.
+; decode_action: kb_row1/2/3/7 -> A = ACT_LEAD0..3, ACT_TALK, ACT_USE, ACT_SAVE or ACT_NONE.
+; Pure. Priority 1 > 2 > 3 > 4 > T > U > S.
 decode_action
         lda kb_row7
         and #%00000001
@@ -85,6 +85,9 @@ decode_action
         lda kb_row3
         and #%01000000
         beq .au
+        lda kb_row1
+        and #%00100000
+        beq .as
         lda #ACT_NONE
         rts
 .a1     lda #ACT_LEAD0
@@ -98,6 +101,8 @@ decode_action
 .at     lda #ACT_TALK
         rts
 .au     lda #ACT_USE
+        rts
+.as     lda #ACT_SAVE
         rts
 
 ; decode_keys: kb_row0/1/4/5/6 + cur_dir (last frame's result) -> A = DIR_* or DIR_NONE.
@@ -192,9 +197,10 @@ K1_3     = $fe                  ; row 1 bit 0
 K1_4     = $f7                  ; row 1 bit 3
 K2_T     = $bf                  ; row 2 bit 6
 K3_U     = $bf                  ; row 3 bit 6
+K1_S     = $df                  ; row 1 bit 5
 K1_3LSH  = $7e                  ; 3 + LSHIFT
 
-ACTTEST_N = 12
+ACTTEST_N = 15
 ; acttest: one 8-byte entry per case (rows 0-7, active low); order matches tests/test_decode_keys.py
 !macro act8 .r0, .r1, .r2, .r3, .r4, .r5, .r6, .r7 { !byte .r0, .r1, .r2, .r3, .r4, .r5, .r6, .r7 }
 
@@ -321,6 +327,9 @@ acttest_cases
         +act8 K_NONE, K_NONE, K_NONE, K3_U,   K_NONE, K5_L,   K_NONE, K_NONE   ; L+U
         +act8 K_NONE, K1_LSH, K_NONE, K_NONE, K_NONE, K_NONE, K_NONE, K_NONE   ; LSHIFT alone
         +act8 K0_CRSRD, K1_3LSH, K_NONE, K_NONE, K_NONE, K_NONE, K_NONE, K_NONE ; 3+LSHIFT+CRSR-down
+        +act8 K_NONE, K1_S,   K_NONE, K_NONE, K_NONE, K_NONE, K_NONE, K_NONE   ; S
+        +act8 K_NONE, K1_S,   K_NONE, K3_U,   K_NONE, K_NONE, K_NONE, K_NONE   ; S+U
+        +act8 K_NONE, K1_S,   K_NONE, K_NONE, K4_J,   K_NONE, K_NONE, K_NONE   ; J+S
 acttest_act
         !fill ACTTEST_N, $ee
 acttest_dir
@@ -950,6 +959,30 @@ walk_script
         +press 2, 1, K1_3
         +idle 4
         +use
+}
+!if AUTOWALK = 87 {             ; tests/test_save.py: Dials leads, S, a step to the right
+        +idle 4
+        +press 2, 7, K7_2
+        +idle 4
+        +press 2, 1, K1_S
+        +idle 4
+        +steps 1, K_NONE, K5_L
+}
+!if AUTOWALK = 88 {             ; ... to the test road, S
+        +idle 4
+        +steps 1, K4_J, K_NONE
+        +idle 4
+        +press 2, 1, K1_S
+}
+!if AUTOWALK = 89 {             ; ... Dials leads, S, Maren leads, S
+        +idle 4
+        +press 2, 7, K7_2
+        +idle 4
+        +press 2, 1, K1_S
+        +idle 4
+        +press 2, 1, K1_3
+        +idle 4
+        +press 2, 1, K1_S
 }
 !if AUTOWALK >= 50 and AUTOWALK <= 52 { ; tests/test_travel.py (TYPESCRIPT 15)
         +to_brandt

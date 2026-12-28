@@ -18,13 +18,13 @@ CASES = [('none', NONE), ('CRSR-down', DOWN), ('LSHIFT+CRSR-down', UP), ('RSHIFT
          ('CRSR-down+CRSR-right (no shift)', DOWN), ('K, prev UP (prev ignored)', DOWN)]
 
 
-LEAD0, LEAD1, LEAD2, LEAD3, TALK, USE = range(6)
+LEAD0, LEAD1, LEAD2, LEAD3, TALK, USE, SAVE = range(7)
 # (case, expected action, expected direction) in the order of the ACTTEST table in input.asm.
-# Keys 1/2 = row 7 bits 0/3, 3/4 = row 1 bits 0/3, T = row 2 bit 6, U = row 3 bit 6.
+# Keys 1/2 = row 7 bits 0/3, 3/4 = row 1 bits 0/3, T = row 2 bit 6, U = row 3 bit 6, S = row 1 bit 5.
 ACT_CASES = [('none', NONE, NONE), ('1', LEAD0, NONE), ('2', LEAD1, NONE), ('3', LEAD2, NONE),
              ('4', LEAD3, NONE), ('T', TALK, NONE), ('U', USE, NONE), ('1+T', LEAD0, NONE),
              ('T+U', TALK, NONE), ('L+U', USE, RIGHT), ('LSHIFT alone', NONE, NONE),
-             ('3+LSHIFT+CRSR-down', LEAD2, UP)]
+             ('3+LSHIFT+CRSR-down', LEAD2, UP), ('S', SAVE, NONE), ('S+U', USE, NONE), ('J+S', SAVE, LEFT)]
 
 
 def main():

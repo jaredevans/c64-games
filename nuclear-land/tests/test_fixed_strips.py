@@ -36,6 +36,7 @@ def main():
         return shot.crop((x0, y0 + 218 - 51, x0 + 320, y0 + 219 - 51)).tobytes()
     with ThreadPoolExecutor(4) as pool:
         lines = list(pool.map(seam, range(24)))
+    vice.check(set(lines[0]) == {255} or min(lines[0]) > 200, 'the line between map and HUD is white')
     vice.check(len(set(lines)) == 1, f'the line between map and HUD is the same in 24 frames ({len(set(lines))} kinds)')
 
 
