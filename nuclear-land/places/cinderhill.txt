@@ -52,6 +52,7 @@ way STOREHOUSE 28 13 to 43 41
 ; the gate to the reactor yard
 use VESNA person b
   open GATE
+  set INSIDE
   say vesna talks brandt into opening up.
   again the gate stands open.
 ; the coolant valve behind the dome

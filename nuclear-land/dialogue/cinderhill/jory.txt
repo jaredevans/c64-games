@@ -6,6 +6,8 @@ person j
 name JORY
 role PUMP WORKER
 greet Jory lies on a cot, shivering, and turns to face the wall.
+greeting after flag TREATED
+  say Jory is thin and pale, but the shivering has stopped. A nod, and almost a smile.
 deflect Jory only coughs and pulls the blanket up.
 unknown Jory says nothing.
 needs flag TREATED

@@ -9,7 +9,8 @@ words that mean the same in every location (see `places/README.md`).
 
 Each file is one person, in the same format as `dialogue/cinderhill/hesper.txt`:
 
-- `greet` is the opening line.
+- `greet` is the opening line. `greeting after WORD` is another one, for when that word is on the squad's Known
+  list: the first in the file that applies is used, and `greet` if none does.
 - `unknown` is the reply to a word the person knows nothing about.
 - Each `topic` lists a keyword and any aliases. `say` under it is the answer. Most topics have
   nothing else: ask, and you're told.
@@ -18,11 +19,17 @@ Each file is one person, in the same format as `dialogue/cinderhill/hesper.txt`:
   the squad has done instead. `needs` before the first topic counts for all of them.
 - `else` is what the person says to a secret until then. Without one they say their `deflect` line.
   After being asked, the header shows `holding something back` until the secret is out.
+- `topic CARTS after WORD` is another version of a topic. It stands before the ordinary one, and the first version
+  that applies is the answer. Until then it doesn't exist: nobody is `holding something back`. That's how
+  Corwin's lies work: he has a smooth answer for everything, and another one once the squad has seen the truth.
+  `after` takes one or two words, any one is enough, or `after flag NAME`. A version has to teach the
+  words and set the flags of the one it replaces (the tool checks it), so that nothing is lost for good.
+- `set NAME` sets a flag when the answer is given: something has been agreed on, or told.
 - `hint` is what Vesna can say after that brush-off, if the player presses `1`. Every secret has one: it says
   where to look or whom to send, and teaches no word. `hint` before the first topic goes with a `needs` there.
 - `aside ROOK ...` is what a squad member can add to an answer, once the player presses their number.
   One per topic. The game prints the name in front. An aside may teach a word in CAPITALS, but not a find's and
-  not one of the ending's proofs. In Cinderhill each person has two asides, by different members.
+  not one of the ending's proofs. In Cinderhill each person has two asides, by different members, and Corwin one more in each other version of his answers.
 
 An `else` line behind `; spare:` isn't used.
 
@@ -37,13 +44,13 @@ The new topics answer words the squad learns from other people.
 
 | Who | Where | What they give up |
 |---|---|---|
-| Hesper | pump house | VOSS: his house on Market Row stands open. TANKS, once Dials has read the GAUGE on the pump: the tanks drain too fast, which points to CORWIN and the CARAVAN. LEDGER, once Dials has found it: forty barrels a week is the missing water |
-| Brandt | reactor gate | VOSS, once the squad has found the TRACKS or the LOGBOOK: Voss went into the compound that night and the Keepers sealed it. Also names PIP, who climbs the back fence |
+| Hesper | pump house | CARTS, once Jory has told about them: the numbers for those three nights (READS). VOSS: his house on Market Row stands open. TANKS, once Dials has read the GAUGE on the pump: the tanks drain too fast, which points to CORWIN and the CARAVAN. LEDGER, once Dials has found it: forty barrels a week is the missing water |
+| Brandt | reactor gate | VOSS, once the squad has found the TRACKS or the LOGBOOK: Voss went into the compound that night and the Keepers sealed it. Also names PIP, who climbs the back fence. RUNOFF, once Maren has found it: Tamsin has a point |
 | Tamsin | greenhouse | REACTOR: the runoff kills the plants. VOSS, once Maren has looked at the RUNOFF or somebody has found the LOGBOOK: there are LIGHTS in the reactor at night |
 | Jory | west-edge shack | Only after Maren's treatment: the mayor's men filling tanker CARTS at the COOLANT VALVE |
 | Odalys | caravan camp | WATER, once Vesna has seen the STAMP on the drums or Rook has found the dog BISCUIT, or Maren knows what is in the DRUMS: it's bought by the barrel from the back of the reactor, so BARRELS. Asked about the barrels, Odalys adds that they're stamped with the town hall's mark |
 | Pip | Market Row | JOB gives the GHOST. GHOST gives the HATCH behind the dome, once somebody has found the lost BOLT. Also names JORY and ODALYS |
-| Corwin | town hall | Answers everything warmly and lies. Blames OUTSIDERS. Shown the LEDGER, says it's grain. Never confesses |
+| Corwin | town hall | Answers everything warmly and lies. Blames OUTSIDERS. Changes his story about TANKS, TRACKS, BARRELS, TAPPED, CARTS, VOSS and the LEDGER once the squad has seen the truth. Never confesses |
 | Voss | under the dome | The tapped coolant line, and names Corwin. PROOF says what the town would need |
 
 Nobody in town knows where Voss is, and no line may say so outright.

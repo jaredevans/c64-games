@@ -58,7 +58,7 @@ def main():
     got = [(s['member'], s['how'], s['what'], s['needs'], s['once'], s['learn'], s['set'], s['cells'], s['say'], s['again'])
            for s in p['spots']]
     want = [
-        ('VESNA', 'person', ['b'], [], False, None, None,
+        ('VESNA', 'person', ['b'], [], False, None, 'INSIDE',
          [(31, 13, t['ROAD']), (32, 13, t['ROAD_LANE_V']), (33, 13, t['ROAD'])],
          'vesna talks brandt into opening up.', 'the gate stands open.'),
         ('DIALS', 'beside', ['VALVE'], [], False, 'TAPPED', None, [], 'dials: someone tapped the coolant line!', None),
@@ -83,7 +83,7 @@ def main():
     check(kw[:3] == ['NAME', 'JOB', 'CINDERHILL'] and len(kw) == 16 + 35 and kw[16:18] == ['REACTOR', 'VOSS'],
           'shared words have ids 0-15, Cinderhill\'s own 16 and up')
     check([kw[i] for i in p['known_ids']] == ['NAME', 'JOB', 'REACTOR', 'VOSS'], 'known on arrival: NAME JOB REACTOR VOSS')
-    check(p['flags'] == ['TREATED', 'OPENED'], 'two named flags')
+    check(p['flags'] == ['INSIDE', 'TREATED', 'OPENED', 'READS', 'NIGHT'], 'the flags that spots and answers set')
     e = p['ending']
     check((e['who'], e['topic'], e['proofs'], e['need']) == ('v', 'CORWIN', ['CARTS', 'BARRELS', 'TRACKS', 'TAPPED', 'DRUMS', 'LEDGER'], 2), 'the ending')
     check([c['letter'] for c in p['cast']] == list('hbtjopcv') and p['cast'][7]['tiles'] == ['VOSS_BODY', 'VOSS_HEAD'], 'the cast')

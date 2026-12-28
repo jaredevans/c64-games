@@ -102,6 +102,38 @@ def main():
             made = make_place.load('bad', made_up(td, BASE + body))
             check('PUMP' in made['people']['h']['topics'], f'accepted: {ok}')
 
+    # Corwin's story slips once the squad has seen the truth, and never sounds like a secret
+    def ids(*words):
+        return [d['keywords'].index(w) for w in words]
+    versions = [t for t in d['people']['c']['topics'].values() if t['after'] and not t['after'][0].startswith('flag ')]
+    for v in versions:
+        lie = Talk('c').ask(v['keys'][0])
+        changed = [Talk('c', known=ids(w)) for w in v['after']]
+        check(all(c.ask(k) == v['say'] != lie and c.wants() == v['aside']['member'] for c in changed for k in v['keys']),
+              f"the mayor on {v['keys'][0]}: another story after {' or '.join(v['after'])}, and {v['aside']['member']} notices")
+    check([v['keys'][0] for v in versions] == ['TANKS', 'TRACKS', 'BARRELS', 'TAPPED', 'CARTS', 'VOSS', 'LEDGER'], 'seven of his lies slip')
+    c = Talk('c')
+    for t in c.p['topics'].values():
+        for k in t['keys']:
+            c.ask(k)
+    check(not c.holding_back(), 'Corwin never shows "holding something back"')
+
+    # errands: what one person says, told to another
+    t = Talk('h')
+    t.ask('CARTS')
+    check(not t.flags, 'CARTS is only a word until Jory has told')
+    t = Talk('h', known=ids('CARTS'))
+    check("I'll read them" in ' '.join(t.ask('CARTS')) and t.flags == {'READS'}, 'told what Jory saw, Hesper will read out the numbers')
+    check('Tamsin has a point.' in ' '.join(Talk('b', known=ids('RUNOFF')).ask('RUNOFF')) and
+          'point' not in ' '.join(Talk('b').ask('RUNOFF')), 'told about the runoff, the Warden admits it')
+    t = Talk('b', known=ids('TRACKS'))
+    t.ask('VOSS')
+    check(t.flags == {'NIGHT'}, 'the night at the gate counts later')
+    for letter, known, flags in (('c', ['LEDGER'], ()), ('h', ['GAUGE'], ()), ('b', [], ('INSIDE',)), ('t', ['RUNOFF'], ()),
+                                 ('j', [], ('TREATED',)), ('o', ['BISCUIT'], ()), ('p', ['BOLT'], ())):
+        check(Talk(letter, known=ids(*known), flags=flags).enter() != Talk(letter).enter() == d['people'][letter]['greet'],
+              f"{d['people'][letter]['name']} greets the squad differently after {' '.join([*known, *flags])}")
+
     # the squad speaks up: an aside after an answer, Vesna's hint after a brush-off
     with tempfile.TemporaryDirectory() as td:
         root = made_up(td, BASE + 'topic PUMP\n  say It pumps.\n  aside ROOK Ask about the BUCKET, and count to ten first.\n'

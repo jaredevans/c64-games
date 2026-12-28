@@ -4,9 +4,17 @@ person h
 name HESPER
 role WATER-KEEPER
 greet Hesper eyes you over the pump handle and says nothing.
+greeting after GAUGE
+  say Hesper sees you looking at the gauge, and waits.
 deflect Why would I tell you?
 unknown Never heard of it.
 
+; other answers, once something is known or has happened: the first that applies counts
+topic CARTS after CARTS
+  set READS
+  say Jory saw that? Three nights? Then I have the numbers for all three. If this ever comes out, I'll read them to the whole town.
+
+; what everybody hears
 topic NAME
   say Hesper. I keep the WATER for this town. You can stop staring.
 topic JOB,WORK

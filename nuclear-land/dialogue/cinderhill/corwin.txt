@@ -5,9 +5,35 @@ person c
 name CORWIN
 role MAYOR OF CINDERHILL
 greet The mayor comes down the town hall steps with open arms. Friends! Welcome to Cinderhill!
+greeting after LEDGER
+  say The mayor's smile stops short of his eyes. Friends. Back so soon?
 deflect Ha! Another time, friend.
 unknown I'm afraid I can't help you there, friend.
 
+; other answers, once something is known or has happened: the first that applies counts
+topic TANKS after GAUGE
+  say Chalk marks? Hesper is tired, friend. Tired people count things twice.
+  aside DIALS Chalk doesn't get tired.
+topic TRACKS after DRUMS
+  say To my storehouse? Well, of course. That's where the grain goes. You haven't been inside, have you?
+  aside ROOK He's sweating, and it isn't hot.
+topic BARRELS,DRUMS after STAMP DRUMS
+  say Our mark? Old drums get about, friend. Somebody must have sold them on.
+  aside VESNA He didn't ask where we saw them.
+topic TAPPED after TAPPED
+  say A tap, on the coolant line? Shocking. OUTSIDERS, for certain. I'll have my own men look into it.
+  aside DIALS His own men. They'll know just where to look.
+topic CARTS after CARTS
+  say Carts at night? Who says so, Jory? Poor Jory. A fever shows you all sorts of things.
+  aside VESNA We never said who told us.
+topic VOSS after LOGBOOK
+  say His logbook? Sad reading, I'm sure. The poor man was seeing things by the end.
+  aside MAREN He never asked us what it says.
+topic LEDGER after LEDGER
+  say Where did you get that? That desk is locked. It's grain, friend. Forty barrels of grain.
+  aside DIALS Grain by the barrel. Who counts grain in barrels?
+
+; what everybody hears
 topic NAME
   say Silas Corwin, mayor of Cinderhill these twelve years. Anything you need, you come to me.
 topic JOB,WORK
@@ -59,7 +85,4 @@ topic HATCH
 
 ; what the squad finds
 topic LEDGER
-  needs LEDGER
-  say Where did you get that? That desk is locked. It's grain, friend. Forty barrels of grain.
-  else The town's books are in good order, friend.
-  hint That was quick. I'd like a look at his desk.
+  say The town's books are in good order, friend.

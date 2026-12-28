@@ -13,7 +13,7 @@ LOCKS = {('h', 'TANKS'): ['GAUGE'], ('h', 'GAUGE'): ['GAUGE'], ('b', 'VOSS'): ['
          **{('o', t): ['STAMP', 'BISCUIT', 'DRUMS'] for t in ('WATER', 'BARRELS', 'COOLANT')},
          ('o', 'STAMP'): ['STAMP'], ('o', 'BISCUIT'): ['BISCUIT'],
          **{('p', t): ['BOLT'] for t in ('GHOST', 'HATCH', 'BOLT')},
-         ('b', 'LOGBOOK'): ['LOGBOOK'], ('t', 'LOGBOOK'): ['LOGBOOK'], ('h', 'LEDGER'): ['LEDGER'], ('c', 'LEDGER'): ['LEDGER']}
+         ('b', 'LOGBOOK'): ['LOGBOOK'], ('t', 'LOGBOOK'): ['LOGBOOK'], ('h', 'LEDGER'): ['LEDGER']}
 OPENS = {'GAUGE': [], 'RUNOFF': ['LIGHTS'], 'STAMP': ['BARRELS'], 'BISCUIT': ['BARRELS'], 'DRUMS': ['BARRELS'],
          'LOGBOOK': ['LIGHTS'], 'LEDGER': [], 'KNOCK': [], 'BOLT': ['HATCH'], 'TREATED': ['CARTS']}
 CLUES = ['HATCH', 'BARRELS', 'LIGHTS', 'CARTS']
@@ -28,7 +28,7 @@ def everything(found=(), flags=()):
         for letter in 'hbtjopc':
             t = Talk(letter, known, flags)
             for topic in t.p['order']:
-                t.ask(topic)
+                t.ask(topic.split()[0])
                 if t.wants():
                     t.press(t.wants())
             known = t.known
@@ -49,8 +49,8 @@ def main():
         now = everything([what] if what != 'TREATED' else [], ('TREATED',) if what == 'TREATED' else ())
         check([w for w in CLUES if w in now] == opens, f'{what}: {" ".join(opens) or "no clue word of its own"}')
     for letter, p in people.items():
-        asides = [t['aside']['member'] for t in p['topics'].values() if t['aside']]
-        check(len(asides) == 2 and len(set(asides)) == 2, f'{p["name"]}: {" and ".join(asides)} speak up')
+        asides = [t['aside']['member'] for t in p['topics'].values() if t['aside'] and not t['after']]
+        check(len(asides) == 2 and len(set(asides)) == 2, f'{p["name"]}: {" and ".join(asides)} speak up, whatever is known')
 
 
 if __name__ == '__main__':

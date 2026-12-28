@@ -7,9 +7,16 @@ person b
 name BRANDT
 role WARDEN OF THE KEEPERS
 greet A tall Keeper in patched grey stands square in the gate, arms folded.
+greeting after flag INSIDE
+  say The Warden steps aside, just far enough.
 deflect That is Keeper business.
 unknown Not my concern.
 
+; other answers, once something is known or has happened: the first that applies counts
+topic RUNOFF,DITCH after RUNOFF
+  say Warm water, running out of my own compound? Then Tamsin has a point. Don't say I said so.
+
+; what everybody hears
 topic NAME
   say Ilse Brandt, Warden of the Keepers. This GATE is mine. State your business or move along.
 topic JOB,WORK
@@ -38,6 +45,7 @@ topic GHOST
   say Pip's ghost. Banging under the yard at night. Old pipes settling. Nothing more.
 topic VOSS
   needs TRACKS LOGBOOK
+  set NIGHT
   say The night Voss vanished, Voss came to this gate and I let him in. He never came back out. By morning the reactor was barred from the inside. So we sealed the whole compound. Nobody has gone in since.
   else Voss is Keeper business.
   hint That's a sore spot. Rook should look along the back fence.
@@ -63,3 +71,5 @@ topic LOGBOOK
   say That's Voss's hand. Less coolant every night, and he never told me. Ask me about VOSS.
   else What logbook?
   hint Voss would have kept one. His house is on Market Row.
+topic RUNOFF,DITCH
+  say Ditches are for farmers.

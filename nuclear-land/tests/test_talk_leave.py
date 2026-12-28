@@ -5,7 +5,9 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'tools'))
 import vice  # noqa: E402
+import make_place  # noqa: E402
 from c64render import nearest_index, set_palette  # noqa: E402
 
 AT = 5_009_500 + 700 * vice.CYCLES_PER_FRAME
@@ -61,7 +63,8 @@ def main():
         (8.0, lab['steps_done'], 2), (8.0, lab['asked'], 1)])
     vice.check(steps[0] | steps[1] << 8 == 36, f'walked 2 more steps after talking ({steps[0] | steps[1] << 8} of 36)')
     vice.check(mode[0] == 1, 'talking to Hesper again re-enters the talking screen')
-    vice.check(asked[0] == 1, f'Hesper remembers: NAME still counts as asked ({asked[0]:#04x}) at the second meeting')
+    name = 1 << make_place.load('cinderhill')['people']['h']['order'].index('NAME')
+    vice.check(asked[0] == name, f'Hesper remembers: NAME still counts as asked ({asked[0]:#04x}) at the second meeting')
 
 
 if __name__ == '__main__':

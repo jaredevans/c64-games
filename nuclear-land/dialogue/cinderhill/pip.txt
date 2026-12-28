@@ -4,6 +4,8 @@ person p
 name PIP
 role A KID
 greet A skinny kid with a slingshot skids to a stop and stares at your boots.
+greeting after BOLT
+  say Pip spots something shiny in your hand and stops dead. Is that...?
 deflect Pip sticks out a tongue. Not telling!
 unknown Huh? Is that a grown-up word?
 

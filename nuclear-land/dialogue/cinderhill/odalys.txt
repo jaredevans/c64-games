@@ -4,6 +4,8 @@ person o
 name ODALYS
 role CARAVAN TRADER
 greet A trader in a dusty long coat leans on a wagon wheel, counting coins.
+greeting after BISCUIT
+  say A muddy dog thumps its tail. Odalys looks up, and almost smiles.
 deflect Buy something first, friend. Then we'll talk.
 unknown Never traded in that.
 

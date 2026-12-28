@@ -5,6 +5,8 @@ person t
 name TAMSIN
 role GREENHOUSE GROWER
 greet Tamsin looks up from a row of yellowed beans, hands black with soil.
+greeting after RUNOFF
+  say Tamsin sees the mud on your boots and puts the trowel down. You've been to the ditch.
 deflect I don't know you well enough for that.
 unknown Not something we grow here.
 

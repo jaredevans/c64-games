@@ -119,11 +119,11 @@
 * = spot_once
         !byte 0, 0, 0, 1, 0, 0, 0, 0, 0, 0
 * = spot_done
-        !byte 2, 3, 4, 5, 6, 7, 8, 9, 10, 11
+        !byte 5, 6, 7, 8, 9, 10, 11, 12, 13, 14
 * = spot_learn
         !byte 255, 40, 255, 255, 41, 255, 42, 43, 255, 255
 * = spot_set
-        !byte 255, 255, 255, 0, 255, 255, 255, 255, 255, 1
+        !byte 0, 255, 255, 1, 255, 255, 255, 255, 255, 2
 * = spot_cells_lo
         !byte <t_cells0, <t_cells1, <t_cells2, <t_cells3, <t_cells4, <t_cells5, <t_cells6, <t_cells7, <t_cells8, <t_cells9
 * = spot_cells_hi
@@ -193,7 +193,7 @@
 * = hear_y1
         !byte 61, 64, 64
 * = hear_until
-        !byte 65, 65, 65
+        !byte 66, 66, 66
 * = hear_say_lo
         !byte <t_hear0, <t_hear1, <t_hear2
 * = hear_say_hi

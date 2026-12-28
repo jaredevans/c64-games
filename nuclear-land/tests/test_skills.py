@@ -87,8 +87,8 @@ def main():
         ('map_data', 13 * 64 + 31, 3)])
     vice.check(msg == line('vesna talks brandt into opening up.'), f'Vesna next to Brandt: {msg!r}')
     vice.check(bumps[0] > 0 and ly[0] == 12, f'the shut gate blocked ({bumps[0]} bumps), the open one lets the squad in (y {ly[0]})')
-    vice.check(list(flags) == flag_bytes(0) and not any(asked) and not any(held),
-               'the gate is done, and that changes nothing Brandt will say')
+    vice.check(list(flags) == flag_bytes(0, named=['INSIDE']) and not any(asked) and not any(held),
+               'the gate is done, the squad is INSIDE, and nothing counts as asked or held back')
     vice.check(list(gmap) == [t['T_ROAD'], t['T_ROAD_LANE_V'], t['T_ROAD']],
                f'gate cells are road on the map: {list(gmap)}')
 
@@ -120,7 +120,7 @@ def main():
     vice.check(msg == line('dials forces the hatch. stairs go down.'), f'HATCH known: {msg!r}')
     scr = sa if vb[0] == 0 else sb
     o = (2 + hatch[1] - cy[0]) * 40 + hatch[0] - cx[0]
-    vice.check(hm[0] == t['T_HATCH_OPEN'] and list(hopen) == flag_bytes(0, 2) and scr[o] == t['T_HATCH_OPEN'],
+    vice.check(hm[0] == t['T_HATCH_OPEN'] and list(hopen) == flag_bytes(0, 2, named=['INSIDE']) and scr[o] == t['T_HATCH_OPEN'],
                f'hatch open on the map ({hm[0]:#04x}) and on screen ({scr[o]:#04x})')
     vice.check(vm[0] == t['T_VALVE'], 'the valve is untouched')
     _, lab, msg, _ = run(34, [], {'KNOW_HATCH': 1})
