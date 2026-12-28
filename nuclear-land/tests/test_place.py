@@ -137,6 +137,20 @@ def main():
             else:
                 check(False, f'refused: a room with {why}')
 
+    # a skill spot can't open floor where the squad must not be
+    for why, row, x, word in (('above the rows on screen', 1, 5, 'rows 2 to 15'), ('below them', 16, 5, 'rows 2 to 15')):
+        with tempfile.TemporaryDirectory() as td:
+            f = copy_root(td) / 'maps' / 'cinderhill-tunnels.txt'
+            lines = f.read_text().split('\n')
+            lines[row] = lines[row][:x] + 'B' + lines[row][x + 1:]
+            f.write_text('\n'.join(lines))
+            try:
+                make_place.load('cinderhill', Path(td))
+            except ValueError as e:
+                check(word in str(e) and 'TUNNELS' in str(e), f'refused: a spot that opens floor {why} ({str(e).split("places/")[-1]})')
+            else:
+                check(False, f'refused: a spot that opens floor {why}')
+
     # things in rooms
     rook = 'use ROOK beside RUTS_H RUTS_V\n'
     hear = 'hear in CELLAR 7 3 9 5\n  say x\n'
@@ -188,6 +202,8 @@ def main():
     exits('exit 5 41 5 41 testroad 10 21', 'hot')
     exits('exit 5 41 5 41 testroad 30 18', 'somebody')
     exits('exit 5 41 5 41 testroad 25 19', 'an exit')
+    way = next(w['from'] for w in make_place.load('testroad')['ways'] if not w['from'][0])
+    exits(f'exit 5 41 5 41 testroad {way[1]} {way[2]}', 'a way')
     for line, word in (('exit 7 41 7 41 testroad 29 18', 'walk'), ('exit 32 24 32 24 testroad 29 18', 'start')):
         try:
             make_place.load('cinderhill', extra_meta=[line])

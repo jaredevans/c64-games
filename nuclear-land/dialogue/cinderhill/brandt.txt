@@ -1,6 +1,7 @@
 ; Warden Ilse Brandt, the Keepers' leader, at the reactor gate (spec: Cast).
 ; Clue: VOSS went into the compound the night of the disappearance, and the Keepers sealed it. Brandt
-; only says so once the squad has found the cart TRACKS (Rook, at the back fence).
+; only says so once the squad has found the cart TRACKS (Rook, at the back fence) or Voss's LOGBOOK, and then speaks up
+; when Corwin is confronted (NIGHT).
 ; M5 mechanic: Vesna's skill (U, Vesna leading, next to Brandt) opens the gate to the compound
 ; grounds. Talking alone never opens the gate.
 person b

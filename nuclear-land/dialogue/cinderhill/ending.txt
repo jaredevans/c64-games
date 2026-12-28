@@ -1,4 +1,4 @@
-; The ending, once the mayor has confessed and the squad leaves him (README.md in this folder's parent). A blank
+; The ending, once the mayor has confessed and the squad leaves him (format: places/README.md). A blank
 ; line starts a new paragraph. 'after WORD:' or 'after flag FLAG:' is a sentence for one who could speak up: it is
 ; there if the squad found that out. Wrapped to 36 columns by tools/make_dialogue.py; the screen adds THE END.
 

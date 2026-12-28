@@ -1,6 +1,6 @@
 """The way to Voss: the cellar under the hatch looks empty; behind its pipes is a grate, which Rook can shift;
 behind that are the old tunnels, where the banging gets louder; and at their end a bolted door, which opens to
-whoever knows the knock. (tests/test_ending.py and test_restart.py walk all of it, from the town.)"""
+whoever knows the knock. (tests/test_restart.py walks all of it, from the town and back up.)"""
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from itertools import groupby

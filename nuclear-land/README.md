@@ -44,11 +44,16 @@ found and opened first. Each room is one screen, where the camera holds still, a
 you are. Let go of the direction key once you are through: the squad waits for that, so it doesn't walk
 straight back. What you opened stays open. In some places there is something to hear.
 
-**The ending.** Once Voss has named Corwin, leaving the conversation ends the game. With two or more
-of the six proofs on the Known list (CARTS, BARRELS, TRACKS, TAPPED, DRUMS, LEDGER) the town hears the truth;
-with fewer, Voss is back but the theft is never proved. The ending screen says how many proofs the
-squad found, then THE END. Press RETURN there to start a new game. How to get there is
-in the [Spoiler](#spoiler) section at the bottom.
+**Things move on.** People change what they say once you have found something, and once something has happened in
+town. Walking into a part of town, the squad may overhear a line. At one point the whole town gathers, and
+somebody is confronted in front of everybody.
+
+**The confrontation.** It works like any conversation: type a word. The one confronted denies one thing after another, and a
+denial only falls to something the squad has found out. The line under the name says what the crowd makes of it. Others
+speak up if you found out what they know. You can leave at any time, look for more, and go on later.
+
+**The ending.** It tells what the squad brought to light. RETURN goes back to the town, where a few things have changed;
+F1 starts a new game. How to get there is in the [Spoiler](#spoiler) section at the bottom.
 
 ## Running it
 
@@ -67,7 +72,7 @@ x64sc -pal +drive8truedrive -trapdevice8 -autostart "$PWD/build/nland.d64"
 
 The town, and each person's portrait and everything they say, load from the disk the game was started
 from, so run the D64, not the PRG on its own. On a real C64 with a stock 1541 the town takes about
-30 seconds and each conversation about 18; a fastload cartridge helps, and with an REU each person
+30 seconds and each conversation 15 to 19; a fastload cartridge helps, and with an REU each person
 loads only once.
 
 Pass an **absolute** path — on macOS the `x64sc` wrapper starts VICE from inside the app bundle, so a
@@ -83,7 +88,8 @@ relative path isn't found. The game is PAL-only; keep `-pal` if your VICE is set
 | `T` | Talk to the person next to you |
 | `U` | Look around: use the leader's skill, find something, or remark on what is here (Maren: also treat the squad) |
 | Letters, `DEL`, `RETURN` | While talking: type a keyword (up to 12 letters) and ask; `RETURN` on an empty line leaves |
-| `RETURN` | On the ending screen: start a new game |
+| `RETURN` | On the ending screen: stay in the town |
+| `F1` | On the ending screen: start a new game |
 
 Both sets of movement keys always work. There is no joystick support.
 
@@ -110,7 +116,7 @@ are passable; `X` darkness, `x` rock, `L` lamp, `B` bolted door, `d` desk, `t` t
 hatch can only be reached through the open gate.
 
 **Locations.** `places/cinderhill.txt` says who lives in Cinderhill, what each squad member's skill does
-where, what there is to find, what the squad says about things, and how the game ends. [`places/README.md`](places/README.md) explains how to add a location.
+where, what there is to find, what the squad says about things, and how the town changes as the story moves on. [`places/README.md`](places/README.md) explains how to add a location.
 
 **Portraits.** Each portrait is a 128×152 PNG in the C64 palette with at most two colours in every
 8×8 block, saved as `assets/<name>_c64_128x152.png`. Convert it with:
@@ -222,25 +228,27 @@ add load so every frame of a glide can be checked.
 | `room.asm` | Rooms and the ways between them, unpacking maps, things to hear |
 | `locfmt.inc` | The layout of a location in memory, shared by the game and the location files |
 | `spots.asm` | Skill spots: what a member's skill does where |
+| `scene.asm` | Scenes: people and tiles that change when the story moves on |
 | `examine.asm` | What U does: finds, looks and remarks, one after the other |
 | `state.asm` | What the squad has found out and done, per location |
 | `hud.asm` | Squad strip: names, health bars, message line |
 | `charset.asm` | Builds the character set (ROM font + tiles) |
 | `talk.asm` | Talking screen: entering, the portrait, the raster split, leaving |
+| `confront.asm` | Confronting somebody: denials, what brings them down, the confession |
 | `disk.asm` | Loading files from disk, the loading screen, the REU cache |
 | `talktext.asm` | Bitmap text: the font, header, scrolling conversation, typing |
 | `talkrules.asm` | Keyword matching, answers that need a find, flags, the Known list, the squad's asides |
 | `hw.inc` | Hardware registers and memory map |
 
-- **Memory:** the program runs from `$0801` to about `$3BF0`, followed by what the squad has done in each
-  location (up to `$41FF`); it may grow to `$57FF`. The location is at `$5800`–`$917F`: header with tables,
+- **Memory:** the program runs from `$0801` to about `$4030`, followed by what the squad has done in each
+  location (up to `$46FF`); it may grow to `$57FF`. The location is at `$5800`–`$917F`: header with tables,
   texts, words and the packed maps. The town's map is unpacked to `$9180`, and the room the squad is in to
   `$9D80`, the 18 map rows below the town. `$A200`–`$BFFF` holds the file of the person being talked to: portrait, eye
   sprites and everything they say. VIC bank 3 has two screen buffers at `$C000` / `$C400`, the character
   set at `$C800` and the squad sprite at `$E000`. The colour buffer is at `$0400`. BASIC ROM is banked out.
   Radiation is computed from the hot spots near the squad.
 - **Disk:** the program, then for each location a file `PLACE <n>` (map, texts, words) and a file
-  `TALK <n><letter>` for each person who talks. Going somewhere loads the one, starting a conversation
+  `TALK <n><letter>` for each person who talks, and `FACE <n>` for the one who is confronted there. Going somewhere loads the one, starting a conversation
   the other. Without its location the game can't go on, so it waits for the disk; a conversation that
   can't be loaded just doesn't start.
 - **Character set:** codes 0–63 are the C64 ROM font, copied in at start-up. Tiles start at
@@ -275,10 +283,17 @@ valve behind the dome, filled tanker carts at night through the compound's back 
 water in the storehouse and sold it to the caravan by the barrel. Voss caught them and hid
 under the dome, behind the tunnels and a door he bolted himself, keeping the reactor alive by hand.
 
-To finish the game, find Voss and hear him name Corwin. For the good ending, also find **at least
-two** of the six proofs: CARTS, BARRELS, TRACKS, TAPPED, DRUMS and LEDGER. **U** is the leader's skill, **T** talks,
-and **1–4** choose the leader (Vesna, Dials, Maren, Rook). In a conversation you type a word and
-press RETURN; you can type any word, even one that isn't on the Known list.
+To finish the game, find Voss, bring him up, and confront Corwin with him in front of the whole town. Corwin
+denies three things, and each denial falls to one word the squad has to have found:
+
+| He says | It falls to |
+|---|---|
+| Nobody has touched the coolant line | TAPPED, TRACKS or CARTS |
+| Only a few barrels of grain | BARRELS or DRUMS |
+| Then my men did it behind my back | LEDGER |
+
+**U** is the leader's skill, **T** talks, and **1–4** choose the leader (Vesna, Dials, Maren, Rook). In a conversation
+you type a word and press RETURN; you can type any word, even one that isn't on the Known list.
 
 1. **Pip** (Market Row, wandering) wants the lucky bolt back. It is in the wrecked car in Old Lots, in the
    north-west: press U next to it, whoever leads: **BOLT**. Then ask Pip about the GHOST, and Pip tells you
@@ -305,14 +320,28 @@ press RETURN; you can type any word, even one that isn't on the Known list.
 11. **The cellar** looks empty. With **Rook** leading, press U below the grate in the pipes on the back wall, and step in.
 12. **The old tunnels**: follow the banging, which gets louder, to the bolted door on the far right.
     With KNOCK known, press U next to it, whoever leads.
-13. **Voss** (under the dome): press T next to Voss and ask CORWIN (MAYOR works too). Then press RETURN
-    on an empty line to leave the conversation, and the ending plays.
+13. **Voss** (under the dome): press T next to Voss and ask CORWIN (MAYOR works too), then **COME**. Leave with
+    RETURN on an empty line, and he comes along.
+14. **The town hall**: climb back up. The whole town stands in front of the town hall, Voss beside Corwin. Press T next to
+    Corwin and type a word for each denial, for example TAPPED, DRUMS, LEDGER. After a wrong word, Vesna has a hint (`1`).
+15. When he has nothing left to say, press RETURN for his confession, and RETURN again for the ending.
 
-Hesper, Tamsin and Corwin aren't needed, but they fill in the story. Hesper knows that the town's water tanks
+Nothing is lost by fetching Voss early: everything can still be found afterwards, and the confrontation waits. Only
+Corwin's lies end there, so talk to him first if you want to hear them. They change with what you have found.
+
+**Who speaks up.** The ending has a sentence for each of these, and they also speak in the confrontation:
+
+- **Hesper**, if you told about Jory's CARTS.
+- **Jory**, if treated and asked about JOB. Jory is only in the crowd after the treatment.
+- **Odalys**, if you know BARRELS.
+- **Tamsin**, if Maren found the RUNOFF.
+- **Brandt**, if you heard about VOSS from the Warden.
+
+Hesper and Tamsin aren't needed, but they fill in the story. Hesper knows that the town's water tanks
 are draining too fast, and says so about TANKS once Dials has read the pump's gauge (**GAUGE**). Tamsin has
 seen lights in the reactor at night, and says so about VOSS once Maren has looked at the ditch by the
 greenhouse (**RUNOFF**). The logbook opens both Tamsin and Brandt, too. Corwin is
-friendly and lies about everything; his answers can be caught against what the others say. Brandt holds
+friendly and lies about everything, until the end; his answers can be caught against what the others say. Brandt holds
 something back about VOSS until Rook has found the tracks or somebody the logbook.
 
-The quickest good ending uses the two skill proofs of steps 3 and 4: steps 1–4, the note of step 7, then 10–13.
+The quickest way through: steps 1, 2 and 3, STAMP and BARRELS in step 6, the note of step 7, then 9–15.

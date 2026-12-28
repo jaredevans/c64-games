@@ -646,6 +646,10 @@ def load(name, root=NL, extra_meta=()):
                 s['cells'].append((x, y, under))
             if s['become'] and code in [codes[t] for t in s['what']]:
                 s['cells'].append((x, y, codes[s['become']]))
+        for x, y, code in s['cells']:
+            room = room_at(y)
+            if room and code < make_tiles.BLOCK_BASE and not 2 <= y - rows_of(room) <= 15:
+                bad(s['line'], f"opens {x} {y - rows_of(room)} in {p['rooms'][room - 1]['key']}: the squad can only be in rows 2 to 15 of a room")
         if (s['open'] or s['become']) and not s['cells']:
             bad(s['line'], 'nothing on the map to change')
         where = ['the town' if not r else p['rooms'][r - 1]['key'] for r in sorted({room_at(y) for _, y, _ in s['cells']})]
@@ -676,7 +680,7 @@ def load(name, root=NL, extra_meta=()):
 
 def check_exits(places):
     """Every exit of these locations (a list of load() results) leads to a cell of one of them where the squad
-    can stand: open ground, no radiation, nobody's place, and not in an exit itself."""
+    can stand: open ground, no radiation, nobody's place, and neither an exit nor a way itself."""
     by_name = {p['name']: p for p in places}
     for p in places:
         for e in p['map']['exits']:
@@ -693,6 +697,8 @@ def check_exits(places):
                 raise ValueError(f'{where}: somebody stands there')
             if any(r[0] <= x <= r[2] and r[1] <= y <= r[3] for r in (o['rect'] for o in m['exits'])):
                 raise ValueError(f'{where}: that is an exit too')
+            if any(w['from'] == (0, x, y) for w in by_name[e['place']]['ways']):
+                raise ValueError(f'{where}: that is a way into a room')
 
 
 def _place_asm(p, packed):

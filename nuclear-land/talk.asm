@@ -771,7 +771,7 @@ ts_text
 !if TYPESCRIPT = 12 {           ; tests/test_way_to_voss.py: Voss, one question, leave
         !pet "name", 13, 13
 }
-!if TYPESCRIPT = 13 {           ; tests/test_ending.py: Voss names Corwin, leave
+!if TYPESCRIPT = 13 {           ; tests/test_scenes.py: Voss names Corwin, leave
         !pet "corwin", 13, 13
 }
 !if TYPESCRIPT = 14 {           ; tests/test_talk_rules.py: Brandt, locked without TRACKS
