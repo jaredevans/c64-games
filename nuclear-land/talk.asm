@@ -453,6 +453,26 @@ talk_leave
         and asked,x
         beq +
         jmp the_end
++
+!ifdef MIDSTEP {                ; tests/test_scenes.py: the first person was between two cells
+        lda #5
+        sta people_ox
+}
+        jsr scene_find          ; has a scene begun?
+        cmp scene_now
+        beq +
+        sei
+        lda #D011_OFF
+        sta VIC_CTRL1
+        jsr place_refresh
+        jsr town_back
+        jsr eyes_restore
+        jsr people_place        ; (eyes_restore had them where they were before)
+        ldx scene_now
+        lda scene_say_lo,x
+        ldy scene_say_hi,x
+        jsr msg_set_y
+        jmp town_on
 +       jsr town_back
         jsr eyes_restore
         lda #<msg_leave
@@ -784,6 +804,9 @@ ts_text
 }
 !if TYPESCRIPT = 25 {           ; tests/test_talk_rules.py: answers that depend on what is known
         !pet "road", 13, "gossip", 13, "road", 13
+}
+!if TYPESCRIPT = 26 {           ; tests/test_scenes.py: the keeper tells, leave
+        !pet "gossip", 13, 13
 }
 !if TYPESCRIPT = 3 {            ; tests/test_talk_input.py: junk, 14 letters, 3 DEL, RETURN, DEL, RETURN
         !pet "12!x", 13, "abcdefghijklmn", 20, 20, 20, 13, 20, 13

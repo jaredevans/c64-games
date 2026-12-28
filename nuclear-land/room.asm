@@ -42,8 +42,8 @@ way_check
         sec
         rts
 
-; room_enter: the squad is in room A (0: the town, whose map is always there), with every spot done there as
-; it was left
+; room_enter: the squad is in room A (0: the town, whose map is always there), with everything done there as
+; it was left, and as the scene has it
 !zone room_enter
 room_enter
         sta cur_room
@@ -60,7 +60,7 @@ room_enter
         lda #>map_below
         sta zp_dst+1
         jsr map_unpack
-        jmp spots_reapply       ; spots.asm
+        jmp room_changes        ; scene.asm
 .out    rts
 
 ; hear_check: on entering a zone where there is something to hear, its line. Of several zones here the first

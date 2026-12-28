@@ -29,7 +29,7 @@ ALLOWED = {
     'view_row', 'view_end', 'script_ptr', 'script_left', 'pp_i', 'pp_dir', 'pp_dx', 'pp_hi', 'pp_msb',
     'pp_bit', 'dlg_ptr', 'bm_ptr', 'bm_cptr', 'bm_src', 'txt_ptr', 'bm_col', 'bm_row', 'bm_fg', 'conv_n',
     'tr_rev', 'kb_row0', 'kb_row1', 'kb_row2', 'kb_row3', 'kb_row4', 'kb_row5', 'kb_row6', 'kb_row7',
-    'nt_code', 'nt_dir', 'cs_code', 'cs_col', 'sp_i', 'sp_old', 'sp_y', 'sp_cast', 'ex_left', 'ex_pass', 'ex_i', 'ex_dx', 'ex_sets', 'ex_set', 'ex_low', 'ex_line', 'msg_mark_from', 'talk_wants', 'talk_says', 'txt_wants_key', 'tv_hi', 'kw_local', 'txt_found_n', 'txt_found_of', 'tr_n', 'tr_t', 'tr_bit', 'tr_key', 'tr_keys', 'end_n',
+    'nt_code', 'nt_dir', 'cs_code', 'cs_col', 'sp_i', 'sp_old', 'sp_y', 'sp_cast', 'ex_left', 'ex_pass', 'ex_i', 'ex_dx', 'ex_sets', 'ex_set', 'ex_low', 'ex_line', 'msg_mark_from', 'talk_wants', 'talk_says', 'txt_wants_key', 'tv_hi', 'kw_local', 'txt_found_n', 'txt_found_of', 'tr_n', 'tr_t', 'tr_bit', 'tr_key', 'tr_keys', 'sc_i', 'end_n',
     'kd_col', 'kd_i', 'kd_w', 'kd_row', 'kd_len', 'kd_s', 'conv_buf', 'conv_i', 'conv_redraws', 'conv_batch',
     'conv_dirty', 'conv_j', 'conv_col', 'conv_text', 'eye_n', 'eye_i', 'talk_spren', 'spr_save',
     'spr_save_col', 'spr_save_mc', 'talk_person', 'input_len', 'input_buf',

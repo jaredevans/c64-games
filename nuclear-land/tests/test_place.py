@@ -153,6 +153,24 @@ def main():
     check(sorted(flags) == list(range(len(p['flags']), len(p['flags']) + len(flags))) and len(p['flags']) + len(flags) <= 64,
           f'every spot and every sound heard once has a flag of its own ({len(p["flags"]) + len(flags)} of 64)')
 
+    # scenes: somebody has to be able to stand there
+    def scene(why, word, *lines, line=False, after='flag READS'):
+        broken(why, rook, f'scene after {after}\n' + ''.join(f'  {ln}\n' for ln in lines) + rook, word, line=line)
+    for why, at, word in (('on a wall', '40 40', 'stand'), ('on a hot spot', '7 5', 'hot'), ('in a doorway', '30 39', 'way'),
+                          ("in Corwin's place", '31 40', 'CORWIN'), ("on Pip's round", '10 24', 'PIP')):
+        scene(f'a scene with somebody {why}', word, 'say x', f'person h {at}')
+    scene('a scene with two people in one cell', 'BRANDT', 'say x', 'person h 32 44', 'person b 32 44')
+    scene('a scene with somebody in two places', 'BRANDT', 'say x', 'person b 32 44', 'person b 33 44')
+    scene('a scene with somebody drawn on the map', 'tile', 'say x', 'person v 32 44')
+    scene('a scene with nobody we know', 'person z', 'say x', 'person z 32 44')
+    scene('a scene after something nobody sets', 'FOREVER', 'say x', after='flag FOREVER')
+    scene('a scene that only a skill spot begins', 'conversation', 'say x', after='flag INSIDE')
+    scene('a scene after a word', 'scene after flag', 'say x', after='CARTS')
+    scene('a scene without a message', 'no say', 'person b 32 44')
+    scene('a scene with a tile in an unknown room', 'ATTIC', 'say x', 'tile ATTIC 5 5 FLOOR')
+    scene('a scene that shuts a doorway', 'way', 'say x', 'tile 30 39 BARREL')
+    broken('five scenes', rook, 'scene after flag READS\n  say x\n' * 5 + rook, '4 scenes', line=False)
+
     # exits are checked with every location at hand
     def exits(line, word):
         ps = [make_place.load('cinderhill', extra_meta=[line]), make_place.load('testroad')]

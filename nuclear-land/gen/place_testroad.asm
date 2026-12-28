@@ -218,6 +218,24 @@
         !byte <t_hear0, <t_hear1, <t_hear2, <t_hear3, <t_hear4
 * = hear_say_hi
         !byte >t_hear0, >t_hear1, >t_hear2, >t_hear3, >t_hear4
+* = scene_n
+        !byte 1
+* = scene_after
+        !byte 66
+* = scene_x
+        !byte 27, 255, 255, 255, 255, 255, 255
+* = scene_y
+        !byte 17, 0, 0, 0, 0, 0, 0
+* = scene_need
+        !byte 64, 255, 255, 255, 255, 255, 255
+* = scene_cells_lo
+        !byte <t_scene_cells0
+* = scene_cells_hi
+        !byte >t_scene_cells0
+* = scene_say_lo
+        !byte <t_scene0
+* = scene_say_hi
+        !byte >t_scene0
 * = end_cast
         !byte 255
 * = loc_data
@@ -274,6 +292,8 @@ t_hear1 !byte 4, 18, 9, 16, 46, 32, 4, 18, 9, 16, 46, 0
 t_hear2 !byte 1, 32, 23, 8, 9, 19, 16, 5, 18, 58, 32, 34, 4, 9, 4, 32, 20, 8, 5, 25, 32, 16, 1, 25, 63, 34, 0
 t_hear3 !byte 20, 8, 5, 32, 12, 15, 6, 20, 32, 3, 18, 5, 1, 11, 19, 46, 0
 t_hear4 !byte 23, 9, 14, 4, 32, 9, 14, 32, 20, 8, 5, 32, 19, 8, 5, 4, 32, 18, 15, 15, 6, 46, 0
+t_scene_cells0 !byte 0, 33, 18, 140, 1, 22, 58, 140, 255
+t_scene0 !byte 20, 8, 5, 32, 11, 5, 5, 16, 5, 18, 32, 2, 12, 15, 3, 11, 19, 32, 20, 8, 5, 32, 18, 15, 1, 4, 46, 0
 t_words
         !byte 19, 9, 7, 14, 16, 15, 19, 20, 0, 0, 0, 0
         !byte 20, 15, 12, 12, 0, 0, 0, 0, 0, 0, 0, 0

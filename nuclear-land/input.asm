@@ -740,6 +740,35 @@ walk_script
         +steps 1, K4_J, K_NONE
         +idle 1
 }
+; scenes (tests/test_scenes.py, TYPESCRIPT 26): the keeper of the test road tells something
+!if AUTOWALK = 81 {             ; ... and is paid afterwards
+        +steps 1, K_NONE, K5_L
+        +idle 4
+        +press 2, 2, K2_T
+        +idle 4
+        +uses 2
+        +idle 1
+}
+!if AUTOWALK = 82 {             ; ... after being paid; into the shed and out, to Cinderhill and back
+        +idle 4
+        +uses 2
+        +steps 1, K_NONE, K5_L                  ; (30,19)
+        +idle 4
+        +press 2, 2, K2_T
+        +idle 4
+        +steps 1, K4_J, K_NONE
+        +steps 22, K4_K, K_NONE                 ; in: (19,7)
+        +idle 4
+        +steps 1, K4_I, K_NONE                  ; out: (29,40)
+        +idle 4
+        +steps 21, K4_I, K_NONE
+        +steps 4, K4_J, K_NONE                  ; the exit: (6,41)
+        +idle 4
+        +steps 1, K4_J, K_NONE                  ; back: (29,18)
+        +idle 4
+        +steps 1, K4_J, K_NONE
+        +idle 1
+}
 !if AUTOWALK = 70 {             ; the wheel first, then the steps
         +idle 4
         +use

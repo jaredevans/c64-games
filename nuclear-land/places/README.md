@@ -75,6 +75,23 @@ left it. `after` takes one or two words, any one is enough, or a flag: before th
 people say to each other. All three are optional, in this order. Where rectangles overlap, the first in the file
 that has its time counts, so put the smallest first. After a step through a way, its own message stays up, and the sound comes with the next step.
 
+## Scenes: when the story moves on
+
+```
+scene after flag TOLD
+  say the keeper blocks the road.
+  person k 27 17 after flag PAID
+  tile 33 18 BARREL
+  tile SHED 22 10 BARREL
+```
+
+From when the flag is set, people stand somewhere else and the map changes, in the town or in a room. A scene
+begins when the squad leaves the conversation in which its flag was set (`set` in a dialogue file), and `say` is
+the message then. Of several scenes the last one in the file whose flag is set counts, and only that one:
+whoever it doesn't mention is back where the map has them. `after` on a `person` line is one word or flag they
+wait for: they come at once when a skill spot sets it. Someone a scene has moved doesn't wander. A person who is drawn on the map is moved with
+`tile`. The tool checks that everybody has a cell to stand on and that nobody and nothing gets out of reach.
+
 ## Something to look at
 
 `U` should have an answer almost everywhere. Three kinds of lines in the place file give it one:
@@ -127,6 +144,7 @@ have something learned in one place matter in another.
 | Rooms | 8 |
 | Ways | 24 |
 | Rectangles with something to hear | 24 |
+| Scenes | 4, with at most 63 tiles each |
 | Named areas | 16 |
 | Words of its own | 48 |
 | Flags, one for each skill spot, each `once` and each name after `set` | 64 |

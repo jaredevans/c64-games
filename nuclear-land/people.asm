@@ -30,6 +30,7 @@ people_init
         lda #0
         sta people_ox,x
         sta people_oy,x
+        sta people_still,x
         lda #PEOPLE_WAIT0
         sta people_wait,x
         lda people_col,x
@@ -47,7 +48,7 @@ people_init
         bpl -
         lda #1
         sta lfsr
-        rts
+        jmp scene_people        ; scene.asm
 
 ; person_at: C=1 and X = index if a person occupies cell (zp_tmp, zp_row) - their cell, or the cell
 ; they are still stepping out of. Keeps zp_tmp/zp_row. Clobbers A, X.
@@ -86,7 +87,9 @@ people_update
         cpx people_n
         bne .loop
         rts
-.loop   lda people_bx0,x
+.loop   lda people_still,x      ; where a scene has them, they stay
+        bne .next
+        lda people_bx0,x
         cmp #$ff
         beq .next
         lda people_ox,x         ; mid-step: 1 px closer to the cell
@@ -320,3 +323,4 @@ people_fy   !fill 7, 0
 people_ox   !fill 7, 0
 people_oy   !fill 7, 0
 people_wait !fill 7, 0
+people_still !fill 7, 0         ; 1: a scene has put them where they are

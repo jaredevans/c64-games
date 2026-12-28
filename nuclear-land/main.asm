@@ -294,6 +294,7 @@ stress_x !byte 0, 40, 70, 100, 130, 200, 230, 250      ; all inside the screen (
 !source "examine.asm"
 !source "place.asm"
 !source "room.asm"
+!source "scene.asm"
 !source "state.asm"
 !source "people.asm"
 !zone timing

@@ -18,6 +18,7 @@ LOC_LOOKS     = 16
 LOC_KINDTILES = 64
 LOC_SETS      = 48              ; looks and kinds: a line for each member
 LOC_HEARS     = 24              ; zones with something to hear
+LOC_SCENES    = 4               ; people and tiles that change with the story
 LOC_KNOWN     = 16              ; words known on arrival
 
 loc_magic     = LOC_HDR                         ; 'N', 'L'
@@ -154,8 +155,19 @@ hear_done     = hear_after1 + LOC_HEARS         ; the flag that says it has been
 hear_say_lo   = hear_done + LOC_HEARS           ; -> message
 hear_say_hi   = hear_say_lo + LOC_HEARS
 
+; scenes (scene.asm)
+scene_n       = hear_say_hi + LOC_HEARS
+scene_after   = scene_n + 1                     ; needs code: from when on
+scene_x       = scene_after + LOC_SCENES        ; LOC_PEOPLE for each scene: where they stand, $ff: as on the map
+scene_y       = scene_x + LOC_SCENES*LOC_PEOPLE
+scene_need    = scene_y + LOC_SCENES*LOC_PEOPLE ; needs code: they come only once it is met
+scene_cells_lo = scene_need + LOC_SCENES*LOC_PEOPLE     ; -> map changes: room, x, y, tile ... $ff
+scene_cells_hi = scene_cells_lo + LOC_SCENES
+scene_say_lo  = scene_cells_hi + LOC_SCENES     ; -> message when it begins
+scene_say_hi  = scene_say_lo + LOC_SCENES
+
 ; the ending: leaving end_cast after they answered topic end_topic
-end_cast      = hear_say_hi + LOC_HEARS         ; $ff: none here
+end_cast      = scene_say_hi + LOC_SCENES       ; $ff: none here
 end_topic     = end_cast + 1
 end_need      = end_topic + 1                   ; proofs for the good one
 end_proof_n   = end_need + 1

@@ -5,7 +5,7 @@ real maps: walls, people and hot spots are in the way, and so are gates and hatc
 is used. Ways lead into rooms and out again, exits to the other locations, and shared words go along.
 The squad uses every spot, makes every find and asks every topic it can, again and again until nothing new turns up. (Nothing it does ever closes a way, and
 every way and exit has to have a way back, so the order doesn't matter.) What is still shut then can
-never be opened.
+never be opened. At the end everybody and everything has to be in reach in every scene, too.
 
 Usage: python3 tools/solve_place.py [name ...]     prints the finds in order; without names it plays all of
 places/list.txt, with names only those, starting in the first"""
@@ -39,7 +39,7 @@ class _Place:
     def __init__(self, p, shared):
         m = p['map']
         self.p, self.name = p, p['name']
-        self.grid = bytearray(p['grid'])        # the town, then its rooms: 18 rows each
+        self.base = bytearray(p['grid'])        # the town, then its rooms, 18 rows each: without the scene's changes
         self.ways = {_cell(w['from']): _cell(w['to']) for w in p['ways']}
         self.words = set(p['keywords'][make_place.SHARED_N:])
         self.known = {p['keywords'][i] for i in p['known_ids']} & self.words
@@ -48,9 +48,34 @@ class _Place:
         self.topics = [(letter, t) for letter, who in p['people'].items() for t in who['order']]
         self.names = {c['letter']: c['name'] for c in p['cast']}
         self.hot = {tuple(h) for h in m['hot']}
-        self.standing = {(w['x'], w['y']) for w in m['people'] if not w['box']}
         self.exits = {(x, y): (e['place'], tuple(e['to'])) for e in reversed(m['exits'])
                       for x in range(e['rect'][0], e['rect'][2] + 1) for y in range(e['rect'][1], e['rect'][3] + 1)}
+
+        self.stage(None)
+
+    def scene(self):
+        """The scene that is on by now."""
+        return next((s for s in reversed(self.p['scenes']) if s['after'][5:] in self.flags), None)
+
+    def stage(self, scene, everybody=None):
+        """The map and the people as they are in this scene; those it waits for are there if it is their time, or
+        as 'everybody' says."""
+        self.on = scene
+        self.grid = make_place.scene_grid(self.p, scene, self.base)
+        self.at, self.standing = {}, set()
+        placed = {w['letter']: w for w in scene['people']} if scene else {}
+        for w in self.p['map']['people']:
+            new = placed.get(w['letter'])
+            if new and new['after'] and not (self.met(new['after']) if everybody is None else everybody):
+                new = None
+            self.at[w['letter']] = new['at'] if new else (w['x'], w['y'])
+            if new or not w['box']:
+                self.standing.add(self.at[w['letter']])
+
+    def find(self, letter):
+        """The cells where a cast member can be found."""
+        c = next(c for c in self.p['cast'] if c['letter'] == letter)
+        return _cells(self.p, self.grid, c['tiles']) if c['tiles'] else {self.at[letter]} if letter in self.at else set()
 
     def ahead(self, c):
         """The cells one step from cell c, before asking whether anything is in the way."""
@@ -116,12 +141,29 @@ def _beside(cells, seen):
     return any(n in seen for c in cells for n in _sides(c))
 
 
-def _where(p, grid, letter):
-    """The cells where a cast member can be found."""
-    c = next(c for c in p['cast'] if c['letter'] == letter)
-    if c['tiles']:
-        return _cells(p, grid, c['tiles'])
-    return {(w['x'], w['y']) for w in p['map']['people'] if w['letter'] == letter}
+def _missing(world, start, name):
+    """What is out of reach in a scene of this location: anybody who talks, and any find, spot or way that can be
+    reached without the scene."""
+    w, out = world[name], []
+    p = w.p
+
+    def things():
+        seen = _reach(world, *start)[0][name]
+        stops = w.stands(seen)
+        yield from (('person', w.names[c]) for c in p['people'] if _beside(w.find(c), stops))
+        yield from (('find', x['word']) for x in p['finds'] if {_cell((x['room'], x['x'], x['y']))} & stops or _beside({_cell((x['room'], x['x'], x['y']))}, stops))
+        yield from (('spot', w.label(s)) for s in p['spots'] if s['how'] != 'person' and
+                    (_cells(p, w.grid, s['what']) & stops if s['how'] == 'on' else _beside(_cells(p, w.grid, s['what']), stops)))
+        yield from (('way', w.where(c)) for c in [*w.ways, *w.exits] if c in seen)
+    w.stage(None)
+    usual = {t for t in things() if t[0] != 'person'} | {('person', w.names[c]) for c in p['people']}
+    for scene in p['scenes']:
+        for everybody in (False, True):
+            w.stage(scene, everybody)
+            out += [f"{name}, scene {scene['after']}".replace('scene flag', 'scene after flag') + f': {what}'
+                    for _, what in sorted(usual - set(things()))]
+    w.stage(w.scene())
+    return list(dict.fromkeys(out))
 
 
 def solve(names=None, root=NL):
@@ -141,6 +183,8 @@ def solve(names=None, root=NL):
     progress = True
     while progress:
         progress = False
+        for w in world.values():
+            w.stage(w.scene())
         reach, arrivals = _reach(world, *start)
         for name, cell in sorted(arrivals, key=lambda a: (a[1] in world[a[0]].ways.values(), a)):
             if start[1] not in _reach(world, name, cell)[0][start[0]]:
@@ -152,12 +196,12 @@ def solve(names=None, root=NL):
                 if s['how'] == 'on':
                     here = bool(_cells(p, w.grid, s['what']) & seen)
                 elif s['how'] == 'person':
-                    here = _beside(_where(p, w.grid, s['what'][0]), seen)
+                    here = _beside(w.find(s['what'][0]), seen)
                 else:
                     here = _beside(_cells(p, w.grid, s['what']), seen)
                 if here and w.met(s['needs']):
                     for x, y, code in s['cells']:
-                        w.grid[y * W + x] = code
+                        w.base[y * W + x] = w.grid[y * W + x] = code
                     if s['set']:
                         w.flags.add(s['set'])
                     steps.append(pre[name] + w.label(s) + w.learn([s['learn']] if s['learn'] else []) +
@@ -172,7 +216,9 @@ def solve(names=None, root=NL):
                     progress = True
             for letter, t in list(w.topics):
                 topic = p['people'][letter]['topics'][t]
-                if w.met(topic['needs']) and w.met(topic['after']) and _beside(_where(p, w.grid, letter), seen):
+                if w.scene() is not w.on:       # a scene has begun: look around again first
+                    break
+                if w.met(topic['needs']) and w.met(topic['after']) and _beside(w.find(letter), seen):
                     steps.append(f'{pre[name]}{w.names[letter]}: {t}' + w.learn(topic['reveals'] + (topic['aside'] or {'reveals': []})['reveals']) +
                                  (f" -> flag {topic['set']}" if topic['set'] else ''))
                     if topic['set']:
@@ -191,7 +237,7 @@ def solve(names=None, root=NL):
         shut += [f"{pre[name]}{x['by'] or 'anyone'} find {x['word']} (line {x['line']}, nobody can get there)" for x in w.finds]
         for letter, who in p['people'].items():
             left = [t for c, t in w.topics if c == letter]
-            if left and not _beside(_where(p, w.grid, letter), w.stands(reach[name])):
+            if left and not _beside(w.find(letter), w.stands(reach[name])):
                 shut.append(f'{pre[name]}{w.names[letter]} (nobody can get there)')
             else:
                 shut += [f"{pre[name]}{w.names[letter]}: {t} (needs {' or '.join(who['topics'][t]['needs'] or who['topics'][t]['after'])})" for t in left]
@@ -202,6 +248,8 @@ def solve(names=None, root=NL):
                 shut.append(f"{pre[name]}the good ending ({len(found)} proofs found, {e['need']} needed)")
             else:
                 steps.append(f"{pre[name]}the good ending, with {' '.join(found)}")
+    if not shut:
+        shut = [f'{x} (nobody can get there)' for name in world for x in _missing(world, start, name)]
     if shut:
         raise Unsolvable(f"{' '.join(names)}: can never be opened: {'; '.join(shut)}")
     return steps

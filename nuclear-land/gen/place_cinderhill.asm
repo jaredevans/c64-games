@@ -204,6 +204,8 @@
         !byte <t_hear0, <t_hear1, <t_hear2, <t_hear3, <t_hear4, <t_hear5, <t_hear6, <t_hear7, <t_hear8, <t_hear9, <t_hear10, <t_hear11, <t_hear12
 * = hear_say_hi
         !byte >t_hear0, >t_hear1, >t_hear2, >t_hear3, >t_hear4, >t_hear5, >t_hear6, >t_hear7, >t_hear8, >t_hear9, >t_hear10, >t_hear11, >t_hear12
+* = scene_n
+        !byte 0
 * = end_cast
         !byte 7, 5, 2, 6, 31, 34, 41, 40, 43, 42
 * = end_good

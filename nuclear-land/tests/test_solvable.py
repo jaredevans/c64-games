@@ -71,6 +71,13 @@ def main():
     broken('no stairs up from the cellar', ['CELLAR 9 4', 'no way back'],
            (place, 'way CELLAR 8 4 to 35 4\n  say the squad climbs back up into the yard.\n', ''))
 
+    # scenes: everybody and everything has to be in reach in each of them
+    scene = 'scene after flag READS\n  say x\n  %s\nuse ROOK beside RUTS_H'
+    broken('a scene that walls Odalys in', ['scene after flag READS', 'ODALYS'],
+           (place, 'use ROOK beside RUTS_H', scene % '\n  '.join(f'tile {x} {y} BARREL' for x, y in ((54, 16), (56, 16), (55, 15), (55, 17)))))
+    broken('a scene that shuts the yard', ['VOSS (nobody can get there)'],
+           (place, 'use ROOK beside RUTS_H', scene % 'tile 31 12 BARREL\n  tile 32 12 BARREL\n  tile 33 12 BARREL'))
+
     # a step onto a doorway goes straight through: nobody can do anything from there
     secret = (place, 'find BOLT', 'find SECRET in TUNNELS at 2 8\n  say a secret.\nfind BOLT')
     tunnels = 'XXxxxxxfxxxxxxfffffffxxxxxxxxxxxxfxxxxXX\n'

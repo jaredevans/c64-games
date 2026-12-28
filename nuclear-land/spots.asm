@@ -194,6 +194,7 @@ spot_apply
         cmp #$ff
         beq +
         jsr flag_set
+        jsr scene_people        ; somebody the scene was waiting for comes at once
 +       ldx sp_i
         lda spot_learn,x
         cmp #$ff
