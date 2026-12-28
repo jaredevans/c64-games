@@ -2,6 +2,7 @@
 new game. One run saves (AUTOWALK 87 to 89), then another starts from the disk it leaves (START_KEY: the key pressed at
 the question). The strong check: everything in memory is the same as when the game was saved, except what
 test_restart.py also lets differ, what only counts, and where the townspeople have walked."""
+import itertools
 import os
 import re
 import sys
@@ -23,7 +24,7 @@ RETURN, F1 = 13, 133
 F = vice.CYCLES_PER_FRAME
 DIFFER = ALLOWED | {
     'script_ptr', 'script_left', 'frame_count', 'frame_ready', 'steps_done', 'actions_done', 'bumps', 'act_prev', 'act_pending', 'ways_taken',
-    'msg_buf', 'msg_len', 'save_asked', 'dk_code', 'dk_fail', 'dk_cmd', 'dk_why',
+    'msg_buf', 'msg_len', 'save_asked', 'save_only_new', 'dk_code', 'dk_fail', 'dk_cmd', 'dk_why',
     'pe_x', 'pe_y', 'rd_x', 'people_x', 'people_y', 'people_fx', 'people_fy', 'people_dir', 'people_left', 'people_wait',
     'member_name_lo', 'member_name_hi', 'ask_texts'}       # (addresses: the two builds have different test hooks)
 VARS = set(re.findall(r'^(\w+)\s+!(?:byte|word|fill)', '\n'.join(f.read_text() for f in sorted(vice.NL.glob('*.asm'))), re.M)) | \
@@ -59,11 +60,13 @@ def save(**defines):
 EXTRA = {88: {'extra_places': ('testroad',), 'extra_meta': {'cinderhill': ('exit 31 24 31 24 testroad 29 18',)}}}
 
 
+DISKS = itertools.count(1)
+
+
 def go_on(on_disk, key=RETURN, at='boot_done', walk=0, truedrive=False, **more):
     """Start the game from a disk with these save files, press key at the question; the memory at 'at'."""
     # (a build of its own for every disk: nothing uses the number)
-    go_on.n = getattr(go_on, 'n', 0) + 1
-    prg = vice.build({'START_KEY': key, 'DISK_NO': go_on.n, **more}, **EXTRA.get(walk, {}))
+    prg = vice.build({'START_KEY': key, 'DISK_NO': next(DISKS), **more}, **EXTRA.get(walk, {}))
     make_disk.add_files(prg.with_suffix('.d64'), [f for f in on_disk.items() if f[0] in ('savegame', 'save new')])
     lab = vice.labels(prg)
     return prg, lab, vice.break_reads(prg, lab[at], 1, [*regions(lab), (0xc400, 1000)])[0][0]
@@ -119,6 +122,13 @@ def text(mem):
     return ' / '.join(t for r in range(25) if (t := ''.join(chr(c + 96) if 1 <= c <= 26 else chr(c) for c in s[r * 40:r * 40 + 40]).strip()))
 
 
+def swap(q):
+    """Swap two skill spots that only differ in what they are about."""
+    same = lambda s: (s['member'], s['set'], s['learn'], s['open'])
+    i, j = next((i, j) for j, b in enumerate(q['spots']) for i, a in enumerate(q['spots'][:j]) if same(a) == same(b))
+    q['spots'][i], q['spots'][j] = q['spots'][j], q['spots'][i]
+
+
 def stamps():
     p = make_place.load('cinderhill')
     before = build_game.stamp(p, make_place.shared_words()[1])
@@ -127,7 +137,8 @@ def stamps():
     vice.check(build_game.stamp(p, make_place.shared_words()[1]) == before, "other wording doesn't change a location's stamp")
     for what, change in (('another word', lambda q: q['keywords'].insert(20, 'NEW')), ('another flag', lambda q: q['flags'].insert(0, 'NEW')),
                          ('another topic', lambda q: q['people']['h']['order'].insert(3, 'NEW')), ('another room', lambda q: q['rooms'].insert(0, {'key': 'NEW'})),
-                         ('a skill spot less', lambda q: q['spots'].pop(0))):
+                         ('a skill spot less', lambda q: q['spots'].pop(0)), ('somebody else, who says nothing', lambda q: q['cast'].insert(0, {'letter': 'z'})),
+                         ('the denials in another order', lambda q: q['face']['denials'].reverse()), ('two spots of one member in another order', swap)):
         q = make_place.load('cinderhill')
         change(q)
         vice.check(build_game.stamp(q, make_place.shared_words()[1]) != before, f'{what} does')
@@ -212,6 +223,29 @@ def main():
                 (('no room', 'this disk is full.', fill), {}),
                 (('no drive', "the game can't be saved. try again."), {'NODRIVE': 1})))]:
             failed(*r.result())
+
+    # switched off at the worst moment of a save, when the new one is only just being written: a good one is on the disk, also
+    # if the last save was cut short and its SAVE NEW is all there is
+    def cut(n, on_disk, at):
+        prg = vice.build({'AUTOWALK': 87, 'START_KEY': RETURN, 'DISK_NO': 110 + n})
+        make_disk.add_files(prg.with_suffix('.d64'), list(on_disk.items()))
+        vice.break_reads(prg, vice.labels(prg)[at], 1, [])
+        return files(prg)
+    states = ('only SAVEGAME', {'savegame': sv}), ('only SAVE NEW', {'save new': sv}), ('SAVE NEW and a damaged SAVEGAME', {'savegame': flip, 'save new': sv})
+    with ThreadPoolExecutor(6) as pool:
+        early = list(pool.map(lambda i: cut(i, states[i][1], 'save_write'), range(3)))
+        late = list(pool.map(lambda i: cut(3 + i, states[i][1], 'save_done'), range(3)))
+    for (what, _), e, l in zip(states, early, late):
+        vice.check(sv in (e.get('savegame'), e.get('save new')), f'{what}, and switched off while saving: a good save is left ({[n for n in e if n.startswith("save")]})')
+        vice.check('save new' not in l and checksum(l['savegame']) == l['savegame'], 'not switched off: the new SAVEGAME, and nothing else')
+
+    # the last step, the new name, fails when the old save is gone already: the new one stays, and the next start finds it
+    prg = vice.build({'AUTOWALK': 87, **core, 'RENAME_FAILS': 1, 'START_KEY': F1})
+    make_disk.add_files(prg.with_suffix('.d64'), [('savegame', sv)])
+    _, (msg,) = vice.break_reads(prg, vice.labels(prg)['save_done'], 1, [], after=[(5.0, vice.labels(prg)['msg_buf'], 40)])
+    vice.check(files(prg).get('save new') == sv, 'the new save could not get its name: it is still there')
+    vice.check(msg == vice.scr("THE GAME CAN'T BE SAVED. TRY AGAIN.".ljust(40)), 'and the message says to try again')
+    vice.check(vice.memread(prg, vice.labels(prg)['save_only_new'], 1, wait_s=5.0) == b'\1', 'and the next save will name it first')
 
     # a real 1541 that hasn't got the file only says so for a moment, which the KERNAL's LOAD misses if the VIC has the
     # bus just then (about 40 cycles of every 504), and then it waits forever: 26 moments, 22 cycles apart

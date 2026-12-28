@@ -34,9 +34,9 @@ def _worth_keeping(disk):
 
 
 def _in_use(disk):
-    """True if a program, such as an emulator, has this file open (as far as can be told)."""
+    """True if a program, such as an emulator, has this file open. None if there is no telling."""
     if not shutil.which('lsof'):
-        return False
+        return None
     return bool(subprocess.run(['lsof', '-t', '--', str(disk)], capture_output=True, text=True).stdout.strip())
 
 
@@ -69,16 +69,21 @@ def prepare(built, saves=SAVES, new=False, disk=None):
     path = Path(disk) if disk else Path(saves) / 'nland.d64'
     if disk and (path.suffix.lower() != '.d64' or not path.exists()):
         raise ValueError(f'{path}: there is no such disk')
-    if new and path.exists() and (_worth_keeping(path) or _in_use(path)):
+    if disk and not any(name == 'nuclear land' for name, _ in make_disk.read_d64(path)):
+        raise ValueError(f"{path}: Nuclear Land isn't on this disk")
+    if new and path.exists() and (_worth_keeping(path) or _in_use(path) is not False):
         print(f'your last disk is now {_set_aside(path)}', file=sys.stderr)
     if new or not path.exists():
         _replace(path, built, [])
         return path
     game = [f for f in make_disk.read_d64(path) if f[0] not in SAVE_FILES]
     if sorted(game) != sorted(make_disk.read_d64(built)):
-        if _in_use(path):
+        used, saves_there = _in_use(path), _saves(path)
+        if used:
             raise ValueError(f'{path} is still in use, and there is a newer version of the game to put on it: close the emulator first')
-        _replace(path, built, _saves(path))
+        if used is None:        # an emulator may still save on the old one: keep it
+            print(f'the disk with the older version of the game is now {_set_aside(path)}', file=sys.stderr)
+        _replace(path, built, saves_there)
     return path
 
 

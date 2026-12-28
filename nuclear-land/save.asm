@@ -8,7 +8,9 @@
 ; the squad has been to must agree.
 ;
 ; The new save is written as SAVE NEW. Only when the drive says that went well does it take the old one's
-; place, and the start looks for both names: whatever goes wrong, one good save is left. (Its addresses: main.asm.)
+; place, and the start looks for both names. If SAVE NEW is the good one (the last save was cut short), it gets its
+; name before the next save drops anything. So whatever goes wrong, one good save is left, short of a power cut
+; in the 1/40 of a second in which a 1541 writes the directory sector itself. (Its addresses: main.asm.)
 
 SAVE_VERSION = 1
 SAVE         = $ffd8
@@ -45,25 +47,35 @@ act_save
         jsr state_save          ; the place the squad is in, too
         jsr save_fill
         jsr disk_quiet
+        jsr save_settle
+        bcs .keep
         ldx #cmd_drop_new - cmd_first   ; one that was left half written
         jsr disk_command
         jsr save_write
         bcs .fail
         ldx #cmd_drop_old - cmd_first
         jsr disk_command
+        lda #1                  ; until it has its name SAVE NEW is the good one
+        sta save_only_new
         ldx #cmd_rename - cmd_first
         jsr disk_command
-        bcs .fail
+        bcs .keep
+        lda #0
+        sta save_only_new
         lda #<msg_saved
         ldx #>msg_saved
         bne .back
-.fail   lda dk_code
+.fail   jsr .why
+        ldx #cmd_drop_new - cmd_first
+        jsr disk_command
+        jmp .say
+.why    lda dk_code
         sta dk_why
         lda dk_code+1
         sta dk_why+1
-        ldx #cmd_drop_new - cmd_first
-        jsr disk_command
-        ldy dk_why+1
+        rts
+.keep   jsr .why                ; SAVE NEW is the good one: it stays
+.say    ldy dk_why+1
         lda dk_why
         cmp #'2'                ; 26: write protect on
         bne +
@@ -101,6 +113,54 @@ act_save
         jsr msg_set
         jsr town_on
 save_done                       ; (tests/test_save.py breaks here)
+        rts
+
+; save_settle (before a save): if SAVE NEW is the good save on the disk (save_only_new), give it its name. C=0: SAVE NEW isn't needed any
+; more, C=1: it still is, and dk_code is the drive's reason.
+!zone save_settle
+save_settle
+        lda save_only_new
+        beq .ok
+        cmp #2                  ; there is a SAVEGAME, a bad one
+        bne +
+        lda #<name_new          ; (not if this is another disk by now)
+        ldx #>name_new
+        jsr save_name
+        jsr disk_there
+        bcs .no
+        ldx #cmd_drop_old - cmd_first
+        jsr disk_command
+        dec save_only_new
++       ldx #cmd_rename - cmd_first
+        jsr disk_command
+        bcc .done
+.no     lda dk_code             ; 62: there is no SAVE NEW, 63: there is a SAVEGAME: another disk
+        cmp #'6'
+        bne .bad
+        lda dk_code+1
+        cmp #'2'
+        beq .done
+        cmp #'3'
+        beq .done
+.bad    sec
+        rts
+.done   lda #0
+        sta save_only_new
+.ok     clc
+        rts
+
+; save_name: the file name A/X (lo/hi) for disk_there and disk_load
+!zone save_name
+save_name
+        sta zp_src
+        stx zp_src+1
+        ldy #SAVE_NAME_LEN-1
+        sty disk_name_len
+-       lda (zp_src),y
+        sta disk_name,y
+        dey
+        bpl -
+        inc disk_name_len
         rts
 
 ; save_fill: the header and the squad into the block
@@ -317,8 +377,15 @@ save_offer
         lda #<name_new          ; it may lack only its last step
         ldx #>name_new
         jsr .read
+        bne +
+        ldx sv_why              ; it is the good one: 1 if there is no SAVEGAME, 2 if there is a bad one
+        beq ++
+        ldx #1
+++      inx
+        stx save_only_new
+        lda #0
         beq .ask
-        lda sv_why
++       lda sv_why
         beq .new                ; there is none
 .ask    sta sv_why              ; 0: one that fits
         inc save_asked
@@ -388,15 +455,7 @@ save_key                        ; (tests/test_save.py breaks here)
         rts
 ; the save file with the name X:A into the block. A=0 if it can be played, else sv_why says why not: 1 damaged, 2 it
 ; doesn't fit (0: there is no such file). Z as A.
-.read   sta zp_src
-        stx zp_src+1
-        ldy #SAVE_NAME_LEN-1
-        sty disk_name_len
--       lda (zp_src),y
-        sta disk_name,y
-        dey
-        bpl -
-        inc disk_name_len
+.read   jsr save_name
         jsr disk_there          ; not LOAD for a file that may be missing: see there
         bcs .no
         ldx #<sv_magic
@@ -531,12 +590,17 @@ cmd_drop_new !byte 11
 cmd_drop_old !byte 11
             !text "S0:SAVEGAME"
 cmd_rename  !byte 20
+!ifndef RENAME_FAILS {
             !text "R0:SAVEGAME=SAVE NEW"
+} else {                                ; tests/test_save.py
+            !text "R0:SAVEGAME=NOT HERE"
+}
 dk_cmd      !byte 0
 dk_code     !byte 0, 0                  ; the drive's answer, two digits (0: none)
 dk_fail     !byte 0
 dk_why      !byte 0, 0                  ; ... to what went wrong
 sv_why      !byte 0
+save_only_new !byte 0                   ; 1: SAVE NEW is the good save on the disk, 2: and there is a bad SAVEGAME
 save_asked  !byte 0                     ; 1: the question was on the screen (tests)
 ask_texts   !word ask_fits, ask_damaged, ask_other
 ask_fits    !scr "      a saved game is on this disk.", 0

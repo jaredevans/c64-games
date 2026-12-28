@@ -77,6 +77,34 @@ def main():
         except ValueError as e:
             check((td / 'text.d64').read_text() == 'not a disk', f'and left alone: {e}')
 
+        other = td / 'other.d64'        # another program's disk
+        (td / 'other.prg').write_bytes(b'\1\x08other')
+        make_disk.write_d64(other, td / 'other.prg', [])
+        make_disk.add_files(other, [('my letter', b'\0\0dear')])
+        subprocess.run([make_disk.C1541, '-attach', str(other), '-delete', 'nuclear land'], capture_output=True, check=True)
+        before = other.read_bytes()
+        try:
+            play_disk.prepare(first, saves, disk=other)
+        except ValueError as e:
+            check(other.read_bytes() == before, f"a disk without this game is left alone: {e}")
+        else:
+            check(False, f"a disk without this game is left alone ({names(other)})")
+
+        which, shutil.which = shutil.which, lambda name: None       # nothing to tell whether an emulator has it open
+        try:
+            make_disk.add_files(d, [save])
+            for what, new in ('an update', False), ('a new game', True):
+                kept, inode = set(saves.glob('*.d64')), d.stat().st_ino
+                play_disk.prepare(second, saves, new=new)
+                more = set(saves.glob('*.d64')) - kept
+                check([f.stat().st_ino for f in more] == [inode], f'no lsof: {what} keeps the disk that was there ({[f.name for f in more]})')
+                check(('savegame' in names(d)) == (not new), 'and the disk to play from is right')
+                if not new:
+                    subprocess.run([make_disk.C1541, '-attach', str(d), '-delete', 'savegame'], capture_output=True, check=True)
+        finally:
+            shutil.which = which
+        play_disk.prepare(first, saves, new=True)
+
         with open(d, 'rb'):             # an emulator has it open
             before = d.read_bytes()
             try:

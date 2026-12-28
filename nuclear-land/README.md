@@ -72,7 +72,7 @@ Both build the game and start it in VICE. They use `$X64SC` if set, else `x64sc`
 
 **Your disks** are in `saves/` (not in git). `saves/nland.d64` is the one `run_me.sh` starts. If the game has changed since,
 the disk is updated and your save stays on it. A new game puts a new disk there; the last one, if there is a save on it, is
-kept under a name with the date and time, and `./run_me.sh saves/nland-2026-12-28-1543.d64`, say, plays it again. The disks in `build/` are
+kept under a name with the date and time, and `./run_me.sh saves/nland-2026-12-28-1543.d64`, say, plays it again (it only takes disks with this game on them). The disks in `build/` are
 written anew by every build, so don't save there.
 
 By hand, from `nuclear-land/`:
@@ -266,7 +266,8 @@ add load so every frame of a glide can be checked.
 - **Disk:** the program, then for each location a file `PLACE <n>` (map, texts, words) and a file
   `TALK <n><letter>` for each person who talks, and `FACE <n>` for the one who is confronted there. Going somewhere loads the one, starting a conversation
   the other. `SAVEGAME` is the save: a header with a checksum, the squad, and what it has done in every location. It is written
-  as `SAVE NEW` first and only then takes the old one's place, so there is always a good one. Without its location the game can't go on, so it waits for the disk; a conversation that
+  as `SAVE NEW` first and only then takes the old one's place, so there is always a good one, even if the drive is
+  switched off on the way (except in the split second in which it writes the directory itself). Without its location the game can't go on, so it waits for the disk; a conversation that
   can't be loaded just doesn't start.
 - **Character set:** codes 0–63 are the C64 ROM font, copied in at start-up. Tiles start at
   `$40`, and every tile code from `$80` up is impassable, so collision is a single compare.

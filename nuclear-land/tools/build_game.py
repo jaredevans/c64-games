@@ -27,8 +27,8 @@ def stamp(p, shared):
     """A number for how this location (make_place.load()) numbers its words, flags, people, topics, spots and rooms: a save
     (save.asm) keeps those numbers, so it fits only while this stays the same. What anybody says doesn't matter."""
     what = (p['name'], list(shared), p['keywords'], p['flags'], [r['key'] for r in p['rooms']],
-            [(s['member'], s['set'], s['learn'], s['open']) for s in p['spots']], [h['rect'] for h in p['hears'] if h['once']],
-            [(c, who['order']) for c, who in p['people'].items()], p['face'] and len(p['face']['denials']))
+            [(s['member'], s['how'], s['what'], s['set'], s['learn'], s['open']) for s in p['spots']], [h['rect'] for h in p['hears'] if h['once']],
+            [c['letter'] for c in p['cast']], [(c, who['order']) for c, who in p['people'].items()], p['face'] and [d['by'] for d in p['face']['denials']])
     return binascii.crc_hqx(repr(what).encode(), 0)
 
 
