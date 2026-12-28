@@ -1,21 +1,13 @@
-; The ending (README.md in this folder): once Voss has answered CORWIN, leaving his conversation
-; ends the game. 'good' when two or more of the proofs in the place file (CARTS and so on) are on
-; the Known list, 'open' with fewer. A blank line starts a new paragraph. Wrapped to 36 columns by
-; tools/make_dialogue.py; the screen adds how many proofs the squad found, and THE END.
-ending good
-The squad brings Abel Voss up out of the dark.
+; The ending, once the mayor has confessed and the squad leaves him (README.md in this folder's parent). A blank
+; line starts a new paragraph. 'after WORD:' or 'after flag FLAG:' is a sentence for one who could speak up: it is
+; there if the squad found that out. Wrapped to 36 columns by tools/make_dialogue.py; the screen adds THE END.
 
-In the town square, Hesper reads out the tank numbers. Jory tells what he saw at the valve. The
-Keepers break open the storehouse and find the drums, stamped with the town hall's mark.
+In front of the whole town, Silas Corwin says it himself: the coolant, the barrels, the men at Voss's door.
 
-Corwin smiles to the very end. It doesn't help.
+after flag READS: Hesper reads out the tanks, night by night.
+after CARTS: Jory tells them about the carts.
+after BARRELS: Odalys puts forty barrels a week on the table.
+after RUNOFF: Tamsin shows them the ditch.
+after flag NIGHT: Brandt tells them about the gate.
 
-The coolant runs where it should. The reactor steadies, and Cinderhill keeps its lights. For now.
-
-ending open
-Voss climbs into the daylight, blinking.
-
-The mayor shakes his hand and calls it a miracle. Nobody asks where the water went. By morning
-the tap on the coolant line is gone.
-
-Voss knows. You know. The reactor sputters on, and Cinderhill's fate is still open.
+Nobody blames outsiders any more. Voss goes back down to a reactor that has all its water, and Cinderhill keeps its lights.

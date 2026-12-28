@@ -49,7 +49,8 @@ DLG_MAX = 0xc000 - DLG_BLOCK
 CAPS = re.compile(r"\b[A-Z]{3,}\b")
 END_WIDTH = 36          # the ending screen (squad.asm the_end): text from column 2
 END_TOP = 3             # first text row
-END_ROWS = 17           # rows END_TOP.. for the text; then a blank row, the proof count, THE END
+END_ROWS = 17           # rows END_TOP.. for the text; then THE END
+END_LIST = 0xfe         # after the last part of it (no needs code)
 
 
 def wrap(text):
@@ -314,33 +315,34 @@ def parse_confront(path, names):
 
 
 def parse_ending(path):
-    """An ending.txt -> {'good': [lines], 'open': [lines]}, paragraphs apart by a blank line."""
-    out, cur, para = {}, None, []
+    """An ending.txt -> [{'after': [need], 'lines'}] in order: paragraphs, and sentences that are only there if a word
+    is known or a flag is set. Paragraphs are apart by a blank line ('' in lines; the screen shows one at a time)."""
+    out, para = [], []
 
     def flush():
         if para:
-            if out[cur]:
-                out[cur].append('')
-            out[cur].extend(textwrap.wrap(' '.join(para), END_WIDTH, break_long_words=False))
+            text = ' '.join(para)
+            m = re.match(r'after (flag [A-Z]+|[A-Z]{3,}): ', text)
+            out.append({'after': parse_needs(path, m[1], 1) if m else [],
+                        'lines': textwrap.wrap(text[m.end():] if m else text, END_WIDTH, break_long_words=False)})
             para.clear()
     for raw in path.read_text().splitlines():
         line = raw.strip()
         if line.startswith(';'):            # (';' only starts a comment at the start of a line)
             continue
-        if line.startswith('ending '):
+        if not line or line.startswith('after '):
             flush()
-            cur = line.split()[1]
-            out[cur] = []
-        elif not line:
-            flush()
-        else:
-            if cur is None:
-                raise ValueError(f'{path}: text before an "ending" line')
+        if line:
             para.append(line)
     flush()
-    for k, ls in out.items():
-        if len(ls) > END_ROWS:
-            raise ValueError(f'{path}: ending {k} is {len(ls)} lines, at most {END_ROWS}')
+    for a, b in zip(out, out[1:]):
+        if not a['after'] and b['after']:
+            a['lines'].append('')
+        elif not b['after']:
+            b['lines'].insert(0, '')
+    rows = sum(len(x['lines']) for x in out)
+    if not 0 < rows <= END_ROWS:
+        raise ValueError(f'{path}: {rows} lines, 1 to {END_ROWS} fit')
     return out
 
 
@@ -488,4 +490,4 @@ def constants():
             'CONF_N = 0', 'CONF_START = 1', 'CONF_AGAIN = 3', 'CONF_BRUSH = 5', 'CONF_UNFOUND = 7', 'CONF_SILENCE = 9', 'CONF_CONFESS = 11',
             'CONF_CROWD = 13', 'CONF_DENIALS = 15', 'DENIAL_BY = 0', f'DENIAL_BYS = {MAX_BY}', 'DENIAL_SAY = 3', 'DENIAL_HINT = 5',
             'DENIAL_REPLY = 7', 'DENIAL_CROWD = 9', 'DENIAL_SIZE = 11', 'SPEECH_SIZE = 4',
-            'TOPIC_SET = 15', 'TOPIC_SIZE = 16', 'GREET_SIZE = 4', f'NEED_FLAG = {NEED_FLAG}', f'NEED_NONE = {NEED_NONE}', f'END_TOP = {END_TOP}']
+            'TOPIC_SET = 15', 'TOPIC_SIZE = 16', 'GREET_SIZE = 4', f'NEED_FLAG = {NEED_FLAG}', f'NEED_NONE = {NEED_NONE}', f'END_TOP = {END_TOP}', f'END_LIST = {END_LIST}']

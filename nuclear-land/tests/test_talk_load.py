@@ -70,7 +70,7 @@ def main():
         block = len(data) - 2 - make_disk.PORTRAIT_BYTES - make_disk.MAX_EYES - 3
         vice.check(block == size and block + 3 <= 0x123f, f'{letter}: {block} bytes of dialogue')
     with tempfile.TemporaryDirectory() as td:
-        (Path(td) / 'long.txt').write_text('person h\nname X\nrole Y\ngreet Hi.\ndeflect No.\nunknown What?\n' +
+        (Path(td) / 'long.txt').write_text('person h\nname X\nrole Y\ngreet Hi.\ndeflect No.\nunknown What?\ntopic YES\n  set READS\n  say A.\n' +
                                            ''.join(f'topic K{chr(65 + i)}X\n  say {"word " * 50}\n' for i in range(26)))
         who = make_dialogue.parse(Path(td) / 'long.txt')
         size = make_dialogue.data_size(make_dialogue.block('h', who, p['keywords'], p['flags']))

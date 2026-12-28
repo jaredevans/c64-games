@@ -175,27 +175,21 @@ def _missing(world, start, name):
     return list(dict.fromkeys(out))
 
 
-def solve(names=None, root=NL):
-    """Plays these locations together (without names: all in places/list.txt), starting in the first. Returns
-    the finds in an order that works, one line each. Raises Unsolvable, naming everything that stays shut."""
-    names = list(names or make_place.place_list(root))
-    try:                            # a need that nothing in the files can meet is found here
-        places = [make_place.load(n, root) for n in names]
-    except ValueError as e:
-        raise Unsolvable(str(e)) from e
-    shared = set(make_place.shared_words(root)[1])
-    world = {p['name']: _Place(p, shared) for p in places}
-    start = (names[0], tuple(places[0]['map']['start']))
+def _play(world, start, late=False, only=None, goal=None):
+    """Does everything the squad can, again and again, and returns the steps (one line each), the same as actions,
+    and what is in reach at the end. late: also what leads to a confrontation, from the beginning; only: just
+    these actions; goal: stop once this flag is set (looking for ways back is left to the run without one)."""
+    names, steps, done, progress, waiting = list(world), [], [], True, False
     pre = {n: f'{n}: ' if len(names) > 1 else '' for n in names}
-    steps = []
 
-    progress, late, waiting = True, False, False
+    def may(*action):
+        return only is None or action in only
     while progress:
         progress = False
         for w in world.values():
             w.stage(w.scene())
         reach, arrivals = _reach(world, *start)
-        for name, cell in sorted(arrivals, key=lambda a: (a[1] in world[a[0]].ways.values(), a)):
+        for name, cell in () if goal else sorted(arrivals, key=lambda a: (a[1] in world[a[0]].ways.values(), a)):
             if start[1] not in _reach(world, name, cell)[0][start[0]]:
                 raise Unsolvable(f"{' '.join(names)}: {name} {world[name].where(cell)}, where "
                                  f"{'a way' if cell in world[name].ways.values() else 'an exit'} leads: there is no way back")
@@ -208,7 +202,7 @@ def solve(names=None, root=NL):
                     here = _beside(w.find(s['what'][0]), seen)
                 else:
                     here = _beside(_cells(p, w.grid, s['what']), seen)
-                if here and w.met(s['needs']):
+                if here and w.met(s['needs']) and may(name, 'use', s['line']):
                     if w.confronts(s['set']) and not late:
                         waiting = True
                         continue
@@ -219,12 +213,14 @@ def solve(names=None, root=NL):
                     steps.append(pre[name] + w.label(s) + w.learn([s['learn']] if s['learn'] else []) +
                                  (f" -> flag {s['set']}" if s['set'] else ''))
                     w.spots.remove(s)
+                    done.append((name, 'use', s['line']))
                     progress = True
             for x in list(w.finds):
                 cell = _cell((x['room'], x['x'], x['y']))
-                if cell in seen or _beside({cell}, seen):
+                if (cell in seen or _beside({cell}, seen)) and may(name, 'find', x['word']):
                     steps.append(f"{pre[name]}{x['by'] or 'anyone'} find {x['word']}" + w.learn([x['word']]))
                     w.finds.remove(x)
+                    done.append((name, 'find', x['word']))
                     progress = True
             for letter, t in list(w.topics):
                 topic = p['people'][letter]['topics'][t]
@@ -235,20 +231,63 @@ def solve(names=None, root=NL):
                 if w.confronts(topic['set']) and not late:
                     waiting = True
                     continue
-                if w.met(topic['needs']) and w.met(topic['after']) and _beside(w.find(letter), seen):
+                if w.met(topic['needs']) and w.met(topic['after']) and _beside(w.find(letter), seen) and may(name, letter, t):
                     steps.append(f'{pre[name]}{w.names[letter]}: {t}' + w.learn(topic['reveals'] + (topic['aside'] or {'reveals': []})['reveals']) +
                                  (f" -> flag {topic['set']}" if topic['set'] else ''))
                     if topic['set']:
                         w.flags.add(topic['set'])
                     w.topics.remove((letter, t))
+                    done.append((name, letter, t))
                     progress = True
             face = p['face']
-            if face and face['after'] in w.flags and face['until'] not in w.flags and not w.denials() and _beside(w.find(face['letter']), seen):
+            if face and only is None and face['after'] in w.flags and face['until'] not in w.flags and not w.denials() and _beside(w.find(face['letter']), seen):
                 steps.append(f"{pre[name]}{w.names[face['letter']]}: the confrontation -> flag {face['until']}")
                 w.flags.add(face['until'])
                 progress = True
+        if goal and any(goal in w.flags for w in world.values()):
+            break
         if waiting and not progress and not late:
             progress = late = True
+    return steps, done, reach
+
+
+
+def _shortest(new, start, goal):
+    """Only what has to be done for this flag to be set: every action that can be left out is."""
+    def works(actions):
+        world = new()
+        _play(world, start, True, actions, goal)
+        return any(goal in w.flags for w in world.values())
+    actions = _play(new(), start, True, None, goal)[1]
+    for a in reversed(actions):
+        fewer = [x for x in actions if x != a]
+        if works(fewer):
+            actions = fewer
+    return actions
+
+
+def solve(names=None, root=NL, early=None):
+    """Plays these locations together (without names: all in places/list.txt), starting in the first. Returns
+    the finds in an order that works, one line each. Raises Unsolvable, naming everything that stays shut.
+    early: the squad goes straight for this flag, and does the rest after that. (If it starts a confrontation, what
+    the one confronted has to say before that is lost, and doesn't count.)"""
+    names = list(names or make_place.place_list(root))
+    try:                            # a need that nothing in the files can meet is found here
+        places = [make_place.load(n, root) for n in names]
+    except ValueError as e:
+        raise Unsolvable(str(e)) from e
+
+    def new():
+        shared = set(make_place.shared_words(root)[1])
+        return {p['name']: _Place(p, shared) for p in places}
+    world, start, steps = new(), (names[0], tuple(places[0]['map']['start'])), []
+    pre = {n: f'{n}: ' if len(names) > 1 else '' for n in names}
+    if early:
+        steps = _play(world, start, True, _shortest(new, start, early), early)[0]
+        if not any(early in w.flags for w in world.values()):
+            raise Unsolvable(f"{' '.join(names)}: flag {early} can never be set")
+    more, _, reach = _play(world, start, bool(early))
+    steps += more
 
     shut = []
     for name, w in world.items():
@@ -261,19 +300,16 @@ def solve(names=None, root=NL):
         shut += [f"{pre[name]}{x['by'] or 'anyone'} find {x['word']} (line {x['line']}, nobody can get there)" for x in w.finds]
         for letter, who in p['people'].items():
             left = [t for c, t in w.topics if c == letter]
+            if early and p['face'] and letter == p['face']['letter']:
+                left = []
             if left and not _beside(w.find(letter), w.stands(reach[name])):
                 shut.append(f'{pre[name]}{w.names[letter]} (nobody can get there)')
             else:
                 shut += [f"{pre[name]}{w.names[letter]}: {t} (needs {' or '.join(who['topics'][t]['needs'] or who['topics'][t]['after'])})" for t in left]
         if p['face'] and p['face']['until'] not in w.flags:
             shut += [f"{pre[name]}the confrontation: denial {i} (needs {' or '.join(by)})" for i, by in w.denials()] or [f'{pre[name]}the confrontation']
-        e = p['ending']
-        if e:
-            found = [x for x in e['proofs'] if x in w.known or x in shared]
-            if (e['who'], e['topic']) in w.topics or len(found) < e['need']:
-                shut.append(f"{pre[name]}the good ending ({len(found)} proofs found, {e['need']} needed)")
-            else:
-                steps.append(f"{pre[name]}the good ending, with {' '.join(found)}")
+        elif p['ending']:
+            steps.append(f'{pre[name]}the ending')
     if not shut:
         shut = [f'{x} (nobody can get there)' for name in world for x in _missing(world, start, name)]
     if shut:

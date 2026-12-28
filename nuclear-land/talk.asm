@@ -453,15 +453,12 @@ talk_frame
 ; talk_leave: back to the town, rebuilt from game state
 !zone talk_leave
 talk_leave
-        lda talk_person         ; the location's ending: leaving end_cast after they answered end_topic
-        cmp end_cast
+        lda conf_mode           ; the confession has been heard: the location's ending, if it has one
+        cmp #2
         bne +
-        lda end_topic
-        sta tr_t
-        jsr asked_bit
-        and asked,x
-        beq +
-        jmp the_end
+        lda end_x
+        bmi +
+        jsr the_end             ; squad.asm; back here if the squad stays, for the scene that begins now
 +
 !ifdef MIDSTEP {                ; tests/test_scenes.py: the first person was between two cells
         lda #5
@@ -838,6 +835,19 @@ ts_text
 }
 !if TYPESCRIPT = 33 {           ; stay after the confession
         !pet "ribbon", 13, "nail", 13, 13
+}
+; the end of the story (tests/test_ending.py, test_restart.py, test_scenes.py, test_portrait_reu.py)
+!if TYPESCRIPT = 34 {           ; the mayor, confronted; then, if the squad stays, his name
+        !pet "tapped", 13, "drums", 13, "ledger", 13, 13, 13, "name", 13
+}
+!if TYPESCRIPT = 35 {           ; Voss comes along; the mayor, confronted
+        !pet "corwin", 13, "come", 13, 13, "tapped", 13, "drums", 13, "ledger", 13, 13, 13
+}
+!if TYPESCRIPT = 36 {           ; Voss comes along
+        !pet "corwin", 13, "come", 13, 13
+}
+!if TYPESCRIPT = 37 {           ; two conversations left at once
+        !byte 13, 13
 }
 !if TYPESCRIPT = 3 {            ; tests/test_talk_input.py: junk, 14 letters, 3 DEL, RETURN, DEL, RETURN
         !pet "12!x", 13, "abcdefghijklmn", 20, 20, 20, 13, 20, 13

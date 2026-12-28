@@ -23,8 +23,8 @@ FINDS = [f['word'] for f in ROAD['finds']]
 TRIP = {'cinderhill': ('exit 5 41 5 41 testroad 29 18',)}
 
 
-def ids(*words):
-    return [ROAD['keywords'].index(w) for w in words]
+def ids(*words, D=ROAD):
+    return [D['keywords'].index(w) for w in words]
 
 
 def model():
@@ -87,26 +87,36 @@ def refused():
     broken('an aside that teaches the word', 'NAIL', ('Then drink more water.', 'Then drink more water. And a NAIL.'), file='keeper.txt')
 
 
-def mask(f):
+def mask(flags, D=ROAD):
     """The model's flags as loc_flags has them."""
-    return sum(1 << (ROAD['face']['done'] + int(x[5:]) if x.startswith('face ') else ROAD['flags'].index(x)) for x in f.flags)
+    return sum(1 << (D['face']['done'] + int(x[5:]) if x.startswith('face ') else D['flags'].index(x)) for x in flags)
 
 
-def play(name, script, typed, walk=60, known=(), flags=('OPENED',), sick=(), again=False, **defines):
+def know(D, *words):
+    """The build option for up to six more known words."""
+    n = [*ids(*words, D=D), 0, 0, 0, 0, 0, 0]
+    return {'KNOW_IDS': n[0] | n[1] << 8 | n[2] << 16, 'KNOW_IDS2': n[3] | n[4] << 8 | n[5] << 16}
+
+
+def play(name, script, typed, walk=60, known=(), flags=('OPENED',), sick=(), again=False, then=(), place='testroad', after=None, **defines):
     """The keeper hears 'typed' ('' is RETURN on an empty line, 1 is Vesna) in the game and in the model: after
     every line the conversation, its colours and the flags agree. again: after that, the squad is back and T
-    is pressed once more."""
-    d = {'START_PLACE': 1, 'AUTOWALK': walk, 'SET_FLAGS': sum(1 << ROAD['flags'].index(x) for x in flags), **defines}
+    is pressed once more, and they hear 'then'. Returns the reads after the last line, (seconds, address, size) as
+    after(labels) names them."""
+    D = data(place)
+    on_road = place == 'testroad'
+    d = {'START_PLACE': int(on_road), 'AUTOWALK': walk, 'SET_FLAGS': mask(flags, D), **defines}
+    care = mask([*D['flags'], *(f'face {i}' for i in range(len(D['face']['denials']) + 1))], D)     # (not what has been overheard)
     if script:
         d['TYPESCRIPT'] = script
-    prg = vice.build(d, extra_places=('testroad',), extra_meta=TRIP)
+    prg = vice.build(d, extra_places=('testroad',) if on_road else (), extra_meta=TRIP if on_road else None)
     lab = vice.labels(prg)
-    f = Face(known=ROAD['known_ids'] + ids(*known), flags=flags, sick=sick)
+    f = Face(known=D['known_ids'] + ids(*known, D=D), flags=flags, sick=sick, place=place)
     entries, want = [(ln, None) for ln in f.enter()], []
 
     def note():
         lines = [(ln, c or (CYAN if isinstance(ln, Other) else LGREY)) for ln, c in entries][-15:]
-        want.append((lines, mask(f), f.wants(), f.due()))
+        want.append((lines, mask(f.flags, D), f.wants(), f.due()))
     note()
     for w in typed:
         if w == '1' and 'VESNA' in sick:
@@ -122,16 +132,20 @@ def play(name, script, typed, walk=60, known=(), flags=('OPENED',), sick=(), aga
             entries += [(ln, None) for ln in said]
         note()
     if again:
-        f = Face(known=f.known, flags=f.flags, sick=sick)
+        f = Face(known=f.known, flags=f.flags, sick=sick, place=place)
         entries = [(ln, None) for ln in f.enter()]
         note()
+        for w in then:
+            entries += [(f'> {w.upper()}', YELLOW)] + [(ln, None) for ln in f.ask(w)]
+            note()
     hits, after = vice.break_reads(prg, lab['talk_thint'], len(want), [
         (lab['conv_text'], 15 * 24), (lab['conv_col'], 15), (lab['conv_n'], 1), (lab['loc_flags'], 8)],
-        after=[(2.0, lab['game_mode'], 1), (2.0, 0xc400 + 23 * 40, 40), (2.0, lab['loc_flags'], 8), (2.0, 0xc000 + 22 * 40, 40)], timeout=60)
+        after=after(lab) if after else [(2.0, lab['game_mode'], 1), (2.0, 0xc400 + 23 * 40, 40), (2.0, lab['loc_flags'], 8), (2.0, 0xc000 + 22 * 40, 40)], timeout=60)
     for i, ((conv, cols, n, fl), (lines, m, _, _)) in enumerate(zip(hits, want)):
         got = [(talkview.text(conv[k * 24:k * 24 + 24]), cols[k]) for k in range(n[0])]
-        what = 'the opening' if not i else 'back again' if again and i == len(want) - 1 else f"'{typed[i - 1]}'"
-        check(got == lines and int.from_bytes(fl, 'little') == m, f'{name}, {what}: {got[-1][0]!r}, flags {int.from_bytes(fl, "little"):#x}' +
+        back = len(want) - 1 - len(then)
+        what = 'the opening' if not i else 'back again' if again and i == back else f"'{then[i - back - 1]}'" if again and i > back else f"'{typed[i - 1]}'"
+        check(got == lines and int.from_bytes(fl, 'little') & care == m, f'{name}, {what}: {got[-1][0]!r}, flags {int.from_bytes(fl, "little"):#x}' +
               ('' if got == lines else f', want {lines}'))
     return after, want[-1], f, entries
 

@@ -4,11 +4,24 @@ person o
 name ODALYS
 role CARAVAN TRADER
 greet A trader in a dusty long coat leans on a wagon wheel, counting coins.
+greeting after flag ENDED
+  say Odalys is counting coins again, and pushes a few of them back.
+greeting after flag COMING
+  say Odalys has left the wagons alone for once, and keeps well to the back.
 greeting after BISCUIT
   say A muddy dog thumps its tail. Odalys looks up, and almost smiles.
 deflect Buy something first, friend. Then we'll talk.
 unknown Never traded in that.
 
+; other answers, once something is known or has happened: the first that applies counts
+topic WATER,BARRELS,DRUMS,COOLANT after flag ENDED
+  say I buy from Hesper now, at twice the price. It's still a good price. Don't tell Hesper.
+topic CORWIN,MAYOR after flag ENDED
+  say He told me it was spare. I never asked twice. I should have.
+topic VOSS after flag COMING
+  say So that's him. He looked at my wagons and didn't say a word. I'd rather he had.
+
+; what everybody hears
 topic NAME
   say Odalys Finch, of the Finch caravans. Water, salt, tools. Mostly water.
 topic JOB,WORK

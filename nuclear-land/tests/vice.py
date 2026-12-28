@@ -346,12 +346,26 @@ def memread(prg, addr, length, wait_s=4.0, warp=True, port=None, extra_reads=(),
                 break
 
 
-@slot()
+class _TooLate(Exception):
+    """The program was in memory before the breakpoint was set, so it may have been past it already."""
+
+
 def break_reads(prg, addr, hits, regions, after=(), port=None, timeout=120):
     """Run `prg` (warp, game disk attached) with an exec breakpoint at `addr`. Each of the first
     `hits` times the CPU gets there, read `regions` [(addr, length)] while it is stopped. After the
     last hit, resume and read `after` [(wait_s, addr, length)] at those times from then.
-    Returns ([[bytes per region] per hit], [bytes per after-read])."""
+    Returns ([[bytes per region] per hit], [bytes per after-read]).
+    On a busy machine the monitor may answer only when the game runs already: then it starts all over."""
+    for _ in range(5):
+        try:
+            return _break_reads(prg, addr, hits, regions, after, port, timeout)
+        except _TooLate:
+            pass
+    raise RuntimeError('the game was always faster than the breakpoint')
+
+
+@slot()
+def _break_reads(prg, addr, hits, regions, after, port, timeout):
     port = port or free_port()
     args = [X64SC, '-warp', *VIDEO, *drive_args(prg), '-autostartprgmode', '1', '-sounddev', 'dummy',
             '-binarymonitor', '-binarymonitoraddress', f'ip4://127.0.0.1:{port}', '-autostart', str(prg)]
@@ -390,6 +404,9 @@ def break_reads(prg, addr, hits, regions, after=(), port=None, timeout=120):
 
         rid = send(0x12, struct.pack('<HHBBBB', addr, addr, 1, 1, 4, 0))    # exec checkpoint, stops
         wait_for(0x11, rid)
+        code = Path(prg).read_bytes()[2 + addr - 0x0801:][:3]
+        if get(addr, len(code)) == code:
+            raise _TooLate
         send(0xaa)                                                           # resume
         got = []
         for _ in range(hits):

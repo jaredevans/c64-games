@@ -43,6 +43,7 @@ GREET_SIZE = 4
 NEED_FLAG = 64
 NEED_NONE = 255
 END_TOP = 3
+END_LIST = 254
 shared_words
         !byte 14, 1, 13, 5, 0, 0, 0, 0, 0, 0, 0, 0
         !byte 10, 15, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0

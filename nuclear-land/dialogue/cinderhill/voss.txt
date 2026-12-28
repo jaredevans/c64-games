@@ -1,15 +1,31 @@
 ; Abel Voss, the reactor engineer, alive under the dome, behind a bolted door (spec: Cast).
-; The final conversation: explains the tapped line and names Corwin.
-; M5 mechanic: once Voss has answered CORWIN, leaving the conversation runs the ending (see
-; README.md in this folder for the two ending texts). Voss's lines never put a proof word
-; (CARTS BARRELS TRACKS TAPPED DRUMS) in capitals, so talking to Voss can't count as finding proof.
+; He explains the tapped line and names Corwin. Then he can be asked to COME along: the town gathers in front of the
+; town hall, and Corwin is confronted there (confront.txt). His own lines never put a word that answers a denial
+; (CARTS BARRELS TRACKS TAPPED DRUMS LEDGER) in capitals: the squad has to find those out.
 person v
 name VOSS
 role REACTOR ENGINEER
 greet A thin grey man in a filthy coverall lowers his wrench. Nobody has used that knock in years. You're not the mayor's men. Good.
+greeting after flag ENDED
+  say Voss looks up from the dials. He has shaved. The needle hasn't moved all day.
+greeting after flag COMING
+  say Voss stands blinking in the daylight, the wrench still in his hand. After you.
 deflect Not now. Help me keep this thing alive first.
 unknown No idea. I've been down here too long.
 
+; other answers, once something is known or has happened: the first that applies counts
+topic REACTOR,COOLANT,VALVE after flag ENDED
+  say Hear that? No, nor do I. That's how a reactor sounds when it isn't thirsty.
+topic JOB,WORK,HIDING,HIDE after flag ENDED
+  say Two of Brandt's people take the nights now. I sleep in my own bed. I'd forgotten it had springs.
+topic CORWIN,MAYOR,PROOF after flag ENDED
+  say Twelve years he ran this town, and most of them well. That's the part I can't work out.
+topic COME,UP after flag ENDED
+  say I belong down here. Come by any time. Two knocks, then three.
+topic COME,UP,HIDING,HIDE after flag COMING
+  say I'm here, aren't I? Let's not keep him waiting.
+
+; what everybody hears
 topic NAME,ABEL,VOSS
   say Abel Voss. I've kept this reactor going for twenty years. The last few weeks, by hand.
 topic JOB,WORK
@@ -23,7 +39,8 @@ topic COOLANT
 topic VALVE
   say Look at the valve behind the dome. There's a tap on it I never put there.
 topic CORWIN,MAYOR
-  say Silas Corwin. I caught his men at the valve, filling tanker carts. I told him. He smiled and said I was tired. The next night they came for me, and I bolted myself in down here. He sells our coolant to the caravans by the barrel.
+  set NAMED
+  say Silas Corwin. I caught his men at the valve, filling carts. I told him so, and he smiled. The next night they came for me, and I bolted myself in. He sells our coolant by the barrel. Let me COME up with you, and I'll say it to his face.
 topic HIDING,HIDE
   say If I came out, Corwin's men would see I had an accident. Down here the Keepers' seal keeps me safe, and the reactor needs me.
 topic KEEPERS,BRANDT
@@ -58,3 +75,9 @@ topic JORY
   say Jory from the pump? I hope that fever was only a fever.
 topic HESPER,TANKS,WATER
   say Hesper measures every drop. Hesper must have noticed.
+topic COME,UP
+  needs flag NAMED
+  set COMING
+  say The bypass will hold for a day. I've been down here long enough. The town hall, then. I want to see his face.
+  else Up there? Not until you know why I'm down here.
+  hint He's afraid of somebody up there. Ask him about the mayor.

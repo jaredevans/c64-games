@@ -7,7 +7,7 @@ dlg_c
 dlg_c_name   !byte 67, 79, 82, 87, 73, 78, 0
 dlg_c_role   !byte 77, 65, 89, 79, 82, 32, 79, 70, 32, 67, 73, 78, 68, 69, 82, 72, 73, 76, 76, 0
 dlg_c_greets
-        !byte 42, 255
+        !byte 43, 255
         !word dlg_c_greet0
         !byte 255, 255
         !word dlg_c_greet1
@@ -73,25 +73,25 @@ dlg_c_keys
 dlg_c_topics
         !byte 255, 255, 255
         !word dlg_c_t0_say, dlg_c_deflect, dlg_c_t0_rev, dlg_c_t0_aside, 0
-        !byte 44, 255, 255
+        !byte 45, 255, 255
         !byte 255, 255, 255
         !word dlg_c_t1_say, dlg_c_deflect, dlg_c_t1_rev, dlg_c_t1_aside, 0
-        !byte 43, 255, 255
+        !byte 44, 255, 255
         !byte 255, 255, 255
         !word dlg_c_t2_say, dlg_c_deflect, dlg_c_t2_rev, dlg_c_t2_aside, 0
-        !byte 46, 43, 255
+        !byte 47, 44, 255
         !byte 255, 255, 255
         !word dlg_c_t3_say, dlg_c_deflect, dlg_c_t3_rev, dlg_c_t3_aside, 0
-        !byte 40, 255, 255
+        !byte 41, 255, 255
         !byte 255, 255, 255
         !word dlg_c_t4_say, dlg_c_deflect, dlg_c_t4_rev, dlg_c_t4_aside, 0
         !byte 31, 255, 255
         !byte 255, 255, 255
         !word dlg_c_t5_say, dlg_c_deflect, dlg_c_t5_rev, dlg_c_t5_aside, 0
-        !byte 49, 255, 255
+        !byte 50, 255, 255
         !byte 255, 255, 255
         !word dlg_c_t6_say, dlg_c_deflect, dlg_c_t6_rev, dlg_c_t6_aside, 0
-        !byte 42, 255, 255
+        !byte 43, 255, 255
         !byte 255, 255, 255
         !word dlg_c_t7_say, dlg_c_deflect, dlg_c_t7_rev, 0, 0
         !byte 255, 255, 255

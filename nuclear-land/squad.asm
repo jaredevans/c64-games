@@ -259,9 +259,9 @@ game_reset
         sta game_over
         jmp state_clear_all
 
-; the_end: the location's ending (places/<name>.txt 'ending'), in the walking charset: the good one with
-; end_need or more of its proofs on the Known list, the open one with fewer, how many the squad found,
-; and THE END. RETURN then starts a new game (restart).
+; the_end: the location's ending (dialogue/<name>/ending.txt), in the walking charset, with the sentences whose word
+; or flag the squad found, and THE END. RETURN: the squad stays, and stands at (end_x, end_y) in the town
+; when this returns (talk_leave draws it). F1: a new game (restart).
 !zone the_end
 the_end
         sei
@@ -288,73 +288,78 @@ the_end
         sta COLRAM+$2e8,x
         inx
         bne -
-        lda #0                  ; the proofs found
-        sta end_n
-        ldy #0
--       lda end_proof,y
-        jsr known_has           ; (keeps Y)
-        bcc +
-        inc end_n
-+       iny
-        cpy end_proof_n
-        bne -
-        lda end_n
-        cmp end_need
-        bcc +
-        lda end_good
-        ldx end_good+1
-        bne ++
-+       lda end_open
-        ldx end_open+1
-++      sta zp_src
-        stx zp_src+1
+        lda end_text
+        sta zp_src
+        lda end_text+1
+        sta zp_src+1
         lda #<(SCREEN_A + END_TOP*40 + 2)
         sta zp_dst
         lda #>(SCREEN_A + END_TOP*40 + 2)
         sta zp_dst+1
+        lda #1
+        sta end_blank
+.part   ldy #0
+        lda (zp_src),y
+        cmp #END_LIST
+        beq .done
+        jsr need_met
+        lda #0
+        rol
+        sta end_say             ; 1: this part is there
+        lda #1
+        jsr .on
 .line   ldy #0
         lda (zp_src),y
         cmp #$ff
-        beq .done
+        beq .next
 -       lda (zp_src),y
         beq .eol
+        ldx end_say
+        beq +
         sta (zp_dst),y
-        iny
++       iny
         bne -
-.eol    iny                     ; past the 0: the next row's text
+.eol    sty end_n
+        iny                     ; past the 0: the next row's text
         tya
-        clc
+        jsr .on
+        lda end_say
+        beq .line
+        lda end_n               ; one blank row at a time
+        bne +
+        lda end_blank
+        bne .line
+        lda #1
+        bne ++
++       lda #0
+++      sta end_blank
+        jsr .down
+        jmp .line
+.next   lda #1
+        jsr .on
+        jmp .part
+.on     clc                     ; zp_src A bytes on
         adc zp_src
         sta zp_src
         bcc +
         inc zp_src+1
-+       jsr .down
-        jmp .line
-.done   jsr .down               ; a blank row, then the count
-        lda end_n
-        ora #'0'
-        sta txt_found_n
-        lda end_proof_n
-        ora #'0'
-        sta txt_found_of
-        lda #<txt_found
-        ldx #>txt_found
-        jsr text_put
++       rts
+.done
         ldx #7
 -       lda txt_the_end,x
         sta SCREEN_A + 22*40 + 16,x
         dex
         bpl -
-        ldx #26
--       lda txt_again,x
-        sta SCREEN_A + 24*40 + 6,x
+        ldx #37
+-       lda txt_keys,x
+        sta SCREEN_A + 24*40 + 1,x
         dex
         bpl -
         lda #1
         sta game_over
         lda #D011_TXT
         sta VIC_CTRL1
-        ldx #50                 ; a second first, so the RETURN that left Voss doesn't count
+        ldx #50                 ; a second first, and the RETURN that left the conversation doesn't count
 .frame  lda VIC_RASTER
         cmp #250
         bne .frame
@@ -363,20 +368,46 @@ the_end
         beq -
         dex
         bne .frame
+.held   jsr .scan
+        lda SFDX
+        cmp #64
+        bne .held
         lda #0
         sta KEYBUF_N
-.key
-!ifdef RESTART_TEST {           ; tests/test_restart.py: RETURN is pressed
-        lda #13
+.key    jsr .scan
+        jsr GETIN
+        cmp #KEY_F1
+        beq restart
+        cmp #13
+        bne .key
+        sei                     ; the squad stays (GETIN enables interrupts)
+        lda #0
+        sta game_over
+        jsr room_enter
+        lda end_x
+        sta leader_x
+        lda end_y
+        sta leader_y
+        lda #COL_BORDER
+        sta VIC_BORDER
+        lda #1
+        sta VIC_IRQEN
+        jmp cam_set
+.scan   jsr SCNKEY              ; (no interrupts: scan the keyboard here)
+!ifdef END_KEY {                ; tests/test_ending.py, test_restart.py: this key is pressed
+        lda #END_KEY
         sta KEYBUF
         lda #1
         sta KEYBUF_N
 }
-        jsr SCNKEY              ; (no interrupts: scan the keyboard here)
-        jsr GETIN
-        cmp #13
-        bne .key
-        ; fall through
+!ifdef END_HELD {               ; tests/test_ending.py: RETURN is down all the time
+        lda #13
+        sta KEYBUF
+        lda #1
+        sta KEYBUF_N
+        sta SFDX
+}
+        rts
 
 ; restart: a new game, through the whole start-up again (start calls game_reset)
 restart
@@ -394,13 +425,12 @@ restart
         inc zp_dst+1
 +       rts
 
-txt_found   !scr "the squad found "
-txt_found_n !scr "0 of the "
-txt_found_of !scr "0 proofs.", 0
 txt_the_end !scr "the end."
-txt_again   !scr "press return to play again."
+txt_keys    !scr "return: stay here       f1: a new game"
 restarted   !byte 0             ; 1 once a game has been restarted (tests)
 end_n       !byte 0
+end_say     !byte 0
+end_blank   !byte 0
 game_over   !byte 0
 
 ; squad_step: once per completed step (from on_step_end) - radiation, Maren's recovery, cooldown

@@ -16,8 +16,9 @@ CYAN = 3
 
 def main():
     set_palette(vice.palette())
-    ref = vice.screenshot(vice.build({'AUTOWALK': 21}), AT)      # same walk, no T
-    prg = vice.build({'AUTOWALK': 18, 'TYPESCRIPT': 1})           # T, then RETURN at once
+    # (without wanderers: they stand still during a talk, so the two runs would find Pip in different spots)
+    ref = vice.screenshot(vice.build({'AUTOWALK': 21, 'NOWANDER': 1}), AT)      # same walk, no T
+    prg = vice.build({'AUTOWALK': 18, 'TYPESCRIPT': 1, 'NOWANDER': 1})           # T, then RETURN at once
     lab = vice.labels(prg)
     shot = vice.screenshot(prg, AT)
     shot.save(vice.BUILD / 'talk_leave.png')
@@ -37,7 +38,7 @@ def main():
 
     # review #1: T pressed while a direction key is held enters the conversation without stepping;
     # after leaving, the town is the same as when nothing happened (AUTOWALK 21)
-    prg = vice.build({'AUTOWALK': 23, 'TYPESCRIPT': 1})
+    prg = vice.build({'AUTOWALK': 23, 'TYPESCRIPT': 1, 'NOWANDER': 1})
     lab = vice.labels(prg)
     shot = vice.screenshot(prg, AT)
     shot.save(vice.BUILD / 'talk_leave_tk.png')
@@ -47,7 +48,6 @@ def main():
                ref.crop((x0, y0 + 24, x0 + 320, y0 + 160)).tobytes(), 'T + K: town as before')
 
     # review #5: after leaving, two steps down scroll the map exactly as without the talk
-    # (without wanderers: they stand still during a talk, so the two runs would find Pip in different spots)
     talked = vice.build({'AUTOWALK': 25, 'TYPESCRIPT': 1, 'NOWANDER': 1})
     walked = vice.build({'AUTOWALK': 26, 'NOWANDER': 1})
     for n in (0, 100, 300):

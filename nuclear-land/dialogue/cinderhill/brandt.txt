@@ -7,12 +7,25 @@ person b
 name BRANDT
 role WARDEN OF THE KEEPERS
 greet A tall Keeper in patched grey stands square in the gate, arms folded.
+greeting after flag ENDED
+  say The Warden stands beside the mayor, arms folded, and gives you a short nod.
+greeting after flag COMING
+  say The Warden stands at the edge of the crowd and watches the mayor, not you.
 greeting after flag INSIDE
   say The Warden steps aside, just far enough.
 deflect That is Keeper business.
 unknown Not my concern.
 
 ; other answers, once something is known or has happened: the first that applies counts
+topic CORWIN,MAYOR after flag ENDED
+  say He stays where I can see him. The free bread has stopped. We're managing.
+topic DIMMERS,TAMSIN after flag ENDED
+  say We talked for an hour. Nobody shouted. It was very tiring.
+topic GATE after flag ENDED
+  say The gate stays open by day now. Warden's orders. My orders.
+topic VOSS,GHOST,LIGHTS after flag COMING
+  set NIGHT
+  say I let Voss in at my gate that night, white as chalk. Then I sealed the place with him inside. I owe that man an apology. I'm working on the words.
 topic RUNOFF,DITCH after RUNOFF
   say Warm water, running out of my own compound? Then Tamsin has a point. Don't say I said so.
 

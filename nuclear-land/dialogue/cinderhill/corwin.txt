@@ -1,5 +1,5 @@
 ; Mayor Silas Corwin, town hall (spec: Cast). Every topic is answered,
-; and every answer is a warm lie or a deflection. Never confesses in v1.
+; and every answer is a warm lie or a deflection. He confesses in confront.txt, once Voss has come up.
 ; Clue: blames OUTSIDERS. A careful player can catch the lies against what others say.
 person c
 name CORWIN

@@ -12,7 +12,6 @@ LOC_PEOPLE    = 7               ; townspeople with a sprite
 LOC_CAST      = 8               ; everyone who can be talked to
 LOC_EXITS     = 8
 LOC_SPOTS     = 16              ; skill spots
-LOC_PROOFS    = 8
 LOC_FINDS     = 16
 LOC_LOOKS     = 16
 LOC_KINDTILES = 64
@@ -172,13 +171,9 @@ face_after    = face_cast + 1                   ; needs code: from when on
 face_until    = face_after + 1                  ; the flag the confession sets
 face_done     = face_until + 1                  ; the first of its own flags: begun, then one per denial
 
-; the ending: leaving end_cast after they answered topic end_topic
-end_cast      = face_done + 1                   ; $ff: none here
-end_topic     = end_cast + 1
-end_need      = end_topic + 1                   ; proofs for the good one
-end_proof_n   = end_need + 1
-end_proof     = end_proof_n + 1                 ; word ids
-end_good      = end_proof + LOC_PROOFS          ; -> text rows, 0-terminated, $ff after the last
-end_open      = end_good + 2
+; the ending, once the confession has been heard and the squad leaves
+end_x         = face_done + 1                   ; the squad stands here afterwards; $ff: no ending here
+end_y         = end_x + 1
+end_text      = end_y + 1                       ; -> parts: a needs code, rows of text (0 after each), $ff; END_LIST after the last
 
-loc_data      = end_open + 2                    ; texts, lists, words
+loc_data      = end_text + 2                    ; texts, lists, words

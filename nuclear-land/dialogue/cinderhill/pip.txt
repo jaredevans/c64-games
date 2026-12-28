@@ -4,11 +4,24 @@ person p
 name PIP
 role A KID
 greet A skinny kid with a slingshot skids to a stop and stares at your boots.
+greeting after flag ENDED
+  say Pip skids to a stop and salutes you with a slingshot.
+greeting after flag COMING
+  say Pip has squeezed through to the front, and is standing on tiptoe.
 greeting after BOLT
   say Pip spots something shiny in your hand and stops dead. Is that...?
 deflect Pip sticks out a tongue. Not telling!
 unknown Huh? Is that a grown-up word?
 
+; other answers, once something is known or has happened: the first that applies counts
+topic CORWIN,MAYOR after flag ENDED
+  say He doesn't pat my head any more. The Warden's watching.
+topic GHOST,HATCH,LIGHTS after flag COMING
+  say There isn't a ghost. It was Mister Voss, under the HATCH, hitting pipes. I'm a bit sad about it.
+topic VOSS after flag COMING
+  say Mister Voss was the ghost! I knew the ghost was nice.
+
+; what everybody hears
 topic NAME
   say Pip. Just Pip. I know everybody in town. Like JORY, who's sick. And ODALYS, who has sweets.
 topic JOB,WORK

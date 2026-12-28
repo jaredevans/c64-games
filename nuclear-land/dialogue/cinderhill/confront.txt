@@ -1,0 +1,50 @@
+; Mayor Corwin, confronted in front of the town hall once Voss has come up (format: dialogue/README.md), and what
+; he says when it is over. Nobody has to have found everything: one word per denial is enough.
+person c
+name CORWIN
+role MAYOR, FOR NOW
+greet The mayor stands by the town hall steps, the Warden beside him. No open arms this time.
+unknown Ask somebody else. I've said a good many things, and not many were so.
+topic NAME
+  say Silas Corwin. Just that, now.
+topic JOB,WORK
+  say None. The town will choose somebody. I'd choose Hesper, if anyone asked me. Nobody will.
+topic VOSS
+  say He told me to my face. I could have listened. I sent three men to his door instead.
+topic WATER,COOLANT,BARRELS,DRUMS,LEDGER
+  say Ten barrels, in a dry spring, to pay for medicine. Then twenty. By forty I'd stopped telling myself it was for medicine.
+topic OUTSIDERS,SABOTAGE
+  say There were none. People wanted somebody to blame, and strangers are easy.
+topic CARAVAN,ODALYS,FINCH
+  say Odalys never asked where it came from. I made sure of that.
+
+confront after flag COMING until flag ENDED
+  start Friends! What a crowd! And Abel, poor Abel. We thought you'd wandered off into the wastes.
+  start VOSS I didn't wander, Silas. Your men came to my door.
+  again Still here, friends? Let's all go home.
+  brush That's not what we're talking about, friend.
+  unfound Says who? Show these good people something, friend.
+  silence The mayor looks at his boots and says nothing.
+  crowd the crowd is doubtful
+  confess VOSS You drained my reactor and sold its water. You sent men after me, and let strangers take the blame.
+  confess It was only ten barrels, at first. It was a dry spring. Yes. All of it. Yes, I did that.
+denial Nobody has touched the coolant line. Nobody!
+  by TAPPED TRACKS CARTS
+  hint Nobody touched it, he says. What did we find at the valve, or by the back fence?
+  reply VOSS There's a second tap on it, Silas. I never fitted that.
+  reply JORY after CARTS I saw them. Three nights running, filling carts.
+  reply HESPER after flag READS And here are my tanks, those same three nights.
+  crowd the crowd is listening
+denial A few barrels, yes. Grain, friends! Only grain.
+  by BARRELS DRUMS
+  hint Grain, he says. The caravan knows better. So does the storehouse.
+  reply VOSS Grain isn't warm. That water has been through my core.
+  reply ODALYS after BARRELS Forty a week, and I never sold a grain of it.
+  reply TAMSIN after RUNOFF So that's why my ditch runs hot.
+  crowd the crowd is murmuring
+denial Then my men did it behind my back! I'm as shocked as you are.
+  by LEDGER
+  hint Now it's his men. We need something only he could have written.
+  reply VOSS In your own hand, Silas. I told you to your face, and they came for me the next night.
+  reply BRANDT after flag NIGHT I let him in that night, white as chalk. I never asked why.
+  crowd the crowd is with you

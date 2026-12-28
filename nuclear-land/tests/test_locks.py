@@ -13,7 +13,7 @@ LOCKS = {('h', 'TANKS'): ['GAUGE'], ('h', 'GAUGE'): ['GAUGE'], ('b', 'VOSS'): ['
          **{('o', t): ['STAMP', 'BISCUIT', 'DRUMS'] for t in ('WATER', 'BARRELS', 'COOLANT')},
          ('o', 'STAMP'): ['STAMP'], ('o', 'BISCUIT'): ['BISCUIT'],
          **{('p', t): ['BOLT'] for t in ('GHOST', 'HATCH', 'BOLT')},
-         ('b', 'LOGBOOK'): ['LOGBOOK'], ('t', 'LOGBOOK'): ['LOGBOOK'], ('h', 'LEDGER'): ['LEDGER']}
+         ('b', 'LOGBOOK'): ['LOGBOOK'], ('t', 'LOGBOOK'): ['LOGBOOK'], ('h', 'LEDGER'): ['LEDGER'], ('v', 'COME'): ['flag NAMED']}
 OPENS = {'GAUGE': [], 'RUNOFF': ['LIGHTS'], 'STAMP': ['BARRELS'], 'BISCUIT': ['BARRELS'], 'DRUMS': ['BARRELS'],
          'LOGBOOK': ['LIGHTS'], 'LEDGER': [], 'KNOCK': [], 'BOLT': ['HATCH'], 'TREATED': ['CARTS']}
 CLUES = ['HATCH', 'BARRELS', 'LIGHTS', 'CARTS']

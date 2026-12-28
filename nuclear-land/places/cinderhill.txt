@@ -139,6 +139,17 @@ hear 34 2 38 6 until HATCH
 hear 22 2 43 13 until HATCH
   say a dull bang, somewhere under the yard.
 
+; Voss is up, and the town gathers
+hear 22 2 43 13 after flag COMING until flag ENDED once
+  say voss squints at the light, and walks on.
+hear 22 17 43 30 after flag COMING until flag ENDED once
+  say "voss? abel voss? he's alive!"
+hear 13 31 35 45 after flag COMING until flag ENDED once
+  say the whole town is here. corwin smiles.
+; ... and has gone home again
+hear 1 8 20 17 after flag ENDED once
+  say "a full bucket! look, a full one!"
+
 ; overheard on walking into a part of town
 hear 1 8 20 17 until GAUGE once
   say "half a bucket today. half!"
@@ -338,5 +349,22 @@ kind DITCH
   ROOK no tracks. animals avoid it.
 
 
-; once Voss has named Corwin, leaving him ends the game (texts: dialogue/cinderhill/ending.txt)
-ending after v CORWIN proofs CARTS BARRELS TRACKS TAPPED DRUMS LEDGER need 2
+; Voss comes along (his answer to COME): the town gathers in front of the town hall, around the mayor, who is
+; confronted there (dialogue/cinderhill/confront.txt). When that is over, everybody goes home; Brandt keeps an eye on him.
+scene after flag COMING
+  say voss comes with you.
+  person h 28 43
+  person b 35 42
+  person t 34 44
+  person j 27 42 after flag TREATED
+  person o 25 44
+  person p 29 42
+  tile 34 40 VOSS_HEAD
+  tile 34 41 VOSS_BODY
+  tile CORE 22 8 FLOOR
+  tile CORE 22 9 FLOOR
+scene after flag ENDED
+  say the crowd goes home. it's quiet again.
+  person b 32 40
+; ... and the squad, after the ending (dialogue/cinderhill/ending.txt), stands here
+ending 30 43

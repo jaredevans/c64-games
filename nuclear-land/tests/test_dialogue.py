@@ -22,15 +22,11 @@ BASE = 'person h\nname X\nrole Y\ngreet Hi.\ndeflect No.\nunknown What?\n'
 
 
 def made_up(td, script):
-    """A place called bad in td, on the test road's map, with one person, a find and an ending."""
+    """A place called bad in td, on the test road's map, with one person and a find."""
     root = Path(td)
-    if 'topic DONE' not in script:
-        script += 'topic DONE\n  say The PROOF is here.\n'
     shutil.copytree(NL / 'maps', root / 'maps')
     for f, text in (('places/bad.txt', 'title BAD\narrive hello.\nmap testroad\ncast h X colour 1 portrait hesper\n'
-                     'known REACTOR VOSS\nperson h 30 18\nfind NAIL at 31 18\n  say a nail.\n'
-                     'ending after h DONE proofs PROOF need 1\n'),
-                    ('dialogue/bad/ending.txt', 'ending good\nGood.\nending open\nOpen.\n'),
+                     'known REACTOR VOSS\nperson h 30 18\nfind NAIL at 31 18\n  say a nail.\n'),
                     ('dialogue/shared.txt', 'NAME known\nJOB known\n'), ('dialogue/bad/h.txt', script)):
         (root / f).parent.mkdir(parents=True, exist_ok=True)
         (root / f).write_text(text)
@@ -49,13 +45,12 @@ def main():
     check(not any(w in t['reveals'] for p in d['people'].values() for t in p['topics'].values()
                   for w in ('TRACKS', 'TAPPED')), 'no answer reveals TRACKS or TAPPED')
 
-    # the two ending texts (dialogue/cinderhill/ending.txt), wrapped to the ending screen's 36 columns,
-    # each fitting its rows
-    end = d['ending']['texts']
-    for k, ls in end.items():
-        check(all(len(ln) <= make_dialogue.END_WIDTH for ln in ls) and 3 <= len(ls) <= make_dialogue.END_ROWS
-              and '' in ls, f'ending {k}: {len(ls)} lines of at most {make_dialogue.END_WIDTH} columns, paragraphs apart')
-    check(' '.join(end['good'][:2]) == 'The squad brings Abel Voss up out of the dark.', 'good ending starts as written')
+    # the ending (dialogue/cinderhill/ending.txt), wrapped to the ending screen's 36 columns: with every sentence it fits
+    parts = d['ending']['text']
+    lines = [ln for x in parts for ln in x['lines']]
+    check(all(len(ln) <= make_dialogue.END_WIDTH for ln in lines) and 10 <= len(lines) <= make_dialogue.END_ROWS, f'the ending: {len(lines)} lines of at most {make_dialogue.END_WIDTH} columns')
+    check([x['after'] for x in parts] == [[], ['flag READS'], ['CARTS'], ['BARRELS'], ['RUNOFF'], ['flag NIGHT'], []] and
+          ' '.join(parts[0]['lines']).startswith('In front of the whole town,'), 'a sentence each for five who may speak up')
 
     def topic(who, name):
         return d['people'][who]['topics'][name]
@@ -166,7 +161,7 @@ def main():
     for why, word, body in (('PUMP and PUMPS (same first 4 letters)', 'collide', 'topic PUMP\n  say A.\ntopic PUMPS\n  say B.\n'),
                       ('a 25-letter word (no line fits 24 columns)', 'wider', 'topic PUMP\n  say ' + 'A' * 25 + '\n'),
                       ('an answer longer than the 15-line conversation area', 'lines', 'topic PUMP\n  say ' + 'word ' * 80 + '\n'),
-                      ('34 topics (32 asked-bits per person)', '34 topics',
+                      ('33 topics (32 asked-bits per person)', '33 topics',
                        ''.join(f'topic K{chr(65 + i // 26)}{chr(65 + i % 26)}X\n  say A.\n' for i in range(33))),
                       ('an else without a need', 'else', 'topic PUMP\n  say A.\n  else B.\n'),
                       ('a need for a word nobody can learn', 'nobody can find', 'topic PUMP\n  needs BANANA\n  hint A.\n  say A.\n'),
@@ -190,8 +185,7 @@ def main():
                       ('a word in a hint', 'CAPITALS', 'topic PUMP\n  needs NAME\n  say A.\n  hint The PUMP, maybe.\n'),
                       ('an aside by a stranger', 'BROOK', 'topic PUMP\n  say A.\n  aside BROOK B.\n'),
                       ('two asides in one topic', 'aside', 'topic PUMP\n  say A.\n  aside ROOK B.\n  aside DIALS C.\n'),
-                      ("a find's word in an aside", 'somewhere else', 'topic PUMP\n  say A.\n  aside ROOK A NAIL.\n'),
-                      ('a proof in an aside', 'proof', 'topic PUMP\n  say The PROOF is here.\ntopic DONE\n  say A.\n  aside ROOK So that is PROOF.\n')):
+                      ("a find's word in an aside", 'somewhere else', 'topic PUMP\n  say A.\n  aside ROOK A NAIL.\n')):
         with tempfile.TemporaryDirectory() as td:
             root = made_up(td, base + body)
             try:

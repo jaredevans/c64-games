@@ -80,17 +80,20 @@ def main():
     for g, w in zip(got, want, strict=True):
         check(g == w, f'spot: {w[0]} {w[1]} {" ".join(w[2])}' + ('' if g == w else f': {g}'))
     kw = p['keywords']
-    check(kw[:3] == ['NAME', 'JOB', 'CINDERHILL'] and len(kw) == 16 + 35 and kw[16:18] == ['REACTOR', 'VOSS'],
+    check(kw[:3] == ['NAME', 'JOB', 'CINDERHILL'] and len(kw) == 16 + 36 and kw[16:18] == ['REACTOR', 'VOSS'],
           'shared words have ids 0-15, Cinderhill\'s own 16 and up')
     check([kw[i] for i in p['known_ids']] == ['NAME', 'JOB', 'REACTOR', 'VOSS'], 'known on arrival: NAME JOB REACTOR VOSS')
-    check(p['flags'] == ['INSIDE', 'TREATED', 'OPENED', 'READS', 'NIGHT'], 'the flags that spots and answers set')
-    e = p['ending']
-    check((e['who'], e['topic'], e['proofs'], e['need']) == ('v', 'CORWIN', ['CARTS', 'BARRELS', 'TRACKS', 'TAPPED', 'DRUMS', 'LEDGER'], 2), 'the ending')
+    check(p['flags'] == ['INSIDE', 'TREATED', 'OPENED', 'READS', 'NIGHT', 'NAMED', 'COMING', 'ENDED'], 'the flags that spots and answers set')
+    check(p['ending']['at'] == (30, 43) and p['face']['until'] == 'ENDED', 'after the ending the squad stands in front of the town hall')
     check([c['letter'] for c in p['cast']] == list('hbtjopcv') and p['cast'][7]['tiles'] == ['VOSS_BODY', 'VOSS_HEAD'], 'the cast')
     check(make_place.place_list() == ['cinderhill'], 'Cinderhill is place 0, and the only one on the disk')
     size = len(make_disk.place_file(p, 0, {'cinderhill': 0})) - 2
     check(3000 < size <= 0x9180 - 0x5800, f'the location file fits ({size} bytes)')
 
+    broken('an ending on a wall', 'ending 30 43', 'ending 30 38', 'nobody can stand')
+    broken('an ending where somebody stands', 'ending 30 43', 'ending 32 40', 'WARDEN BRANDT')
+    broken('an ending in no scene', 'scene after flag ENDED', 'scene after flag NAMED', 'scene after flag ENDED',
+           line=(NL / 'places' / 'cinderhill.txt').read_text().split('ending 30 43')[0].count('\n') + 1)
     broken('an unknown tile', 'beside VALVE', 'beside VALVES', 'VALVES')
     broken('someone who is not in the cast', 'person j once', 'person z once', 'person z')
     broken('an unknown squad member', 'use ROOK beside RUTS_H', 'use BROOK beside RUTS_H', 'VESNA')
@@ -101,8 +104,7 @@ def main():
     broken('9 in the cast', 'cast v VOSS', 'cast w WALT colour 1\ncast v VOSS', '8 cast', line=15)
     broken('17 spots', '; outside the back fence\n', 'use ROOK on ROAD\n  say x\n' * 11, '16 spots', line=False)
     broken('49 local words', 'known REACTOR VOSS', 'known REACTOR VOSS ' + ' '.join(f'W{chr(65 + i // 26)}{chr(65 + i % 26)}'
-                                                                                 for i in range(14)), '49', line=False)
-    broken('an ending on a topic that does not exist', 'after v CORWIN', 'after v MONEY', 'MONEY')
+                                                                                 for i in range(13)), '49', line=False)
     broken('something to open that is not on the map', 'open GATE', 'open HATCH_OPEN', 'nothing on the map',
            line=next(s['line'] for s in p['spots']))
     broken('a spot that changes 86 cells or more', 'learn TRACKS', 'learn TRACKS\n  become ROAD_CRACK', '85', line=False,

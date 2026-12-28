@@ -44,8 +44,8 @@ places/<name>.txt (';' starts a comment):
     say <text>                          without 'in'), from when a word is known or a flag is set ('after' takes
                                       two words, too) until another is. 'once': the first time only. All three
                                       are optional; of several the first in the file counts that has its time
-  ending after v CORWIN proofs CARTS BARRELS need 2     leaving v once CORWIN is answered ends the
-                                      game: dialogue/<name>/ending.txt, 'good' with 2 of the proofs
+  ending 30 43                        after the confession (dialogue/<name>/confront.txt) dialogue/<name>/ending.txt
+                                      is shown; then the squad stands here, if the player stays
 
 Words: ids 0-15 are shared by all locations (dialogue/shared.txt), 16 and up belong to this one: the
 known ones, then every word an answer reveals, then what the spots and the finds teach. Only its find
@@ -68,7 +68,7 @@ MEMBERS = make_dialogue.MEMBERS
 HOWS = ['person', 'beside', 'on']
 SHARED_N = 16                   # word ids 0-15 are shared
 MAX_LOCAL, MAX_FLAGS, MAX_SPOTS, MAX_CAST, MAX_PLACES = 48, 64, 16, 8, 8
-MAX_KNOWN, MAX_PROOFS = 16, 8
+MAX_KNOWN = 16
 MAX_FINDS, MAX_LOOKS, MAX_KINDTILES, MAX_SETS, MAX_HEARS = 16, 16, 64, 48, 24
 MAX_ROOMS, MAX_WAYS, ROOM_NAME_W = 8, 24, 14
 MAX_SCENES, MAX_SCENE_PEOPLE, MAX_SCENE_CELLS = 4, 7, 63      # (scene.asm: 4 bytes per cell, one-byte index)
@@ -316,10 +316,10 @@ def _parse(path, tiles):
             if len(p['scenes']) > MAX_SCENES:
                 bad(f'more than {MAX_SCENES} scenes')
         elif word == 'ending':
-            m = re.fullmatch(r'after (\S) (\S+) proofs (.+) need (\d+)', rest)
-            if not m or m[1] not in letters() or not 1 <= int(m[4]) <= len(m[3].split()) <= MAX_PROOFS:
-                bad('ending after <cast letter> <TOPIC> proofs <WORDS> need <how many>')
-            p['ending'] = {'who': m[1], 'topic': m[2], 'proofs': m[3].split(), 'need': int(m[4]), 'line': n}
+            m = re.fullmatch(r'(\d+) (\d+)', rest)
+            if not m or p['ending']:
+                bad('once: ending X Y, the cell in the town where the squad stands afterwards')
+            p['ending'] = {'at': (int(m[1]), int(m[2])), 'line': n}
         else:
             bad(f'unknown line {raw!r}')
     for k in ('title', 'arrive'):
@@ -460,6 +460,25 @@ def _check_scenes(p, grid, bad):
                     bad(w['line'], f'{x} {y} is where {name} is')
 
 
+def _check_ending(p, grid, bad):
+    """After the ending the squad stands somewhere in the town, in a scene that begins with the confession."""
+    (x, y), line, after = p['ending']['at'], p['ending']['line'], f"flag {p['face']['until']}"
+    scene = next((s for s in p['scenes'] if s['after'] == after), None)
+    if not scene:
+        bad(line, f'an ending needs a scene after {after}: its line is what the squad reads then')
+    if not (x < make_map.W and y < make_map.H) or scene_grid(p, scene, grid)[y * make_map.W + x] >= make_tiles.BLOCK_BASE or \
+            [x, y] in [list(h) for h in p['map']['hot']]:
+        bad(line, f'nobody can stand at {x} {y}')
+    placed = {w['letter']: w for w in scene['people']}
+    for w in p['map']['people']:
+        x0, y0, x1, y1 = w['box'] or (w['x'], w['y'], w['x'], w['y'])
+        new = placed.get(w['letter'])
+        if new and new['at'] == (x, y) or not (new and not new['after']) and x0 <= x <= x1 and y0 <= y <= y1:
+            bad(line, f"{x} {y} is where {w['name']} is")
+    if any((0, x, y) == w['from'] for w in p['ways']) or any(e['rect'][0] <= x <= e['rect'][2] and e['rect'][1] <= y <= e['rect'][3] for e in p['map']['exits']):
+        bad(line, f'{x} {y} is a way or an exit')
+
+
 def hidden(who, known=(), end_flag=None):
     """Answers that another version of the topic would hide for good: a version has to teach the words and set
     the flags of the topics behind it. Not counted: versions after end_flag, words in known, and what a
@@ -527,9 +546,6 @@ def load(name, root=NL, extra_meta=()):
     reveals = [w for who in p['people'].values() for t in who['order'] for w in who['topics'][t]['reveals']]
     asides = [(who, t, w) for who in p['people'].values() for t in who['order'] if who['topics'][t]['aside']
               for w in who['topics'][t]['aside']['reveals']]
-    for who, t, w in asides if p['ending'] else ():
-        if w in p['ending']['proofs']:
-            raise ValueError(f"dialogue/{name}, {who['name']}, topic {t}: {w} is a proof: nobody in the squad can just say it")
     reveals += [w for _, _, w in asides]
     learned = [s['learn'] for s in p['spots'] if s['learn']]
     found = [x['word'] for x in p['finds']]
@@ -602,7 +618,7 @@ def load(name, root=NL, extra_meta=()):
             def bad_greeting(msg, who=who):
                 raise ValueError(f"dialogue/{name}, {who['name']}, greeting: {msg}")
             needs_ok(needs, bad_greeting)
-        for lost in hidden(who, at_start + p['known']):
+        for lost in hidden(who, at_start + p['known'], face and face['until']):
             raise ValueError(f'dialogue/{name}, {lost}')
 
     # where finds and looks are: something to be seen, with room for the squad beside or on it
@@ -645,15 +661,16 @@ def load(name, root=NL, extra_meta=()):
 
     e = p['ending']
     if e:
-        if e['who'] not in p['people'] or e['topic'] not in p['people'][e['who']]['order']:
-            bad(e['line'], f"{e['who']} has no topic {e['topic']}")
-        for w in e['proofs']:
-            if w not in words:
-                bad(e['line'], f'proof {w}, a word nobody can find')
-        e['texts'] = make_dialogue.parse_ending(talk / 'ending.txt')
-        if set(e['texts']) != {'good', 'open'}:
-            raise ValueError(f'{talk}/ending.txt: needs a good and an open ending')
+        if not face:
+            bad(e['line'], f'an ending needs a confession: dialogue/{name}/confront.txt')
+        e['text'] = make_dialogue.parse_ending(talk / 'ending.txt')
+
+        def bad_end(msg):
+            raise ValueError(f'dialogue/{name}/ending.txt: {msg}')
+        needs_ok([x for part in e['text'] for x in part['after']], bad_end)
     _check_scenes(p, grid, bad)
+    if e:
+        _check_ending(p, grid, bad)
     return p
 
 
@@ -832,14 +849,13 @@ def _place_asm(p, packed):
 
     e = p['ending']
     if e:
-        order = p['people'][e['who']]['order']
-        put('end_cast', letters.index(e['who']), order.index(e['topic']), e['need'], len(e['proofs']),
-            *(p['keywords'].index(w) for w in e['proofs']))
-        for k, lines in e['texts'].items():
-            text(f't_end_{k}', [c for ln in lines for c in scr(ln) + [0]], (255,))
-            put(f'end_{k}', f't_end_{k}', word=True)
+        put('end_x', *e['at'])
+        text('t_end', [c for part in e['text'] for c in (
+            make_dialogue.need_code(part['after'][0], p['keywords'], p['flags']) if part['after'] else none,
+            *(c for ln in part['lines'] for c in scr(ln) + [0]), 255)], (make_dialogue.END_LIST,))
+        put('end_text', 't_end', word=True)
     else:
-        put('end_cast', 255)
+        put('end_x', none)
     data.append('t_words')
     data += ['        !byte ' + ', '.join(str(c) for c in make_dialogue.word_codes(w)) for w in p['keywords'][SHARED_N:]]
     data.append('!if * > LOC_END {\n        !error "this location is too big for memory (LOC_END)"\n}')

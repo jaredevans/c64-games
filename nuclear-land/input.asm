@@ -879,25 +879,77 @@ walk_script
         +steps 1, K4_J, K_NONE
         +idle 1
 }
-!if AUTOWALK = 40 {             ; tests/test_ending.py: Dials finds the tap on the way, then down to Voss, T
-        +into_yard
-        +to_valve
-        +use
-        +valve_to_hatch
-        +use
-        +steps 1, K4_J, K_NONE
+!macro voss_to_town {           ; (21,9) beside him -> out of the hatch, (35,4)
+        +steps 2, K4_K, K_NONE
+        +steps 11, K4_J, K_NONE
         +idle 4
-        +cellar_to_voss
+        +steps 5, K4_J, K_NONE
+        +steps 3, K4_I, K_NONE
+        +steps 3, K_NONE, K5_L
+        +steps 4, K4_I, K_NONE
+        +steps 7, K4_J, K_NONE
+        +steps 3, K4_I, K_NONE
+        +steps 6, K4_J, K_NONE
+        +steps 4, K4_K, K_NONE
+        +steps 6, K4_J, K_NONE
+        +steps 3, K4_I, K_NONE
+        +steps 7, K4_J, K_NONE
+        +steps 5, K4_K, K_NONE
+        +steps 5, K4_J, K_NONE
+        +idle 4
+        +steps 11, K4_J, K_NONE
+        +steps 1, K4_I, K_NONE
+        +idle 4
 }
-!if AUTOWALK = 41 {             ; tests/test_restart.py: to the test road and back, to Voss, then (in the
-        +steps 1, K4_J, K_NONE  ; new game) 2 steps up
+!if AUTOWALK = 41 {             ; tests/test_restart.py: to the test road and back, to Voss, up again and to the
+        +steps 1, K4_J, K_NONE  ; mayor, then (in the new game) from the start to the mayor
         +idle 4
         +steps 1, K4_J, K_NONE
         +idle 4
         +to_cellar
         +cellar_to_voss
-        +steps 2, K4_I, K_NONE
+        +voss_to_town
+        +steps 1, K_NONE, K5_L
+        +steps 8, K4_K, K_NONE
+        +steps 4, K4_J, K_NONE
+        +steps 20, K4_K, K_NONE
+        +steps 9, K4_J, K_NONE
+        +steps 9, K4_K, K_NONE
+        +steps 8, K_NONE, K5_L
+        +press 2, 2, K2_T
+        +idle 4
+        +steps 8, K4_K, K_NONE
+        +steps 9, K4_J, K_NONE
+        +steps 9, K4_K, K_NONE
+        +steps 8, K_NONE, K5_L
+        +press 2, 2, K2_T
         +idle 1
+}
+!if AUTOWALK = 84 {             ; START_ROOM: beside the mayor, T; after the ending from (30,43) to him, T
+        +idle 4
+        +press 2, 2, K2_T
+        +idle 4
+        +steps 2, K4_I, K_NONE
+        +steps 1, K_NONE, K5_L
+        +press 2, 2, K2_T
+        +idle 1
+}
+!if AUTOWALK = 85 {             ; START_ROOM: below the mayor: him, Voss, him again
+        +idle 4
+        +press 2, 2, K2_T
+        +idle 4
+        +steps 2, K_NONE, K5_L
+        +press 2, 2, K2_T
+        +idle 4
+        +steps 2, K4_J, K_NONE
+        +press 2, 2, K2_T
+        +idle 1
+}
+!if AUTOWALK = 86 {             ; START_ROOM: beside Jory: Maren leads, U
+        +idle 4
+        +press 2, 1, K1_3
+        +idle 4
+        +use
 }
 !if AUTOWALK >= 50 and AUTOWALK <= 52 { ; tests/test_travel.py (TYPESCRIPT 15)
         +to_brandt
