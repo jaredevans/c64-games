@@ -83,6 +83,25 @@ def main():
     j = Talk('j', flags=('TREATED',))
     check(j.ask('CARTS') == topic('j', 'CARTS')['say'], 'treated, Jory talks')
 
+    # answers and greetings that depend on what the squad knows: versions of a topic, the first that applies counts
+    k = make_place.load('testroad')['people']['k']
+    t = Talk('k', place='testroad')
+    check(t.enter() == k['greets'][-1][1] == k['greet'], 'nothing known: the ordinary greeting')
+    plain = t.ask('GOSSIP')
+    check(not t.holding_back(), 'a version that does not apply yet is not "holding something back"')
+    t.known.append(t.keywords.index('RIBBON'))
+    check(t.enter() == k['greets'][0][1] != k['greet'], 'RIBBON known: another greeting')
+    t.ask('ROAD')
+    check(t.holding_back() and t.ask('GOSSIP') != plain and t.flags == {'TOLD'}, 'and another answer, which sets TOLD')
+    check(t.ask('ROAD') == k['topics']['ROAD after flag TOLD']['say'] and not t.holding_back(),
+          'TOLD changes ROAD: answered now, so nothing is held back')
+    check(k['order'].index('GOSSIP after RIBBON') < k['order'].index('GOSSIP'), 'versions come first')
+    for ok, body in (('a flag that the version itself waits for is set already', 'topic PUMP after flag WET\n  say A.\ntopic PUMP\n  set WET\n  say B.\n'),
+                     ('a version with the same word', 'topic PUMP after NAIL\n  say The WELL.\ntopic PUMP\n  say A WELL.\n')):
+        with tempfile.TemporaryDirectory() as td:
+            made = make_place.load('bad', made_up(td, BASE + body))
+            check('PUMP' in made['people']['h']['topics'], f'accepted: {ok}')
+
     # the squad speaks up: an aside after an answer, Vesna's hint after a brush-off
     with tempfile.TemporaryDirectory() as td:
         root = made_up(td, BASE + 'topic PUMP\n  say It pumps.\n  aside ROOK Ask about the BUCKET, and count to ten first.\n'
@@ -119,8 +138,16 @@ def main():
                        ''.join(f'topic K{chr(65 + i // 26)}{chr(65 + i % 26)}X\n  say A.\n' for i in range(33))),
                       ('an else without a need', 'else', 'topic PUMP\n  say A.\n  else B.\n'),
                       ('a need for a word nobody can learn', 'nobody can find', 'topic PUMP\n  needs BANANA\n  hint A.\n  say A.\n'),
-                      ('a need for an unknown flag', 'no spot sets', 'topic PUMP\n  needs flag BANANA\n  hint A.\n  say A.\n'),
+                      ('a need for an unknown flag', 'nothing sets', 'topic PUMP\n  needs flag BANANA\n  hint A.\n  say A.\n'),
                       ('four words in one need', '1 to 3 words', 'topic PUMP\n  needs NAME JOB REACTOR VOSS\n  say A.\n'),
+                      ('two topics with one key and no after', 'collide', 'topic PUMP\n  say A.\ntopic PUMP\n  say B.\n'),
+                      ('a version behind the ordinary topic', 'collide', 'topic PUMP\n  say A.\ntopic PUMP after NAIL\n  say B.\n'),
+                      ('three words after after', '1 to 2 words', 'topic PUMP after NAIL NAME JOB\n  say A.\n'),
+                      ('a version for a flag nobody sets', 'nothing sets', 'topic PUMP after flag BANANA\n  say A.\n'),
+                      ('a greeting for a word nobody can find', 'nobody can find', 'greeting after BANANA\n  say A.\ntopic PUMP\n  say A.\n'),
+                      ('a greeting without a say', 'greeting', 'greeting after NAIL\ntopic PUMP\n  say A.\n'),
+                      ('a version that hides a word', 'WELL', 'topic PUMP after NAIL\n  say A.\ntopic PUMP\n  say The WELL.\n'),
+                      ('a version that hides a flag', 'WET', 'topic PUMP after NAIL\n  say A.\ntopic PUMP\n  set WET\n  say B.\n'),
                       ('a leftover trust tier', 'tier', 'topic PUMP\n  tier WARY\n  say A.\n'),
                       ('a leftover starting trust', 'start', 'start WARY\ntopic PUMP\n  say A.\n'),
                       ('question, answer and aside of 16 lines', '16 lines', 'topic PUMP\n  say ' + 'eleven11111 ' * 24 + '\n  aside ROOK ' + 'a' * 24 + ' b\n'),

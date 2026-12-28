@@ -372,6 +372,26 @@ def _check_ways(p, grid, names, bad):
                 bad(w['line'], 'there is an exit at that cell')
 
 
+def hidden(who, known=(), end_flag=None):
+    """Answers that another version of the topic would hide for good: a version has to teach the words and set
+    the flags of the topics behind it. Not counted: versions after end_flag, words in known, and what a
+    version itself waits for (it is there already)."""
+    out = []
+
+    def gives(t):
+        return {*t['reveals'], *(t['aside'] or {'reveals': []})['reveals'], *([f"flag {t['set']}"] if t['set'] else [])}
+    for i, name in enumerate(who['order']):
+        v = who['topics'][name]
+        if not v['after'] or v['after'] == [f'flag {end_flag}']:
+            continue
+        there = gives(v) | set(known) | (set(v['after']) if len(v['after']) == 1 else set())
+        for other in who['order'][i + 1:]:
+            t = who['topics'][other]
+            if any(make_dialogue.matches(a, b) for a in v['keys'] for b in t['keys']):
+                out += [f"{who['name']}, topic {name}: hides {x}, which topic {other} gives" for x in sorted(gives(t) - there)]
+    return out
+
+
 def load(name, root=NL, extra_meta=()):
     """Read and check one location. The result has the place file's parts plus: people (dialogue by cast
     letter), keywords (index = word id, '' = unused shared id), known_ids, flags, map (make_map.convert), the rooms'
@@ -427,7 +447,8 @@ def load(name, root=NL, extra_meta=()):
     p['known_ids'] = [words.index(w) for w in at_start + p['known']]
     if len(p['known_ids']) > MAX_KNOWN:
         raise ValueError(f'{path}: {len(p["known_ids"])} words known on arrival, at most {MAX_KNOWN}')
-    p['flags'] = list(dict.fromkeys(s['set'] for s in p['spots'] if s['set']))
+    p['flags'] = list(dict.fromkeys([*(s['set'] for s in p['spots'] if s['set']),
+                                     *(t['set'] for who in p['people'].values() for t in who['topics'].values() if t['set'])]))
     if len(p['flags']) + len(p['spots']) > MAX_FLAGS:
         raise ValueError(f'{path}: more than {MAX_FLAGS} flags (one per spot and per set)')
 
@@ -446,7 +467,7 @@ def load(name, root=NL, extra_meta=()):
         for need in needs:
             if need.startswith('flag '):
                 if need[5:] not in p['flags']:
-                    bad_need(f'needs {need}: no spot sets it')
+                    bad_need(f'needs {need}: nothing sets it')
             elif need not in words:
                 bad_need(f'needs {need}, a word nobody can find')
     for h in p['hears']:
@@ -457,7 +478,13 @@ def load(name, root=NL, extra_meta=()):
         for t in who['order']:
             def bad_need(msg, who=who, t=t):
                 raise ValueError(f"dialogue/{name}, {who['name']}, topic {t}: {msg}")
-            needs_ok(who['topics'][t]['needs'], bad_need)
+            needs_ok(who['topics'][t]['needs'] + who['topics'][t]['after'], bad_need)
+        for needs, _ in who['greets']:
+            def bad_greeting(msg, who=who):
+                raise ValueError(f"dialogue/{name}, {who['name']}, greeting: {msg}")
+            needs_ok(needs, bad_greeting)
+        for lost in hidden(who, at_start + p['known']):
+            raise ValueError(f'dialogue/{name}, {lost}')
 
     # where finds and looks are: something to be seen, with room for the squad beside or on it
     grid = p['grid'] = m['data'] + b''.join(r['data'] for r in p['rooms'])
@@ -685,7 +712,7 @@ def _ids(p):
     a += [f'KW_{w} = {i}' for i, w in enumerate(p['keywords']) if w]
     a += [f'FLAG_{f} = {i}' for i, f in enumerate(p['flags'])]
     a += [f'CAST_{c["letter"].upper()} = {i}' for i, c in enumerate(p['cast'])]
-    a += [f'TOPIC_{c.upper()}_{t} = {i}' for c, who in p['people'].items() for i, t in enumerate(who['order'])]
+    a += [f'TOPIC_{c.upper()}_{t.replace(" ", "_")} = {i}' for c, who in p['people'].items() for i, t in enumerate(who['order'])]
     return '\n'.join(a) + '\n'
 
 

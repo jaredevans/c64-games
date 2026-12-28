@@ -65,11 +65,7 @@ talk_enter
         jsr talk_meet
         jsr talk_header
         jsr conv_reset          ; the greeting opens the conversation
-        ldy #DLG_GREET
-        jsr dlg_word_to_txt
-        lda #COL_LGREY
-        sta bm_fg
-        jsr conv_lines
+        jsr talk_greet
 !ifdef KNOWNTEST {
         jsr knowntest_fill
 }
@@ -785,6 +781,9 @@ ts_text
 }
 !if TYPESCRIPT = 24 {           ; somebody wants to speak, but the next question comes first
         !pet "toll", 13, "town", 13, "4"
+}
+!if TYPESCRIPT = 25 {           ; tests/test_talk_rules.py: answers that depend on what is known
+        !pet "road", 13, "gossip", 13, "road", 13
 }
 !if TYPESCRIPT = 3 {            ; tests/test_talk_input.py: junk, 14 letters, 3 DEL, RETURN, DEL, RETURN
         !pet "12!x", 13, "abcdefghijklmn", 20, 20, 20, 13, 20, 13

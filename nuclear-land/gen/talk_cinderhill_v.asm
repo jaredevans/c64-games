@@ -3,10 +3,13 @@
 dlg_v
         !word dlg_v_name, dlg_v_role
         !byte 34, 23
-        !word dlg_v_greet, dlg_v_deflect, dlg_v_unknown, dlg_v_keys, dlg_v_topics
+        !word dlg_v_greets, dlg_v_deflect, dlg_v_unknown, dlg_v_keys, dlg_v_topics, 0
 dlg_v_name   !byte 86, 79, 83, 83, 0
 dlg_v_role   !byte 82, 69, 65, 67, 84, 79, 82, 32, 69, 78, 71, 73, 78, 69, 69, 82, 0
-dlg_v_greet
+dlg_v_greets
+        !byte 255, 255
+        !word dlg_v_greet0
+dlg_v_greet0
         !byte 65, 32, 20, 8, 9, 14, 32, 7, 18, 5, 25, 32, 13, 1, 14, 32, 9, 14, 32, 1, 0
         !byte 6, 9, 12, 20, 8, 25, 32, 3, 15, 22, 5, 18, 1, 12, 12, 32, 12, 15, 23, 5, 18, 19, 0
         !byte 8, 9, 19, 32, 23, 18, 5, 14, 3, 8, 46, 32, 78, 15, 2, 15, 4, 25, 32, 8, 1, 19, 0
@@ -61,49 +64,72 @@ dlg_v_topics
         !byte 255, 255, 255
         !word dlg_v_t0_say, dlg_v_deflect, dlg_v_t0_rev, 0, 0
         !byte 255, 255, 255
+        !byte 255, 255, 255
         !word dlg_v_t1_say, dlg_v_deflect, dlg_v_t1_rev, dlg_v_t1_aside, 0
+        !byte 255, 255, 255
         !byte 255, 255, 255
         !word dlg_v_t2_say, dlg_v_deflect, dlg_v_t2_rev, 0, 0
         !byte 255, 255, 255
+        !byte 255, 255, 255
         !word dlg_v_t3_say, dlg_v_deflect, dlg_v_t3_rev, dlg_v_t3_aside, 0
+        !byte 255, 255, 255
         !byte 255, 255, 255
         !word dlg_v_t4_say, dlg_v_deflect, dlg_v_t4_rev, 0, 0
         !byte 255, 255, 255
+        !byte 255, 255, 255
         !word dlg_v_t5_say, dlg_v_deflect, dlg_v_t5_rev, 0, 0
+        !byte 255, 255, 255
         !byte 255, 255, 255
         !word dlg_v_t6_say, dlg_v_deflect, dlg_v_t6_rev, 0, 0
         !byte 255, 255, 255
+        !byte 255, 255, 255
         !word dlg_v_t7_say, dlg_v_deflect, dlg_v_t7_rev, 0, 0
+        !byte 255, 255, 255
         !byte 255, 255, 255
         !word dlg_v_t8_say, dlg_v_deflect, dlg_v_t8_rev, 0, 0
         !byte 255, 255, 255
+        !byte 255, 255, 255
         !word dlg_v_t9_say, dlg_v_deflect, dlg_v_t9_rev, 0, 0
+        !byte 255, 255, 255
         !byte 255, 255, 255
         !word dlg_v_t10_say, dlg_v_deflect, dlg_v_t10_rev, 0, 0
         !byte 255, 255, 255
+        !byte 255, 255, 255
         !word dlg_v_t11_say, dlg_v_deflect, dlg_v_t11_rev, 0, 0
+        !byte 255, 255, 255
         !byte 255, 255, 255
         !word dlg_v_t12_say, dlg_v_deflect, dlg_v_t12_rev, 0, 0
         !byte 255, 255, 255
+        !byte 255, 255, 255
         !word dlg_v_t13_say, dlg_v_deflect, dlg_v_t13_rev, 0, 0
+        !byte 255, 255, 255
         !byte 255, 255, 255
         !word dlg_v_t14_say, dlg_v_deflect, dlg_v_t14_rev, 0, 0
         !byte 255, 255, 255
+        !byte 255, 255, 255
         !word dlg_v_t15_say, dlg_v_deflect, dlg_v_t15_rev, 0, 0
+        !byte 255, 255, 255
         !byte 255, 255, 255
         !word dlg_v_t16_say, dlg_v_deflect, dlg_v_t16_rev, 0, 0
         !byte 255, 255, 255
+        !byte 255, 255, 255
         !word dlg_v_t17_say, dlg_v_deflect, dlg_v_t17_rev, 0, 0
+        !byte 255, 255, 255
         !byte 255, 255, 255
         !word dlg_v_t18_say, dlg_v_deflect, dlg_v_t18_rev, 0, 0
         !byte 255, 255, 255
+        !byte 255, 255, 255
         !word dlg_v_t19_say, dlg_v_deflect, dlg_v_t19_rev, 0, 0
+        !byte 255, 255, 255
         !byte 255, 255, 255
         !word dlg_v_t20_say, dlg_v_deflect, dlg_v_t20_rev, 0, 0
         !byte 255, 255, 255
+        !byte 255, 255, 255
         !word dlg_v_t21_say, dlg_v_deflect, dlg_v_t21_rev, 0, 0
         !byte 255, 255, 255
+        !byte 255, 255, 255
         !word dlg_v_t22_say, dlg_v_deflect, dlg_v_t22_rev, 0, 0
+        !byte 255, 255, 255
 dlg_v_t0_say
         !byte 65, 2, 5, 12, 32, 86, 15, 19, 19, 46, 32, 73, 39, 22, 5, 32, 11, 5, 16, 20, 0
         !byte 20, 8, 9, 19, 32, 18, 5, 1, 3, 20, 15, 18, 32, 7, 15, 9, 14, 7, 32, 6, 15, 18, 0

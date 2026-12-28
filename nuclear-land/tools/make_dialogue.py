@@ -7,10 +7,15 @@ Script format (';' starts a comment):
   name HESPER
   role WATER-KEEPER
   greet <text>                 shown on entering
+  greeting after WORD          ... instead, once the squad knows WORD (after WORD WORD: one of them;
+    say <text>                   after flag NAME: a flag is set). The first greeting that applies counts
   deflect <text>               default answer to a topic whose need isn't met
   unknown <text>               answer to a word the person has no topic for
   needs flag TREATED           optional: the need of every topic that names none itself
   topic WATER[,ALIAS...]       then indented lines:
+  topic WATER after WORD       another version of a topic, with an 'after' as above: it comes before the
+                               ordinary one, and the first that applies counts
+    set NAME                     optional: the answer sets a flag
     needs WORD [WORD [WORD]]     optional: a find that opens the topic, any one of them is enough
     needs flag NAME              ... ... or a flag that a skill spot sets
     say <text>                   the answer (several say lines join into one paragraph)
@@ -22,7 +27,7 @@ CAPITALISED words (3+ letters) in 'say' text join the Known list when that answe
 aside when it is spoken. A hint teaches nothing.
 All text is word-wrapped to 24 columns. Matching (asm and tests/talksim.py): a typed word hits a
 keyword if equal, or if both have 4+ letters and the first 4 agree; one person's keywords may not
-collide under that rule."""
+collide under that rule, unless all but the last of those topics have an 'after'."""
 import re
 import textwrap
 from pathlib import Path
@@ -30,6 +35,7 @@ from pathlib import Path
 NL = Path(__file__).resolve().parent.parent
 MEMBERS = ['VESNA', 'DIALS', 'MAREN', 'ROOK']
 MAX_NEEDS = 3
+MAX_AFTER = 2
 KW_LEN = 12
 NEED_FLAG = 0x40                        # needs codes: a word id, NEED_FLAG + a flag, or NEED_NONE
 NEED_NONE = 0xff
@@ -59,13 +65,13 @@ def matches(typed, keyword):
     return t == k or (len(t) >= 4 and len(k) >= 4 and t[:4] == k[:4])
 
 
-def parse_needs(where, text):
+def parse_needs(where, text, most=MAX_NEEDS):
     """'WORD [WORD [WORD]]' or 'flag NAME' -> ['WORD', ...] or ['flag NAME']."""
     words = text.upper().split()
     if words[:1] == ['FLAG'] and len(words) == 2:
         return [f'flag {words[1]}']
-    if words[:1] == ['FLAG'] or not 1 <= len(words) <= MAX_NEEDS:
-        raise ValueError(f'{where}: needs {text}: 1 to {MAX_NEEDS} words, or flag NAME')
+    if words[:1] == ['FLAG'] or not 1 <= len(words) <= most:
+        raise ValueError(f'{where}: needs {text}: 1 to {most} words, or flag NAME')
     return words
 
 
@@ -80,8 +86,8 @@ def extra(member, text):
 
 
 def parse(path):
-    p = {'topics': {}, 'order': [], 'needs': [], 'hint': None}
-    cur = None
+    p = {'topics': {}, 'order': [], 'needs': [], 'hint': None, 'greets': []}
+    cur = greeting = None
     for raw in path.read_text().splitlines():
         line = raw.split(';', 1)[0].rstrip()
         if not line.strip():
@@ -89,6 +95,11 @@ def parse(path):
         word, _, rest = line.strip().partition(' ')
         rest = rest.strip()
         indented = line[0].isspace()
+        if indented and greeting is not None:
+            if word != 'say':
+                raise ValueError(f'{path}: a greeting has only a say: {raw!r}')
+            greeting[1] += ' ' + rest
+            continue
         if indented:
             if cur is None:
                 raise ValueError(f'{path}: indented line outside a topic: {raw!r}')
@@ -98,6 +109,8 @@ def parse(path):
                 cur['say_text'] = (cur.get('say_text', '') + ' ' + rest).strip()
             elif word == 'else':
                 cur['else_text'] = rest
+            elif word == 'set' and re.fullmatch('[A-Z]+', rest):
+                cur['set'] = rest
             elif word == 'hint':
                 cur['hint'] = extra('VESNA', rest)
             elif word == 'aside':
@@ -108,7 +121,7 @@ def parse(path):
             else:
                 raise ValueError(f'{path}: unknown topic line {raw!r}')
             continue
-        cur = None
+        cur = greeting = None
         if word == 'person':
             p['letter'] = rest
         elif word in ('name', 'role'):
@@ -121,11 +134,18 @@ def parse(path):
             p['hint'] = extra('VESNA', rest)
         elif word in ('greet', 'deflect', 'unknown'):
             p[word] = wrap(rest)
+        elif word == 'greeting' and rest.startswith('after '):
+            greeting = [parse_needs(f'{path}: {raw.strip()}', rest[6:], MAX_AFTER), '']
+            p['greets'].append(greeting)
         elif word == 'topic':
-            words = [w.strip().upper() for w in rest.split(',')]
-            cur = {'keys': words}
-            p['topics'][words[0]] = cur
-            p['order'].append(words[0])
+            words, _, after = rest.partition(' after ')
+            words = [w.strip().upper() for w in words.split(',')]
+            cur = {'keys': words, 'after': parse_needs(f'{path}: {raw.strip()}', after, MAX_AFTER) if after else [], 'set': None}
+            name = ' after '.join([words[0], *([' '.join(cur['after'])] if after else [])])
+            if name in p['topics']:
+                raise ValueError(f'{path}: two topics {name}: their keywords collide')
+            p['topics'][name] = cur
+            p['order'].append(name)
         else:
             raise ValueError(f'{path}: unknown line {raw!r}')
     for name, t in p['topics'].items():
@@ -145,6 +165,9 @@ def parse(path):
         t['say'] = wrap(t['say_text'])
         t['else'] = wrap(t['else_text']) if 'else_text' in t else p['deflect']
         t['reveals'] = list(dict.fromkeys(CAPS.findall(t['say_text'])))
+    if not all(text for _, text in p['greets']):
+        raise ValueError(f'{path}: a greeting without a say')
+    p['greets'] = [(after, wrap(text)) for after, text in p['greets']] + [([], p['greet'])]
     if p['hint'] and not p['needs']:
         raise ValueError(f'{path}: a hint before the first topic goes with a need there')
     if len(p['topics']) > MAX_TOPICS:
@@ -162,19 +185,21 @@ def parse(path):
             if n > MAX_LINES:
                 raise ValueError(f'{path}: topic {name}: the question, {kind} and what the squad adds are {n} lines, '
                                  f'at most {MAX_LINES} fit')
-    for kind in ('greet', 'deflect', 'unknown'):
-        if len(p[kind]) > MAX_LINES - 1:
-            raise ValueError(f'{path}: {kind} is {len(p[kind])} lines, at most {MAX_LINES - 1}')
+    for kind, ls in (*(('greet', ls) for _, ls in p['greets']), ('deflect', p['deflect']), ('unknown', p['unknown'])):
+        if len(ls) > MAX_LINES - 1:
+            raise ValueError(f'{path}: {kind} is {len(ls)} lines, at most {MAX_LINES - 1}')
     keys = [(k, name) for name, t in p['topics'].items() for k in t['keys']]
-    for i, (a, _) in enumerate(keys):
-        for b, _ in keys[i + 1:]:
-            if matches(a, b) or matches(b, a):
+    for i, (a, first) in enumerate(keys):
+        for b, name in keys[i + 1:]:
+            if (matches(a, b) or matches(b, a)) and (first == name or not p['topics'][first]['after']):
                 raise ValueError(f'{path}: keywords {a} and {b} collide (same first 4 letters)')
     return p
 
 
 def all_lines(p):
-    yield from p['greet'] + p['deflect'] + p['unknown'] + [p['name'], p['role']]
+    yield from p['deflect'] + p['unknown'] + [p['name'], p['role']]
+    for _, ls in p['greets']:
+        yield from ls
     for t in p['topics'].values():
         yield from t['say'] + t['else']
         for more in (t['aside'], t['hint']):
@@ -265,10 +290,16 @@ def block(c, p, keywords, flags):
     keys = [(k, i) for i, name in enumerate(p['order']) for k in p['topics'][name]['keys']]
     a += [pre, f'        !word {pre}_name, {pre}_role',
           f'        !byte {len(keys)}, {len(p["order"])}',
-          f'        !word {pre}_greet, {pre}_deflect, {pre}_unknown, {pre}_keys, {pre}_topics',
+          f'        !word {pre}_greets, {pre}_deflect, {pre}_unknown, {pre}_keys, {pre}_topics, 0',
           f'{pre}_name   !byte ' + ', '.join(str(x) for x in mixed(p['name']) + [0]),
           f'{pre}_role   !byte ' + ', '.join(str(x) for x in mixed(p['role']) + [0])]
-    lines(f'{pre}_greet', p['greet'])
+    def after(needs):
+        return [need_code(n, keywords, flags) for n in needs] + [NEED_NONE] * (MAX_AFTER - len(needs))
+    a.append(f'{pre}_greets')
+    for i, (needs, _) in enumerate(p['greets']):
+        a += [f'        !byte {", ".join(map(str, after(needs)))}', f'        !word {pre}_greet{i}']
+    for i, (_, ls) in enumerate(p['greets']):
+        lines(f'{pre}_greet{i}', ls)
     lines(f'{pre}_deflect', p['deflect'])
     lines(f'{pre}_unknown', p['unknown'])
     a.append(f'{pre}_keys')
@@ -284,6 +315,7 @@ def block(c, p, keywords, flags):
         a.append('        !byte ' + ', '.join(str(c) for c in codes + [NEED_NONE] * (MAX_NEEDS - len(codes))))
         more = [f'{pre}_t{i}_{k}' if t[k] else '0' for k in ('aside', 'hint')]
         a.append(f'        !word {pre}_t{i}_say, {els}, {pre}_t{i}_rev, {", ".join(more)}')
+        a.append('        !byte ' + ', '.join(map(str, [*after(t['after']), flags.index(t['set']) if t['set'] else NEED_NONE])))
     for i, name in enumerate(p['order']):
         t = p['topics'][name]
         lines(f'{pre}_t{i}_say', t['say'])
@@ -312,6 +344,7 @@ def word_codes(word):
 def constants():
     """The layout of a block and its tables, for the engine."""
     return [f'KW_LEN = {KW_LEN}', 'DLG_NAME = 0', 'DLG_ROLE = 2', 'DLG_NKEYS = 4', 'DLG_NTOPICS = 5', 'DLG_GREET = 6',
-            'DLG_DEFLECT = 8', 'DLG_UNKNOWN = 10', 'DLG_KEYS = 12', 'DLG_TOPICS = 14', 'KEY_SIZE = 6',
+            'DLG_DEFLECT = 8', 'DLG_UNKNOWN = 10', 'DLG_KEYS = 12', 'DLG_TOPICS = 14', 'DLG_FACE = 16', 'KEY_SIZE = 6',
             'TOPIC_NEED = 0', f'TOPIC_NEEDS = {MAX_NEEDS}', 'TOPIC_SAY = 3', 'TOPIC_ELSE = 5', 'TOPIC_REVEAL = 7',
-            'TOPIC_ASIDE = 9', 'TOPIC_HINT = 11', 'TOPIC_SIZE = 13', f'NEED_FLAG = {NEED_FLAG}', f'NEED_NONE = {NEED_NONE}', f'END_TOP = {END_TOP}']
+            'TOPIC_ASIDE = 9', 'TOPIC_HINT = 11', 'TOPIC_AFTER = 13',
+            'TOPIC_SET = 15', 'TOPIC_SIZE = 16', 'GREET_SIZE = 4', f'NEED_FLAG = {NEED_FLAG}', f'NEED_NONE = {NEED_NONE}', f'END_TOP = {END_TOP}']

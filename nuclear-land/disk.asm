@@ -19,7 +19,7 @@ LOAD         = $ffd5            ; through the $0330 vector, so fastload cartridg
 KSTATUS      = $90              ; KERNAL I/O status
 KDEVICE      = $ba              ; the device the game was loaded from
 ROW_LOADING  = 11
-TALK_MAGIC   = 'O' & $7f        ; (the format: tools/make_disk.py TALK_MAGIC has the same letter)
+TALK_MAGIC   = 'P' & $7f        ; (the format: tools/make_disk.py TALK_MAGIC has the same letter)
 TALK_LEN     = VIC_BANK - TALK_BUF      ; the REU keeps the whole area: slot = cast index * $2000, bank 0
 
 ; talk_load: the talk person's file into TALK_BUF. C=0 if it is there, C=1 if it can't be read.
@@ -77,7 +77,7 @@ talk_load
 +
 }
 !ifdef OLDTALK {                ; tests/test_talk_load.py: a file in the format before this one
-        lda #'N' & $7f
+        lda #'O' & $7f
         sta DLG_BUF
 }
 !ifdef LOADKEYS {               ; tests/test_talk_load.py: X, RETURN, RETURN typed during the load

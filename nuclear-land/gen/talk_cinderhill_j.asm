@@ -3,10 +3,13 @@
 dlg_j
         !word dlg_j_name, dlg_j_role
         !byte 16, 11
-        !word dlg_j_greet, dlg_j_deflect, dlg_j_unknown, dlg_j_keys, dlg_j_topics
+        !word dlg_j_greets, dlg_j_deflect, dlg_j_unknown, dlg_j_keys, dlg_j_topics, 0
 dlg_j_name   !byte 74, 79, 82, 89, 0
 dlg_j_role   !byte 80, 85, 77, 80, 32, 87, 79, 82, 75, 69, 82, 0
-dlg_j_greet
+dlg_j_greets
+        !byte 255, 255
+        !word dlg_j_greet0
+dlg_j_greet0
         !byte 74, 15, 18, 25, 32, 12, 9, 5, 19, 32, 15, 14, 32, 1, 32, 3, 15, 20, 44, 0
         !byte 19, 8, 9, 22, 5, 18, 9, 14, 7, 44, 32, 1, 14, 4, 32, 20, 21, 18, 14, 19, 32, 20, 15, 0
         !byte 6, 1, 3, 5, 32, 20, 8, 5, 32, 23, 1, 12, 12, 46, 0
@@ -38,26 +41,37 @@ dlg_j_keys
 dlg_j_topics
         !byte 64, 255, 255
         !word dlg_j_t0_say, dlg_j_deflect, dlg_j_t0_rev, 0, dlg_j_t0_hint
+        !byte 255, 255, 255
         !byte 64, 255, 255
         !word dlg_j_t1_say, dlg_j_deflect, dlg_j_t1_rev, dlg_j_t1_aside, dlg_j_t1_hint
+        !byte 255, 255, 255
         !byte 64, 255, 255
         !word dlg_j_t2_say, dlg_j_deflect, dlg_j_t2_rev, dlg_j_t2_aside, dlg_j_t2_hint
+        !byte 255, 255, 255
         !byte 64, 255, 255
         !word dlg_j_t3_say, dlg_j_deflect, dlg_j_t3_rev, 0, dlg_j_t3_hint
+        !byte 255, 255, 255
         !byte 64, 255, 255
         !word dlg_j_t4_say, dlg_j_deflect, dlg_j_t4_rev, 0, dlg_j_t4_hint
+        !byte 255, 255, 255
         !byte 64, 255, 255
         !word dlg_j_t5_say, dlg_j_deflect, dlg_j_t5_rev, 0, dlg_j_t5_hint
+        !byte 255, 255, 255
         !byte 64, 255, 255
         !word dlg_j_t6_say, dlg_j_deflect, dlg_j_t6_rev, 0, dlg_j_t6_hint
+        !byte 255, 255, 255
         !byte 64, 255, 255
         !word dlg_j_t7_say, dlg_j_deflect, dlg_j_t7_rev, 0, dlg_j_t7_hint
+        !byte 255, 255, 255
         !byte 64, 255, 255
         !word dlg_j_t8_say, dlg_j_deflect, dlg_j_t8_rev, 0, dlg_j_t8_hint
+        !byte 255, 255, 255
         !byte 64, 255, 255
         !word dlg_j_t9_say, dlg_j_deflect, dlg_j_t9_rev, 0, dlg_j_t9_hint
+        !byte 255, 255, 255
         !byte 64, 255, 255
         !word dlg_j_t10_say, dlg_j_deflect, dlg_j_t10_rev, 0, dlg_j_t10_hint
+        !byte 255, 255, 255
 dlg_j_t0_say
         !byte 74, 15, 18, 25, 32, 80, 12, 1, 20, 20, 46, 32, 73, 32, 23, 15, 18, 11, 32, 20, 8, 5, 0
         !byte 16, 21, 13, 16, 32, 23, 9, 20, 8, 32, 72, 5, 19, 16, 5, 18, 46, 0

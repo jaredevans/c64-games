@@ -133,7 +133,7 @@
 * = spot_once
         !byte 0, 0, 0
 * = spot_done
-        !byte 2, 3, 4
+        !byte 3, 4, 5
 * = spot_learn
         !byte 19, 255, 255
 * = spot_set

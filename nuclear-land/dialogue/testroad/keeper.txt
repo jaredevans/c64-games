@@ -5,11 +5,15 @@ role ROAD KEEPER
 greet Halt. Who goes there?
 deflect Not telling.
 unknown Never heard of it.
+greeting after RIBBON
+  say That's my ribbon you've got there.
 topic TOLL
   say The TOLL is one tin of beans.
   aside ROOK Beans. There was a whole CRATE of beans by the last bend.
 topic TOWN
   say That way lies CINDERHILL.
+topic ROAD after flag TOLD
+  say You know all I know about it.
 topic ROAD
   needs NAIL
   say Bent nails, all along it. Mind your feet.
@@ -20,3 +24,8 @@ topic STORY
 topic FEVER
   say It comes and goes.
   aside MAREN Then drink more water.
+topic GOSSIP after RIBBON
+  set TOLD
+  say The ribbon marks a grave. Nobody asks whose.
+topic GOSSIP
+  say Nothing ever happens on this road.

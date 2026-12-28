@@ -172,8 +172,11 @@ def solve(names=None, root=NL):
                     progress = True
             for letter, t in list(w.topics):
                 topic = p['people'][letter]['topics'][t]
-                if w.met(topic['needs']) and _beside(_where(p, w.grid, letter), seen):
-                    steps.append(f'{pre[name]}{w.names[letter]}: {t}' + w.learn(topic['reveals'] + (topic['aside'] or {'reveals': []})['reveals']))
+                if w.met(topic['needs']) and w.met(topic['after']) and _beside(_where(p, w.grid, letter), seen):
+                    steps.append(f'{pre[name]}{w.names[letter]}: {t}' + w.learn(topic['reveals'] + (topic['aside'] or {'reveals': []})['reveals']) +
+                                 (f" -> flag {topic['set']}" if topic['set'] else ''))
+                    if topic['set']:
+                        w.flags.add(topic['set'])
                     w.topics.remove((letter, t))
                     progress = True
 
@@ -191,7 +194,7 @@ def solve(names=None, root=NL):
             if left and not _beside(_where(p, w.grid, letter), w.stands(reach[name])):
                 shut.append(f'{pre[name]}{w.names[letter]} (nobody can get there)')
             else:
-                shut += [f"{pre[name]}{w.names[letter]}: {t} (needs {' or '.join(who['topics'][t]['needs'])})" for t in left]
+                shut += [f"{pre[name]}{w.names[letter]}: {t} (needs {' or '.join(who['topics'][t]['needs'] or who['topics'][t]['after'])})" for t in left]
         e = p['ending']
         if e:
             found = [x for x in e['proofs'] if x in w.known or x in shared]

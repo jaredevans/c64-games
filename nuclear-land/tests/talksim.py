@@ -30,17 +30,22 @@ class Talk:
         self.known = list(known) if known is not None else list(d['known_ids'])
         self.flags = set(flags)
 
+    def met(self, need):
+        return need.removeprefix('flag ') in self.flags if need.startswith('flag ') else self.keywords.index(need) in self.known
+
+    def applies(self, after):
+        """A version of a topic or greeting: without a condition, or with one of its two met."""
+        return not after or any(map(self.met, after))
+
     def enter(self):
-        return self.p['greet']
+        return next(lines for after, lines in self.p['greets'] if self.applies(after))
 
     def holding_back(self):
         return bool(self.held)
 
     def open(self, topic):
         """Any one of the topic's needs is enough: a word on the Known list, or a flag."""
-        met = [n.removeprefix('flag ') in self.flags if n.startswith('flag ')
-               else self.keywords.index(n) in self.known for n in topic['needs']]
-        return not met or any(met)
+        return not topic['needs'] or any(map(self.met, topic['needs']))
 
     def offer(self, extra):
         self.extra = extra if extra and extra['member'] not in self.sick else None
@@ -64,14 +69,16 @@ class Talk:
 
     def ask(self, word):
         self.extra = None
-        for name in self.p['order']:
+        hits = [n for n in self.p['order'] if any(make_dialogue.matches(word, k) for k in self.p['topics'][n]['keys'])]
+        for name in hits:
             t = self.p['topics'][name]
-            if any(make_dialogue.matches(word, k) for k in t['keys']):
+            if self.applies(t['after']):
                 if not self.open(t):
                     self.held.add(name)
                     self.offer(t['hint'])
                     return t['else']
-                self.held.discard(name)
+                self.held -= set(hits[hits.index(name):])      # and the versions behind it
+                self.flags |= {t['set']} - {None}
                 self.asked.add(name)
                 self.learn(t['reveals'])
                 self.offer(t['aside'])

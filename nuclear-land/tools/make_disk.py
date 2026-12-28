@@ -36,7 +36,7 @@ def place_file(p, number, numbers):
     return b'\0\0' + assemble(p['gen'] / f"place_{p['name']}.asm", defines)
 
 
-TALK_MAGIC = ord('O')                   # disk.asm refuses a file that starts its dialogue with another letter
+TALK_MAGIC = ord('P')                   # disk.asm refuses a file that starts its dialogue with another letter
 
 
 def talk_file(p, letter, number=0):
