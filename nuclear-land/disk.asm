@@ -148,17 +148,8 @@ talk_load
 disk_load
         stx dl_to
         sty dl_to+1
-        lda #0                  ; the KERNAL's serial routines CLI: no raster IRQs while loading
-        sta VIC_IRQEN
-        lda #1
-        sta VIC_IRQ
-        lda #0
-        jsr SETMSG              ; no "SEARCHING FOR" / "LOADING"
-        lda KDEVICE
-        cmp #8
-        bcs +
-        lda #8                  ; started some other way (injected): assume drive 8
-+       tax
+        jsr disk_quiet
+        jsr disk_device
         lda #1
         ldy #0                  ; secondary address 0: load to X/Y, not the file's own address
         jsr SETLFS
@@ -189,6 +180,24 @@ disk_load
         rol
         eor #1                  ; ...and the caller wants it the other way round
         lsr
+        rts
+
+; disk_quiet: the KERNAL's serial routines CLI: no raster IRQs while they are used, and no "SEARCHING FOR" / "LOADING"
+disk_quiet
+        lda #0
+        sta VIC_IRQEN
+        lda #1
+        sta VIC_IRQ
+        lda #0
+        jmp SETMSG
+
+; disk_device: X = the drive the game came from
+disk_device
+        lda KDEVICE
+        cmp #8
+        bcs +
+        lda #8                  ; started some other way (injected): assume drive 8
++       tax
         rts
 
 ; loading_show: "you approach <name>..." on the (otherwise empty) text screen, and that screen on

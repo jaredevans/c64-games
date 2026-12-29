@@ -12,7 +12,7 @@ from walksim import simulate  # noqa: E402
 UP, DOWN, RIGHT = 0, 1, 3
 NORTH = [(144, UP), (1, None)]                       # must match AUTOWALK=11 in input.asm
 SOUTH = [(88, RIGHT), (216, DOWN), (1, None)]        # must match AUTOWALK=12
-GAP = list(range(16, 23)) + list(range(160, 168))    # display rows just outside the map window
+GAP = list(range(16, 23)) + list(range(160, 167))    # display rows just outside the map window
 TM = {'TESTMAP': 1}
 
 

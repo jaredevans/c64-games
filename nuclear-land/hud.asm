@@ -1,4 +1,4 @@
-; Nuclear Land - squad strip: screen rows 20-23 (ROW_HUD), shown on raster 219-250, both buffers
+; Nuclear Land - squad strip: screen rows 20-23 (ROW_HUD), shown on raster 220-250, both buffers
 ;
 ;   row 20  member m at col 10m: '>' if leader, then the name - yellow (leader), light red (sick),
 ;           white
@@ -169,7 +169,7 @@ hud_rows
 hud_col_tbl !byte 0, 10, 20, 30
 bar_glyph   !byte G_BAR0, G_BAR1, G_BAR2, G_BAR3, G_BAR4
 hud_sick    !scr "sick    "
-hud_hint    !scr "1-4 leader  t talk  u look around       "
+hud_hint    !scr "1-4 leader  t talk  u look  s save      "
 hud_m       !byte 0
 hud_c       !byte 0
 hud_k       !byte 0

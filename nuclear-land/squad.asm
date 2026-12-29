@@ -49,7 +49,10 @@ squad_act
         cmp #ACT_TALK
         bcc +
         beq act_talk
+        cmp #ACT_SAVE
+        beq ++
         jmp act_use
+++      jmp act_save            ; save.asm
 +       jmp act_lead
 .out    rts
 

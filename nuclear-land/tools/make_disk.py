@@ -5,6 +5,7 @@
   "TALK <n><cast letter>"   one person there: portrait (tools/make_portrait.py), eye sprites, and
                             everything they say (tools/make_dialogue.py), loaded to TALK_BUF by disk.asm
   "FACE <n>"                the same for the one who is confronted there, from then on instead of their own
+  "SAVEGAME"                the player's save (save.asm); "SAVE NEW" while it is being written
 <n> is the place number. Each file starts with a 2-byte load address the game ignores."""
 import subprocess
 import sys
@@ -71,3 +72,47 @@ def write_d64(d64, prg, files):
         if r.returncode != 0 or not d64.exists():
             raise RuntimeError('c1541 failed:\n' + (r.stdout + r.stderr).decode('latin-1'))
     return d64
+
+
+SECTORS = [21] * 17 + [19] * 7 + [18] * 6 + [17] * 5       # on tracks 1 to 35
+
+
+def read_d64(d64):
+    """The program files on a disk image, [(disk name, bytes with the load address)], in directory order."""
+    data = Path(d64).read_bytes()
+    if len(data) not in (174848, 175531):       # 35 tracks, without and with error bytes
+        raise ValueError(f'{d64} is not a D64 disk image')
+
+    def chain(track, sector):
+        """The sectors of a file, each with its number of used bytes"""
+        seen = set()
+        while track:
+            if (track, sector) in seen or track > 35 or sector >= SECTORS[track - 1]:
+                raise ValueError(f'{d64}: a file on it is damaged')
+            seen.add((track, sector))
+            at = 256 * (sum(SECTORS[:track - 1]) + sector)
+            block = data[at:at + 256]
+            track, sector = block[0], block[1]
+            yield block[2:] if track else block[2:sector + 1]
+    out = []
+    for block in chain(18, 1):
+        for e in range(0, 256, 32):
+            entry = block[e:e + 30]
+            if entry[0] == 0x82:                # a finished PRG file
+                name = entry[3:19].rstrip(b'\xa0').decode('latin-1').lower()
+                out.append((name, b''.join(chain(entry[1], entry[2]))))
+    return out
+
+
+def add_files(d64, files):
+    """Put these files [(disk name, bytes)] on an existing disk image."""
+    with tempfile.TemporaryDirectory() as td:
+        cmd = [C1541, '-attach', str(d64)]
+        for i, (name, data) in enumerate(files):
+            f = Path(td) / f'{i}.bin'
+            f.write_bytes(data)
+            cmd += ['-write', str(f), name]
+        r = subprocess.run(cmd, capture_output=True)
+    on_it = dict(read_d64(d64))
+    if any(on_it.get(name) != data for name, data in files):
+        raise RuntimeError('c1541 failed:\n' + (r.stdout + r.stderr).decode('latin-1'))

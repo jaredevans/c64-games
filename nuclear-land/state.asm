@@ -2,7 +2,8 @@
 ;
 ; state_cur is the location the squad is in; state_store keeps one copy per place number. Leaving a
 ; location saves it, coming back restores it (place.asm place_enter), and map changes are made again from
-; the done flags. Word ids below SHARED_N mean the same everywhere, so those the squad knows go along.
+; the done flags. Word ids below SHARED_N mean the same everywhere, so those the squad knows go along (shared_known).
+; save.asm writes all of it to the disk.
 ; Health, the leader and Maren's rest belong to the squad, not to a place.
 
 PLACES_MAX = 8
@@ -12,7 +13,7 @@ STATE_SIZE = 160
         !error "STATE_SIZE is too small"
 }
 
-; state_cur, on a page border, then state_store: main.asm places them after the program
+; state_cur, on a page border, then the save file's block with state_store in it: main.asm places them after the program
 visited   = state_cur           ; 1: the squad has been here
 known_n   = visited + 1         ; the Known list
 known_ids = known_n + 1         ; ... word ids, oldest first
@@ -113,4 +114,3 @@ state_ptr
 state_lo !for i, 0, PLACES_MAX-1 { !byte <(state_store + i * STATE_SIZE) }
 state_hi !for i, 0, PLACES_MAX-1 { !byte >(state_store + i * STATE_SIZE) }
 state_place  !byte $ff          ; the place state_cur belongs to ($ff: none yet)
-shared_known !fill SHARED_N, 0

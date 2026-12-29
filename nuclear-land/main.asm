@@ -88,7 +88,11 @@ start
         dex
         bpl -
 }
-        lda #START_PLACE
+        jsr save_offer          ; save.asm: go on with the game saved on this disk?
+        bcc +
+        jsr save_resume
+        jmp start_on
++       lda #START_PLACE
         ldx #$ff                ; on its start cell
         jsr place_enter         ; place.asm: loads it
 !ifdef START_ROOM {             ; tests: straight to this room and cell (0: the town)
@@ -147,6 +151,7 @@ start
         lda #(KNOW_IDS2 >> 16) & 255
         jsr known_add
 }
+start_on
         jsr hud_draw
 !ifdef RADTEST {
         jsr radtest_run
@@ -272,7 +277,7 @@ sprite_init
         sta VIC_SPRMC
         lda #1
         sta VIC_SPREN
-        rts
+        jmp hud_line_init       ; irq.asm
 
 leader_shape                    ; 8px figure in the left column, rows 3-15
         !fill 3*3, 0
@@ -315,6 +320,7 @@ stress_x !byte 0, 40, 70, 100, 130, 200, 230, 250      ; all inside the screen (
 !source "room.asm"
 !source "scene.asm"
 !source "state.asm"
+!source "save.asm"
 !source "people.asm"
 !zone timing
 !ifdef TIMING {
@@ -372,8 +378,22 @@ timing_job !byte 0
 
 PROG_END                        ; memory from here on isn't part of the file
 state_cur   = (PROG_END + 255) & $ff00
-state_store = state_cur + STATE_SIZE
-STATE_END   = (state_store + PLACES_MAX * STATE_SIZE + 255) & $ff00
+sv_magic    = state_cur + STATE_SIZE    ; the save file (save.asm), up to SV_END: a header, the squad, and state_store
+sv_version  = sv_magic + 2
+sv_sum      = sv_version + 1            ; checksum of all that follows (2 bytes)
+sv_stamps   = sv_sum + 2                ; a word per place
+sv_place    = sv_stamps + 2*PLACES_MAX
+sv_room     = sv_place + 1
+sv_x        = sv_room + 1
+sv_y        = sv_x + 1
+sv_leader   = sv_y + 1
+sv_hp       = sv_leader + 1
+sv_cool     = sv_hp + 4
+sv_rec      = sv_cool + 1
+shared_known = sv_rec + 1               ; the shared words found so far (state.asm)
+state_store = shared_known + SHARED_N
+SV_END      = state_store + PLACES_MAX * STATE_SIZE
+STATE_END   = (SV_END + 255) & $ff00
 !if STATE_END > LOC_BASE {
         !error "the program and the locations' state overran the location (LOC_BASE)"
 }

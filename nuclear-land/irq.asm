@@ -4,9 +4,10 @@
 ;         spacer  = screen row 1  (raster 59-66, blank)
 ;         map     = screen rows 2-19, starting on raster 67+fine_y, YSCROLL (3+fine_y)&7, 38 cols,
 ;                   XSCROLL fine_x. Only raster 74-210 is shown (a fixed 137-line window): lines
-;                   62-73 and 211-218 are blanked with the "invalid" ECM+BMM mode (pure black,
+;                   62-73 and 211-217 are blanked with the "invalid" ECM+BMM mode (pure black,
 ;                   badline logic untouched), so rows never pop in or out at the band's edges.
-;         HUD     = screen rows 20-23 on raster 219-250, YSCROLL 3, 40 cols
+;         line    = raster 218, white from edge to edge
+;         HUD     = screen rows 20-23 on raster 220-250 (the last line of row 23 is hidden), YSCROLL 4, 40 cols
 ;
 ; Vertical fine scroll uses FLD only: a badline may be DELAYED (idle lines, black) but never brought
 ; forward. An early badline - one that arrives before the current row has shown all 8 lines -
@@ -17,8 +18,8 @@
 ;           at the very end of line 73 (an idle line for fine_y=7).
 ;   bottom: IRQ_HUD on line 206 (after row 19's badline at 203+fine_y for fine_y<=2) parks YSCROLL
 ;           5 when fine_y<=2 (row 20 would otherwise badline on 211-213). Every later write is
-;           polled on a line that can never be a badline: blank on at 211, YSCROLL 3 at 212 (so the
-;           next badline is exactly 219 = HUD row 20), blank off + 40 cols at 218. None of them
+;           polled on a line that can never be a badline: blank on at 211, YSCROLL 3 at 212, 40 cols at 216,
+;           blank off with YSCROLL 4 at 218 (so the next badline is exactly 220 = HUD row 20). None of them
 ;           depend on IRQ latency, sprite DMA or what the main loop was doing.
 ; Never write a YSCROLL equal to the current line's (raster & 7): that starts a badline mid-line.
 
@@ -31,11 +32,20 @@ MAP_SHOW_LINE = 74              ; first visible map line
 IRQ_HUD_LINE = 206
 HUD_BLANK_LINE = 211            ; first blanked line below the map
 HUD_YS3_LINE = 212
-HUD_D016_LINE = 218
+HUD_D016_LINE = 216
+HUD_LINE     = 218              ; the white line
+IDLE_BYTE    = $ffff             ; what the VIC draws on idle lines (the last byte of its bank; RAM under the KERNAL)
 D011_STD     = %00011011        ; DEN, RSEL, YSCROLL 3
+D011_HUD     = %00011100        ; ... YSCROLL 4: the squad's strip is a line lower than its rows, its last line hidden
 D011_BASE    = %00011000        ; DEN, RSEL, YSCROLL 0
 D011_BLANK   = %01100000        ; ECM + BMM: invalid mode, black output
 D016_STD     = %00001000        ; CSEL (40 cols), XSCROLL 0
+
+; hud_line_init: the white line is what the VIC shows of an empty idle byte
+hud_line_init
+        lda #0
+        sta IDLE_BYTE
+        rts
 
 irq_init
         sei
@@ -157,17 +167,24 @@ irq_hud                         ; line 206, after the last map row's badline for
         lda hud_d011            ; blank from line 211 (never a badline: k=0 is parked)
         ora #D011_BLANK
         +poll_store HUD_BLANK_LINE, VIC_CTRL1
-        lda #D011_STD | D011_BLANK      ; lines 212-218 are 4,5,6,7,0,1,2 -> next badline 219
+        lda #D011_STD | D011_BLANK      ; lines 212-217 are 4,5,6,7,0,1: no badline
         +poll_store HUD_YS3_LINE, VIC_CTRL1
-        +wait_line HUD_D016_LINE        ; line 218 (black idle line, never a badline): switch
+        +wait_line HUD_D016_LINE        ; line 216 (blanked, never a badline): switch
         ldy #4                          ; 38 -> 40 cols only after this line's 38-col border
 -       dey                             ; compare point (~cycle 18) - switching between the two
         bne -                           ; compare points leaves the border on for the whole line -
                                         ; and before the right one (~55): the store lands on 41-50
-        lda #D011_STD
-        sta VIC_CTRL1
+        lda #COL_WHITE                  ; (not seen while the line is blanked)
+        sta VIC_BG0
         lda #D016_STD
         sta VIC_CTRL2
+        lda #D011_HUD                   ; line 218, idle for every fine_y: unblanked it shows the idle byte (0,
+        +poll_store HUD_LINE, VIC_CTRL1 ; hud_line_init), so all background: the white line above the squad
+        ldy #10                         ; black again between the line's last pixel (cycle 56) and line 219's
+-       dey                             ; first (16): the store lands 57 cycles after the last one, on cycle 62 of
+        bne -                           ; line 218 to 6 of 219, which stays idle and black: a gap above the names
+        lda #COL_BLACK
+        sta VIC_BG0
         lda #1
         sta frame_ready
         inc frame_count

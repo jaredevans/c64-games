@@ -56,7 +56,7 @@ ROW_STATUS  = 0
 ROW_SPACER1 = 1
 ROW_MAP     = 2         ; first map row
 MAP_ROWS    = 18        ; rows 2-19
-ROW_HUD     = 20        ; screen rows 20-23, displayed on raster 219-250 (after the FLD gap)
+ROW_HUD     = 20        ; screen rows 20-23, displayed on raster 220-250 (after the FLD gap)
 VIEW_COLS   = 40
 
 ; ---- map ----
@@ -166,6 +166,7 @@ DIR_NONE  = $ff
 ACT_LEAD0 = 0           ; 1-4: choose leader 0-3
 ACT_TALK  = 4
 ACT_USE   = 5
+ACT_SAVE  = 6
 ACT_NONE  = $ff
 
 ; ---- game modes ----

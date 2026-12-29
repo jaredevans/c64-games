@@ -25,7 +25,7 @@ people hold something back until you have found the right thing somewhere else. 
 | **Sister Maren** | Medic |
 | **Rook** | Scout |
 
-Combat and saving are out of scope for the prototype — the point is the town and its people. Other
+There is no combat — the point is the town and its people. Other
 locations can be added as data files, with exits between them ([`places/README.md`](places/README.md));
 so far Cinderhill is the only one.
 
@@ -44,6 +44,11 @@ found and opened first. Each room is one screen, where the camera holds still, a
 you are. Let go of the direction key once you are through: the squad waits for that, so it doesn't walk
 straight back. What you opened stays open. In some places there is something to hear.
 
+**Saving.** `S` saves the game to its disk while you walk around, not in a conversation. There is one save per disk; the
+next one replaces it. When the game starts and finds a save, RETURN goes on from there and F1 starts a new game, which leaves the
+save alone until you press `S`. A save knows words, people and topics by number, so if a place you have been to gets new ones, the
+game says that the save is from an old version. Other wording or a new place doesn't matter.
+
 **Things move on.** People change what they say once you have found something, and once something has happened in
 town. Walking into a part of town, the squad may overhear a line. At one point the whole town gathers, and
 somebody is confronted in front of everybody.
@@ -57,9 +62,18 @@ F1 starts a new game. How to get there is in the [Spoiler](#spoiler) section at 
 
 ## Running it
 
-The quick way: `./run_me.sh` builds the game and its disk and starts it in VICE. It uses `$X64SC`
-if set, else `x64sc` on your PATH, else `/Applications/vice-arm64-gtk3-3.10/bin/x64sc`. It turns VICE's
-true drive emulation off, so loading takes next to no time.
+```sh
+./run_me.sh                          # play: goes on with your saved game disk
+./start_new_game_and_run_me.sh       # play from the beginning, on a new disk
+```
+
+Both build the game and start it in VICE. They use `$X64SC` if set, else `x64sc` on your PATH, else
+`/Applications/vice-arm64-gtk3-3.10/bin/x64sc`, and turn VICE's true drive emulation off, so loading takes next to no time.
+
+**Your disks** are in `saves/` (not in git). `saves/nland.d64` is the one `run_me.sh` starts. If the game has changed since,
+the disk is updated and your save stays on it. A new game puts a new disk there; the last one, if there is a save on it, is
+kept under a name with the date and time, and `./run_me.sh saves/nland-2026-12-28-1543.d64`, say, plays it again (it only takes disks with this game on them). The disks in `build/` are
+written anew by every build, so don't save there.
 
 By hand, from `nuclear-land/`:
 
@@ -73,7 +87,7 @@ x64sc -pal +drive8truedrive -trapdevice8 -autostart "$PWD/build/nland.d64"
 The town, and each person's portrait and everything they say, load from the disk the game was started
 from, so run the D64, not the PRG on its own. On a real C64 with a stock 1541 the town takes about
 30 seconds and each conversation 15 to 19; a fastload cartridge helps, and with an REU each person
-loads only once.
+loads only once. Saving takes 9 to 14 seconds there.
 
 Pass an **absolute** path — on macOS the `x64sc` wrapper starts VICE from inside the app bundle, so a
 relative path isn't found. The game is PAL-only; keep `-pal` if your VICE is set to NTSC.
@@ -87,9 +101,10 @@ relative path isn't found. The game is PAL-only; keep `-pal` if your VICE is set
 | `1` `2` `3` `4` | Choose the leader: Vesna, Dials, Maren, Rook. While talking, also let them speak |
 | `T` | Talk to the person next to you |
 | `U` | Look around: use the leader's skill, find something, or remark on what is here (Maren: also treat the squad) |
+| `S` | Save the game |
 | Letters, `DEL`, `RETURN` | While talking: type a keyword (up to 12 letters) and ask; `RETURN` on an empty line leaves |
-| `RETURN` | On the ending screen: stay in the town |
-| `F1` | On the ending screen: start a new game |
+| `RETURN` | On the ending screen: stay in the town. At the start, if there is a saved game: go on with it |
+| `F1` | On the ending screen, and at the start if there is a saved game: start a new game |
 
 Both sets of movement keys always work. There is no joystick support.
 
@@ -231,6 +246,7 @@ add load so every frame of a glide can be checked.
 | `scene.asm` | Scenes: people and tiles that change when the story moves on |
 | `examine.asm` | What U does: finds, looks and remarks, one after the other |
 | `state.asm` | What the squad has found out and done, per location |
+| `save.asm` | Saving the game, and going on with it |
 | `hud.asm` | Squad strip: names, health bars, message line |
 | `charset.asm` | Builds the character set (ROM font + tiles) |
 | `talk.asm` | Talking screen: entering, the portrait, the raster split, leaving |
@@ -240,8 +256,8 @@ add load so every frame of a glide can be checked.
 | `talkrules.asm` | Keyword matching, answers that need a find, flags, the Known list, the squad's asides |
 | `hw.inc` | Hardware registers and memory map |
 
-- **Memory:** the program runs from `$0801` to about `$4030`, followed by what the squad has done in each
-  location (up to `$46FF`); it may grow to `$57FF`. The location is at `$5800`–`$917F`: header with tables,
+- **Memory:** the program runs from `$0801` to about `$4610`, followed by what the squad has done in each
+  location (up to `$4CFF`); it may grow to `$57FF`. The location is at `$5800`–`$917F`: header with tables,
   texts, words and the packed maps. The town's map is unpacked to `$9180`, and the room the squad is in to
   `$9D80`, the 18 map rows below the town. `$A200`–`$BFFF` holds the file of the person being talked to: portrait, eye
   sprites and everything they say. VIC bank 3 has two screen buffers at `$C000` / `$C400`, the character
@@ -249,16 +265,20 @@ add load so every frame of a glide can be checked.
   Radiation is computed from the hot spots near the squad.
 - **Disk:** the program, then for each location a file `PLACE <n>` (map, texts, words) and a file
   `TALK <n><letter>` for each person who talks, and `FACE <n>` for the one who is confronted there. Going somewhere loads the one, starting a conversation
-  the other. Without its location the game can't go on, so it waits for the disk; a conversation that
+  the other. `SAVEGAME` is the save: a header with a checksum, the squad, and what it has done in every location. It is written
+  as `SAVE NEW` first and only then takes the old one's place, so there is always a good one, even if the drive is
+  switched off on the way (except in the split second in which it writes the directory itself). Without its location the game can't go on, so it waits for the disk; a conversation that
   can't be loaded just doesn't start.
 - **Character set:** codes 0–63 are the C64 ROM font, copied in at start-up. Tiles start at
   `$40`, and every tile code from `$80` up is impassable, so collision is a single compare.
 - **Split screen:** a three-stage raster interrupt chain runs the status line and HUD at
   40 columns with no scroll, and the map band in between at 38 columns with the frame's fine
   scroll.
+  The white line above the squad's names is one raster line where the VIC has nothing to draw, with the background
+  white for just that line.
 - **Talking screen:** it runs its own two-interrupt raster chain. Rows 0–18 are a hi-res bitmap
-  at `$E000`, with cell colours at `$C000`. Rows 19–23 are text, switched over at the end of
-  raster line 202. The bitmap sits under the KERNAL ROM, where the CPU can write but can't read
+  at `$E000`, with cell colours at `$C000`. Rows 19–23 are text. They start
+  5 raster lines late, on line 208, which leaves room for the white line on 205. The bitmap sits under the KERNAL ROM, where the CPU can write but can't read
   back, so the conversation is kept in RAM and redrawn when it scrolls. Leaving rebuilds the
   walking screen from the game state.
 - **Vertical scrolling:** uses FLD — badlines are only ever *delayed*, never brought forward, so

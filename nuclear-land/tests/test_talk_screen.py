@@ -1,6 +1,6 @@
 """M3 Task 3 / Review Focus 4: T next to Hesper opens the talking screen - her portrait pixel-exact in
-the top-left 16x19 cells (hi-res bitmap, eye whites and irises as sprites on top), the text rows below - and the bitmap/text boundary (screen
-row 18 -> 19) is exact and steady on every frame."""
+the top-left 16x19 cells (hi-res bitmap, eye whites and irises as sprites on top), a white line across the screen under
+the conversation, the text rows below it - and the boundary (screen row 18, line, row 19) is exact and steady on every frame."""
 import sys
 from pathlib import Path
 
@@ -38,16 +38,20 @@ def main():
     got = [[nearest_index(shot.getpixel((x0 + x, y0 + y))) for x in range(128)] for y in range(152)]
     vice.check(got == portrait, "Hesper's portrait and eye sprites pixel-exact in the top-left 16x19 cells")
     known = text_row_pixels(charset, 'KNOWN: NAME JOB REACTOR VOSS', LGREY)
+    gap, line = [0] * 320, [1] * 320
+    want = [gap, gap, line, gap, gap] + known               # what lies between the conversation and "known:"
     bad = 0
     for k in range(16):
         s = vice.screenshot(prg, AT + k * vice.CYCLES_PER_FRAME)
         x0, y0 = vice.screen_box(s)
         last = [[nearest_index(s.getpixel((x0 + x, y0 + y))) for x in range(128)] for y in range(144, 152)]
-        txt = [[nearest_index(s.getpixel((x0 + x, y0 + y))) for x in range(320)] for y in range(152, 160)]
-        if last != portrait[144:152] or txt != known:
+        txt = [[nearest_index(s.getpixel((x0 + x, y0 + y))) for x in range(320)] for y in range(152, 165)]
+        if last != portrait[144:152] or txt != want:
             bad += 1
             s.save(vice.BUILD / f'talk_boundary_bad{k}.png')
-    vice.check(bad == 0, f'bitmap row 18 / text row 19 boundary exact in 16 consecutive frames ({bad} bad)')
+    vice.check(bad == 0, f'bitmap row 18 / white line / text row 19 exact in 16 consecutive frames ({bad} bad)')
+    below = {nearest_index(shot.getpixel((x0 + x, y0 + y))) for x in range(320) for y in range(197, 200)}
+    vice.check(below == {0}, f'nothing under the hint row ({below})')
 
 
 if __name__ == '__main__':

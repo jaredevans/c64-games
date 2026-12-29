@@ -8,7 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import vice  # noqa: E402
 
 STATUS, HUD = (0, 1), (21, 25)
-TOP_EDGE, BOTTOM_EDGE = range(16, 23), range(160, 168)   # display-window pixel rows
+TOP_EDGE, BOTTOM_EDGE = range(16, 23), range(160, 167)   # display-window pixel rows
 COLS = range(8, 311)                                      # inside the 38-column window (x=311 is border)
 
 
