@@ -14,6 +14,8 @@ deflect The Union provides. Forty-one, forty-two.
 unknown Not on my list. Nothing much is.
 
 ; other answers, once something is known or has happened: the first that applies counts
+topic ANGEL after flag ENDED
+  say No more flowers for that thing. That's two armfuls of paper a month. Mercy is delighted.
 topic REUNION after flag ENDED
   say I had a menu with nothing on it. Now it says turnips. That's a start.
 topic QUILL,CAGE after flag ENDED

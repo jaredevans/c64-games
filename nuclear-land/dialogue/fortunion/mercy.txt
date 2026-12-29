@@ -16,6 +16,10 @@ deflect I only copy. I don't explain.
 unknown It isn't in the book. I'd know.
 
 ; other answers, once something is known or has happened: the first that applies counts
+topic CREW,SILO after flag ENDED
+  say They fired the one from our chapel, and never got over it. It isn't candle smoke.
+topic LIBBY after flag ENDED
+  say LIBBY had it right all along. That's in the book, too.
 topic PAGE,LOG after flag ENDED
   say They're both in the book now, the page and the log, side by side. Anybody may read them. Some do it twice.
 topic KEYS,REUNION after flag ENDED
@@ -49,7 +53,7 @@ topic PAGE
   needs PAGE
   say Give me... yes. It fits. Every tooth of the tear. "Let them be." That isn't what we've been told. We've been told it says, turn them. Turn the KEYS.
   else One leaf is gone. I don't know who took it. I know who keeps the book at night.
-  hint Whoever took it kept it. I'd look in a desk with a seal on the wall above it.
+  hint Whoever took it kept it. I'd look where we aren't allowed to go.
 topic LOG
   needs LOG
   set CALLED
@@ -63,7 +67,7 @@ topic KEYS
 topic HALE,PRESIDENT
   say Hale taught me my letters. I'd trust Hale with anything. I wish Hale would look at me when I ask about the book.
 topic SILO
-  say This one's a SILO, too. Look at the walls in there. We say it's candle smoke.
+  say The chapel's a SILO, too. Look at its walls. We say it's candle smoke.
   aside MAREN That was no candle.
 topic ANGEL
   say The book calls it the Asset. The ANGEL is only what people say.

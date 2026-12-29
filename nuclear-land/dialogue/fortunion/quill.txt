@@ -14,6 +14,14 @@ deflect I've said that once. Look where it got me.
 unknown Not in any manual I've read.
 
 ; other answers, once something is known or has happened: the first that applies counts
+topic SILO,CREW after flag ENDED
+  say I read the log down in Two, by their lamp. Twelve scared people. I'd have liked them.
+topic PENN after flag ENDED
+  say PENN saves me a seat, and says it's for the birds.
+topic BOOTS after flag ENDED
+  say Every week, with a can of oil, for twelve dead people. I can't stay angry at that.
+topic CAGE,LOCK after flag CALLED
+  say Never mind the cage. Look at Hale.
 topic JOB,WORK after flag ENDED
   say I teach reading, it turns out. The pumps can wait till Monday.
 topic CAGE,LOCK after flag ENDED
@@ -21,9 +29,9 @@ topic CAGE,LOCK after flag ENDED
 topic FLAG,STARS after flag ENDED
   say Forty-three was a code, for one door. The door's done with. So the FLAG may have the rest of its stars.
 topic PANEL,ALTAR after flag ENDED
-  say Every lamp dark, all along the row. I went and looked. Then I sat on the floor for a bit.
+  say Every lamp dark. I went and looked. Then I sat on the floor for a bit.
 topic KEYS,REUNION after flag ENDED
-  say Nobody turned anything, and the sky stayed shut. That's the best Reunion Day there could have been.
+  say Nobody turned anything, and the sky stayed shut. Best Reunion Day there could be.
 topic HALE,PRESIDENT after flag ENDED
   say Hale came and said sorry. It took them an hour. I've decided to be nice about it by winter.
 topic ANGEL after flag ENDED
@@ -54,7 +62,7 @@ topic PANEL
   else If I could see the lamps in that key room, I'd know for certain. Nobody's been through that door in my lifetime.
   hint A door nobody can open. We'd need a way in, and Dials to read the lamps.
 topic SILO
-  say One went off. You've seen those walls. Two never had anything in it but bunks. Three's the one to be afraid of.
+  say One went off. Look at the chapel walls. Two never had anything in it but bunks. Three's the one to be afraid of.
 topic ALTAR,KEYS
   say Look at it without the candles. Two locks, too far apart for one pair of arms. That's no altar.
 topic REUNION

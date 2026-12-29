@@ -152,7 +152,7 @@ Cinderhill mentions the base; the only link is the road.
 | Libby | the parade ground | The end of the RHYME, under SECRET, once the squad knows the PAGE or the LOG |
 | Mercy | the chapel door | PAGE: it fits the tear. LOG calls everybody together (CALLED) |
 | Quill | the cage | PANEL, once Dials has read it: it still works. BOOTS. Dials's skill opens the lock (FREED) |
-| Hale | the altar | Smooth, never quite a lie. BOOTS or SILO sends Grant to Silo Two (WATCHED), so the porch is free. Confesses in `confront.txt` (ENDED) |
+| Hale | the altar | Smooth and kind, and seldom a plain lie. BOOTS or SILO sends Grant to Silo Two (WATCHED), so the porch is free. Confesses in `confront.txt` (ENDED) |
 
 - What Hale's denials fall to (PAGE; LOG, BOOTS; PANEL) are all finds, so nobody can just say them. Others mention them in lower case.
 - Once everybody is called together, talking to Hale is the confrontation. So nothing anybody else says may depend on what only Hale can set off: the solver
@@ -164,14 +164,15 @@ Cinderhill mentions the base; the only link is the road.
   NAME and JOB), 23 from answers, 4 from skill spots and 7 finds. The two Known rows show about the newest dozen.
   Older words stay known and still work when typed.
 - **Topics:** 201 across the 8 people, other versions included, and 6 for Corwin afterwards. Hesper has the most at 32, which is the limit.
-- **Size:** each person's part of the talk file may be 4,668 bytes; the largest is Hesper's with 4,558. The confrontation has 2,549.
+- **Size:** each person's part of the talk file may be 4,668 bytes; in Cinderhill the largest is Hesper's with 4,558. The confrontation has 2,549.
 - **Checks:** the draft passes all of the tool's own limits:
   - 24 columns per line;
   - 15 lines for a question, its answer and the aside;
   - no two keywords sharing their first 4 letters within one person;
   - only characters the font has.
 
-Fort Union has 26 words of its own (2 known on arrival and 7 finds), 159 topics across its 6 people and 3 for Hale afterwards.
+Fort Union has 24 words of its own (2 known on arrival and 7 finds), 173 topics across its 6 people and 3 for Hale afterwards. Grant and Quill have 32, and
+Mercy and Quill are within a few bytes of the size limit: a new answer there has to replace another.
 
 ## My calls (please check)
 

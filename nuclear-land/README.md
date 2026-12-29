@@ -389,14 +389,14 @@ To finish, have everybody called together, and show them what Hale has hidden:
 | Silo Two drowned long ago | LOG or BOOTS |
 | The Angel is cold | PANEL |
 
-1. **The chapel** (Silo One, in the east): press U below the writing on the back wall, whoever leads: **PLEDGE**.
+1. **The chapel** (Silo One, in the east): walk up the aisle and press U below the writing on the back wall, whoever leads: **PLEDGE**.
 2. **Grant** (on the porch by the inner gate, in the west): with **Vesna** leading, press U next to Grant. The gate in the north opens.
 3. **The padlock** (Silo Two, behind the gate): with **Rook** leading, press U next to it: **BOOTS**. Then press U next to the vent, further
    east, still with Rook, and climb down.
 4. **The crew's quarters**: press U next to the desk on the right, whoever leads: **LOG**.
-5. **The flag** (behind the altar): press U next to it, whoever leads: **STARS**. Forty-three is the number that opens **Silo Three**, in the
+5. **The flag** (behind the altar): press U next to the foot of its pole, whoever leads: **STARS**. Forty-three is the number that opens **Silo Three**, in the
    north-west: press U next to its door.
-6. **The Angel**: go round it to the key room on the right. With **Dials** leading, press U next to the panel: **PANEL**.
+6. **The Angel**: go round it to the key room on the right. With **Dials** leading, press U next to the lit panel, where the cable ends: **PANEL**.
 7. **Hale** (at the altar): ask about BOOTS or SILO. Hale sends Grant away from the porch, and the **White Room** is free. With **Vesna** leading,
    press U next to the desk under the seal: **PAGE**. (Step 8 also gets Grant off the porch.)
 8. **Mercy** (by the chapel door): ask about LOG. The bell rings, and everybody comes to the altar.
@@ -405,7 +405,7 @@ To finish, have everybody called together, and show them what Hale has hidden:
 **Who has a sentence in the ending:**
 
 - **Libby**, a child on the parade ground, if you heard the end of the RHYME: ask about SECRET with PAGE or LOG known.
-- **Penn** (in front of the stores), if **Maren** counted the shelves inside: **RATIONS**. Penn then also tells about the OIL.
+- **Penn** (in front of the stores), if **Maren** pressed U next to the sacks inside: **RATIONS**. Penn then also tells about the OIL.
 - **Quill** (in the cage), if **Dials** opened the lock: press U next to Quill.
 
 They also speak up while Hale is confronted. The quickest way through: steps 1 to 6, 8, the White Room of step 7, and 9.

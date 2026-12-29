@@ -16,6 +16,10 @@ deflect That's going in the book, friend.
 unknown How do you spell that?
 
 ; other answers, once something is known or has happened: the first that applies counts
+topic FLAG,STARS after flag ENDED
+  say The FLAG's getting seven more stars. I've done the sum three times. It's fifty. Like on the fifty.
+topic UNION,AMERICA after flag ENDED
+  say Mercy says it was only ever people. I've started a new notebook for that. It's got no names in it yet.
 topic GATE,PLEDGE after flag ENDED
   say It's open. I asked who's a citizen now. Hale said, everybody who's here. That's a short pledge.
 topic ANGEL,REUNION after flag ENDED
@@ -35,7 +39,7 @@ topic SILO after flag ENDED
 topic JOB,WORK after flag ENDED
   say Nobody's told me to stop. Nobody's told me to go on. I might sit down.
 topic PLEDGE,GATE after flag GATEOPEN
-  say Word for word! You even stood up straight. In you go, citizens.
+  say Word for word! You even stood up straight. You're citizens now, I've got it in writing.
 topic PLEDGE after PLEDGE
   say You've read it? Reading isn't saying. Somebody with a good voice should stand here and say it to me.
 topic STARS after STARS
@@ -51,7 +55,7 @@ topic GATE
 topic PLEDGE
   say Guests don't know it. Citizens do. It's on the chapel wall in big letters, for the children.
 topic HALE,PRESIDENT
-  say President Hale remembers everybody's birthday. Even mine. Please don't stand on the step, that's the President's.
+  say President Hale remembers everybody's birthday. Even mine. I never told anyone when it is.
 topic HOUSE,PORCH
   say The White Room. No, you can't. Nobody goes in but the President. And me, once, by mistake.
 topic SILO

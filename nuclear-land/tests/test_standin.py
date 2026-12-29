@@ -22,6 +22,9 @@ def main():
         check(len(eyes.getcolors()) == 1, 'no eyes')
         other = standin.make('Penn', td)
         check(Image.open(other).convert('RGB').tobytes() != im.tobytes(), 'each with a letter of its own')
+        box = Image.open(standin.make('Hale', td)).convert('RGB').crop((46, 36, 82, 84))
+        ink = [[box.getpixel((x, y)) == (0, 0, 0) for x in range(36)] for y in range(48)]
+        check(all(row == row[::-1] for row in ink) and any(map(any, ink)), 'an H looks like one: the same from left and right')
         standin.make('Grant', td)
         check(True, 'a stand-in may be made again')
         im.save(face)                               # a painted one, without the mark

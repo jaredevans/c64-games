@@ -14,6 +14,12 @@ deflect Not telling. It's a secret one.
 unknown That's not a real word. Is it?
 
 ; other answers, once something is known or has happened: the first that applies counts
+topic JOB,WORK after flag ENDED
+  say I still hop. Now it's just because I like it.
+topic SONG,MERCY after flag ENDED
+  say The CHANT hasn't got a secret in it any more. MERCY wrote it all in the big book. I helped with the commas.
+topic SILO after flag ENDED
+  say I've been down in Two! There's a lamp, and twelve beds, and nobody's allowed to bounce.
 topic REUNION after flag ENDED
   say Penn says there's no cake, but there might be a turnip with a candle in it.
 topic QUILL,CAGE after flag ENDED
@@ -54,7 +60,7 @@ topic SILO
 topic HALE,PRESIDENT
   say The President does the best voices at story time. And goes for walks at night, with a can.
 topic QUILL,CAGE
-  say QUILL knows ALL the words. I'm not allowed to sit there. I sit there when Grant blinks.
+  say QUILL knows every word there is. I'm not allowed to sit there. I sit there when Grant blinks.
 topic GRANT
   say GRANT wrote down that I'm a menace! I made Grant show me how to spell it.
 topic PENN

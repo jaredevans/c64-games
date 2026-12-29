@@ -16,6 +16,9 @@ deflect Let's not spoil the evening, friend.
 unknown What a lot of words you bring us.
 
 ; other answers, once something is known or has happened: the first that applies counts
+topic BOOTS,SILO after flag WATCHED
+  set WATCHED
+  say One for prayer, one for the ANGEL, and one that Grant is watching for me. Let's leave it at that, friend.
 topic SILO after BOOTS
   set WATCHED
   say Three is the ANGEL's. And Two is flooded, friend. Drowned. Grant! Go and stand by that lid, would you? Now, please. Our guests might fall in.
@@ -25,7 +28,7 @@ topic PAGE after PAGE
 topic LOG after LOG
   say That was theirs. They'd be glad somebody read it. Now let it lie. These people have nothing else to eat.
   aside MAREN They've read it. They've known all along.
-topic ANGEL after PANEL
+topic ANGEL,PANEL after PANEL
   say Lit? No. No, friend. It's been cold since before my mother was born. A trick of the light.
   aside DIALS It's no trick. They really don't know.
 topic FOOD,RATIONS after RATIONS
@@ -75,3 +78,5 @@ topic UNION,AMERICA
   say A place where people looked after one another. That's what I tell them. I do hope so.
 topic HOUSE,PORCH
   say The White Room? A bed, a desk and a leak. There's nothing to see. Grant will tell you.
+topic OIL
+  say For the night prayers. My own. I keep long hours, friend.

@@ -9,6 +9,7 @@ NL = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(NL / 'tools'))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_game  # noqa: E402
+import make_dialogue  # noqa: E402
 import make_place  # noqa: E402
 import make_tiles  # noqa: E402
 from talksim import Talk  # noqa: E402
@@ -107,6 +108,39 @@ def answer_text(who, topic):
     return who['topics'][topic]['say_text']
 
 
+def all_round(fort):
+    """A find is made from every cell beside the thing it belongs to: whatever gives the same remark, in one piece."""
+    grid, t = fort['grid'], fort['tiles']
+    for f in fort['finds']:
+        base = 48 + 18 * (f['room'] - 1) if f['room'] else 0
+        here = f['x'], f['y'] + base
+        name = next(n for n, c in t.items() if c == grid[here[1] * 64 + here[0]])
+        alike = {t[n] for k in fort['kinds'] if name in k['tiles'] for n in k['tiles']} or {t[name]}
+        thing, todo = {here}, [here]
+        while todo:
+            x, y = todo.pop()
+            for c in [(x + dx, y + dy) for dx, dy in SIDES]:
+                if c not in thing and grid[c[1] * 64 + c[0]] in alike:
+                    thing.add(c)
+                    todo.append(c)
+        beside = {(x + dx, y + dy) for x, y in thing for dx, dy in SIDES if grid[(y + dy) * 64 + x + dx] < BB}
+        misses = sorted((x, y - base) for x, y in beside if abs(x - here[0]) + abs(y - here[1]) > 1)
+        check(beside and not misses, f"{f['word']} is found from every side of the {name.lower()}: {misses or 'yes'}")
+
+
+def afterwards(fort):
+    """The base itself, once Dials has cut the cable."""
+    t, end = fort['tiles'], fort['scenes'][-1]
+    grid = make_place.scene_grid(fort, end, bytearray(fort['grid']))
+    check(t['PANEL'] not in grid, 'the panel is dark after the ending')
+    late = [h['say'] for h in fort['hears'] if 'flag ENDED' not in h['after'] and not set(h['until']) & {'flag CALLED', 'flag ENDED'}
+            and h['say'] != 'rain in the grass. the lid is dry.']
+    check(not late, f'nothing from before the ending is overheard after it {late}')
+    says = [x for f in fort['finds'] for x in (f['say'], f['again'])] + [ln for k in [*fort['kinds'], *fort['looks']] for ln in k['lines'].values()] + [fort['arrive']]
+    old = [x for x in says if re.search('still connected|lamp out|guns|keep looking|somebody should count', x)]
+    check(not old, f'nor seen: {old}')
+
+
 def the_people(fort):
     who = fort['people']
     check({c: w['name'] for c, w in who.items()} == {'g': 'GRANT', 'p': 'PENN', 'l': 'LIBBY', 'm': 'MERCY', 'q': 'QUILL', 'h': 'HALE'}, 'six people to talk to')
@@ -127,15 +161,26 @@ def the_people(fort):
     for c, w in who.items():
         asides = {t['aside']['member'] for t in w['topics'].values() if t['aside']}
         check(len(asides) >= 1, f"{w['name']}: asides by {', '.join(sorted(map(str, asides)))}")
-    # what is over with the ending has to be answered differently from then on (Hale's part: confront.txt)
-    over = {'g': 'JOB HALE SILO GATE PLEDGE ANGEL REUNION QUILL CAGE CHANT FOOD', 'p': 'HALE FOOD STORES OIL REUNION QUILL CAGE FLAG STARS',
-            'l': 'HALE ANGEL RHYME CHANT REUNION QUILL CAGE FLAG STARS', 'm': 'HALE SCRIPTURE UNION LOG PAGE KEYS CHANT REUNION QUILL CAGE FLAG STARS',
-            'q': 'HALE ANGEL JOB CAGE LOCK FLAG STARS PANEL ALTAR KEYS REUNION'}
-    for c, words in over.items():
+    # after the ending: every answer either has a version for it, or is on this list, read through and still true then
+    fine = {'g': 'NAME BOOTS MERCY PENN LIBBY', 'p': 'NAME JOB SILO BOOTS GRANT MERCY LIBBY SCRIPTURE CHANT UNION PLEDGE',
+            'l': 'NAME GRANT PENN PLEDGE UNION FOOD BOOTS', 'm': 'NAME JOB ANGEL GRANT PENN PLEDGE', 'q': 'NAME MANUALS CHANT MERCY GRANT LIBBY UNION'}
+    for c, names in fine.items():
         def answer(word):                                   # the first version that applies, with every word and flag there is
             return next(t for t in who[c]['topics'].values() if word in t['keys'])
-        old = [w for w in words.split() if answer(w)['after'] != ['flag ENDED']]
-        check(not old, f"{who[c]['name']} after the ending: out of date on {old or 'nothing'}")
+        old = {w for t in who[c]['topics'].values() for w in t['keys'] if answer(w)['after'] != ['flag ENDED']}
+        # (Grant's HOUSE from the gathering on holds afterwards, too)
+        old = {w for w in old if answer(w)['keys'][0] not in names.split() and answer(w)['after'] != ['flag CALLED']}
+        check(not old, f"{who[c]['name']} after the ending: out of date on {sorted(old) or 'nothing'}")
+    # every word that is taught gets an answer from somebody
+    asked = [k for w in [*who.values(), fort['face']] for t in w['topics'].values() for k in t['keys']]
+    lost = [w for w in fort['keywords'] if w and w != 'CINDERHILL' and not any(make_dialogue.matches(w, k) for k in asked)]
+    check(not lost, f'words nobody has an answer to: {lost or "none"}')
+    # Hale sends Grant off once
+    hale = who['h']['topics'].values()
+    orders = {k: [t['after'] for t in hale if k in t['keys']][0] for k in ('BOOTS', 'SILO')}
+    check(set(map(tuple, orders.values())) == {('flag WATCHED',)}, f'Hale gives Grant the order only once: {orders}')
+    hints = ' '.join(' '.join(d['hint']['lines']) if isinstance(d['hint'], dict) else ' '.join(d['hint']) for d in fort['face']['denials'])
+    check('did we find' not in hints and 'Dials saw' not in hints, f"Vesna doesn't claim finds nobody has made: {hints}")
     check([t['after'] for t in who['g']['topics'].values() if 'PORCH' in t['keys']] == [['flag CALLED'], []] and 'standing' not in answer_text(who['g'], 'HOUSE'), 'Grant never claims to be on the porch: it may be empty by then')
     files = [NL / 'places' / 'fortunion.txt', *sorted((NL / 'dialogue' / 'fortunion').glob('*.txt'))]
     wrong = [f'{f.name}: {ln.strip()}' for f in files for ln in f.read_text().splitlines() if ALL_WORDS.search(ln.split(';')[0])]
@@ -181,6 +226,8 @@ def main():
     the_base(fort)
     the_rooms(fort)
     what_to_find(fort)
+    all_round(fort)
+    afterwards(fort)
     the_people(fort)
     the_ceremony(fort)
 

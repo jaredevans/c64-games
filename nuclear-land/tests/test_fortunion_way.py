@@ -80,7 +80,7 @@ def panel(t):
     t.go(32, 24).use().go(12, 9).use().change(12, 8, 'SILO_OPEN')
     t.step('up').now_at('fortunion', 'ANGEL', 6, 7)
     t.go(32, 11).step('right').now_at('fortunion', 'KEYS', 12, 8)
-    t.go(17, 5).lead('DIALS').use().go(12, 8).step('left').now_at('fortunion', 'ANGEL', 32, 11)
+    t.go(16, 5).lead('DIALS').use().go(12, 8).step('left').now_at('fortunion', 'ANGEL', 32, 11)
     t.go(6, 7).step('left').now_at('fortunion', None, 12, 9)
 
 
@@ -90,7 +90,7 @@ def watched(t):
 
 def page(t):
     t.go(15, 18).step('up').now_at('fortunion', 'HOUSE', 19, 11)
-    t.go(18, 8).lead('VESNA').use().go(19, 11).step('down').now_at('fortunion', None, 15, 19)
+    t.go(19, 8).lead('VESNA').use().go(19, 11).step('down').now_at('fortunion', None, 15, 19)
 
 
 def called(t, freed=False):
@@ -105,7 +105,7 @@ def called(t, freed=False):
 
 def extras(t):
     t.go(47, 39).step('up').now_at('fortunion', 'STORES', 19, 11)
-    t.go(12, 6).lead('MAREN').use().go(19, 11).step('down').now_at('fortunion', None, 47, 39)
+    t.go(23, 9).lead('MAREN').use().go(19, 11).step('down').now_at('fortunion', None, 47, 39)
     t.go(49, 40).talk('FOOD', 'OIL').go(16, 30).lead('DIALS').use().go(28, 29).talk('RHYME')
 
 

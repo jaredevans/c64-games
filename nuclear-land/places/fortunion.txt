@@ -1,7 +1,7 @@
 ; Fort Union: a missile base, and the people who pray there (format: tools/make_place.py). The map is
 ; maps/fortunion.txt, what people say is in dialogue/fortunion/.
 title FORT UNION
-arrive the squad reaches fort union. guns drop.
+arrive fort union. somebody up there waves.
 known REUNION HALE
 
 ; the chapel over Silo One and the stores stand open. The White Room does too, but its porch is Grant's (see the scenes)
@@ -59,7 +59,7 @@ person h 32 27
 use VESNA person g needs PLEDGE
   open GATE
   set GATEOPEN
-  say grant's pen stops. "citizens, then."
+  say "citizens, then." the inner gate opens.
   else vesna: they want us to recite something.
   again the gate stands open.
 ; the vent behind Silo Two: somebody goes down there, so it can't be flooded
@@ -77,7 +77,7 @@ use ANY beside SILO_DOOR needs STARS
 ; the cage: Quill waits for the right moment
 use DIALS person q once
   set FREED
-  say dials: that lock won't hold anyone now.
+  say dials: i fixed that lock. it's open now.
 
 ; finds
 find PLEDGE in CHAPEL at 19 2
@@ -89,18 +89,18 @@ find STARS at 32 23
 find BOOTS at 34 8 by ROOK
   say dry boots go in here. every week.
   again dry prints. in and out, one pair.
-find RATIONS in STORES at 12 7 by MAREN
+find RATIONS in STORES at 23 8 by MAREN
   say three weeks of rations. no more.
   again i counted twice. three weeks.
-find PAGE in HOUSE at 18 7 by VESNA
+find PAGE in HOUSE at 19 7 by VESNA
   say a torn page, under the seal.
   again "let them be." torn out by hand.
 find LOG in CREW at 28 8
   say the crew's log. "we fired one."
   again "...and nobody ever will again."
-find PANEL in KEYS at 17 4 by DIALS
+find PANEL in KEYS at 16 4 by DIALS
   say the panel is lit. it's awake.
-  again not one lamp out, after all that.
+  again awake, all those years.
 
 ; one particular thing
 look at 28 43
@@ -148,7 +148,9 @@ kind FLOWERS
   DIALS cut from old army forms.
   MAREN fresh ones on top of faded ones.
   ROOK they come here every day.
-kind FLAG_L FLAG_R FLAGPOLE
+kind FLAG_L FLAG_R
+  ALL too high up. try beside the pole.
+kind FLAGPOLE
   VESNA they salute it four times a day.
   DIALS sewn by hand. neat work.
   MAREN patched more than sewn, by now.
@@ -160,7 +162,7 @@ kind ALTAR_L ALTAR_M ALTAR_R
   ROOK there's a cable out the back.
 kind CABLE_H CABLE_V
   VESNA nobody here knows what it does.
-  DIALS thick as my arm. still connected.
+  DIALS copper, and thick as my arm.
   MAREN mind your feet.
   ROOK from the altar to the north fence.
 kind BARS
@@ -169,7 +171,7 @@ kind BARS
   MAREN no blanket. no roof.
   ROOK worn smooth, inside and out.
 kind SENTRY
-  ALL they wave. they keep looking.
+  ALL somebody up there waves at you.
 kind KNEEL
   VESNA eyes shut. leave them to it.
   DIALS knees on cold stone. every night.
@@ -195,7 +197,7 @@ kind WRITING
 kind SHELF
   VESNA labels, and nothing behind them.
   DIALS dust in the shape of tins.
-  MAREN somebody should count this.
+  MAREN all empty. try the sacks.
   ROOK mice gave up on this place.
 kind SACKS
   ALL more sawdust than flour.
@@ -291,10 +293,10 @@ hear 5 27 19 31 until flag CALLED once
   say "don't stand near it. they'll write it."
 hear 5 32 22 40 until flag CALLED once
   say "soup again." "hush. it provides."
-hear 40 32 58 40 until RATIONS once
+hear 40 32 58 40 until flag CALLED once
   say "forty-one. forty-one. it was fifty."
 hear 44 18 58 31 until flag CALLED once
-  say voices, from below: "switch one, on."
+  say mercy hums: "switch one, on..."
 hear 28 4 39 11 until BOOTS once
   say rain in the grass. the lid is dry.
 hear 5 32 22 40 after flag ENDED once
@@ -350,6 +352,7 @@ scene after flag ENDED
   person g 38 19
   person q 37 30
   tile 30 26 FLAGSTONE
+  tile KEYS 16 4 CONSOLE
   tile 34 8 LID8
   tile 26 29 KNEEL
   tile 38 29 KNEEL

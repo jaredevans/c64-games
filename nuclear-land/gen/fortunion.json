@@ -111,10 +111,19 @@
    ]
   },
   {
-   "name": "BARRACKS",
+   "name": "THE PORCH",
    "rect": [
     5,
     18,
+    19,
+    18
+   ]
+  },
+  {
+   "name": "BARRACKS",
+   "rect": [
+    5,
+    19,
     19,
     26
    ]

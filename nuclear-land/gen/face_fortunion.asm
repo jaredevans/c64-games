@@ -5,7 +5,7 @@ dlg_h
         !byte 5, 3
         !word dlg_h_greets, dlg_h_deflect, dlg_h_unknown, dlg_h_keys, dlg_h_topics, dlg_h_face
 dlg_h_name   !byte 72, 65, 76, 69, 0
-dlg_h_role   !byte 80, 82, 69, 83, 73, 68, 69, 78, 84, 44, 32, 79, 85, 84, 32, 79, 70, 32, 87, 79, 82, 68, 83, 0
+dlg_h_role   !byte 84, 72, 69, 32, 76, 65, 83, 84, 32, 80, 82, 69, 83, 73, 68, 69, 78, 84, 0
 dlg_h_greets
         !byte 255, 255
         !word dlg_h_greet0
@@ -60,11 +60,11 @@ dlg_h_t2_rev !byte $ff
 dlg_h_face
         !byte 3
         !word dlg_h_face_start, dlg_h_face_again, dlg_h_face_brush, dlg_h_face_unfound, dlg_h_face_silence, dlg_h_face_confess, dlg_h_face_crowd
-        !byte 38, 255, 255
+        !byte 37, 255, 255
         !word dlg_h_face_d0, dlg_h_face_d0_hint, dlg_h_face_d0_replies, dlg_h_face_d0_crowd
-        !byte 39, 36, 255
+        !byte 38, 35, 255
         !word dlg_h_face_d1, dlg_h_face_d1_hint, dlg_h_face_d1_replies, dlg_h_face_d1_crowd
-        !byte 40, 255, 255
+        !byte 39, 255, 255
         !word dlg_h_face_d2, dlg_h_face_d2_hint, dlg_h_face_d2_replies, dlg_h_face_d2_crowd
 dlg_h_face_start
         !byte 0, 255
@@ -164,9 +164,9 @@ dlg_h_face_d0
         !byte 9, 20, 46, 0
         !byte 0
 dlg_h_face_d0_hint !byte 0
-        !byte 86, 5, 19, 14, 1, 58, 32, 87, 8, 15, 12, 5, 63, 32, 87, 8, 1, 20, 32, 4, 9, 4, 0
-        !byte 23, 5, 32, 6, 9, 14, 4, 32, 9, 14, 32, 20, 8, 1, 20, 32, 23, 8, 9, 20, 5, 0
-        !byte 18, 15, 15, 13, 63, 0
+        !byte 86, 5, 19, 14, 1, 58, 32, 87, 8, 15, 12, 5, 63, 32, 84, 8, 5, 14, 32, 23, 8, 1, 20, 0
+        !byte 4, 15, 5, 19, 32, 72, 1, 12, 5, 32, 11, 5, 5, 16, 32, 9, 14, 32, 20, 8, 1, 20, 0
+        !byte 23, 8, 9, 20, 5, 32, 18, 15, 15, 13, 63, 0
         !byte 0
         !byte $ff
 dlg_h_face_d1
@@ -186,8 +186,9 @@ dlg_h_face_d2
         !byte 8, 1, 18, 13, 32, 1, 14, 25, 15, 14, 5, 46, 0
         !byte 0
 dlg_h_face_d2_hint !byte 0
-        !byte 86, 5, 19, 14, 1, 58, 32, 68, 9, 1, 12, 19, 32, 19, 1, 23, 32, 23, 8, 1, 20, 39, 19, 0
-        !byte 12, 9, 20, 32, 2, 5, 8, 9, 14, 4, 32, 20, 8, 1, 20, 32, 4, 15, 15, 18, 46, 0
+        !byte 86, 5, 19, 14, 1, 58, 32, 67, 15, 12, 4, 63, 32, 68, 9, 1, 12, 19, 0
+        !byte 19, 8, 15, 21, 12, 4, 32, 19, 5, 5, 32, 20, 8, 5, 32, 12, 1, 13, 16, 19, 0
+        !byte 2, 5, 8, 9, 14, 4, 32, 83, 9, 12, 15, 32, 84, 8, 18, 5, 5, 46, 0
         !byte 0
         !byte $ff
 dlg_h_face_crowd !byte 20, 8, 5, 25, 32, 11, 14, 5, 5, 12, 32, 1, 14, 4, 32, 23, 1, 9, 20, 0

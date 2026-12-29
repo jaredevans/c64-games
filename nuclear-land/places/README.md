@@ -173,7 +173,7 @@ have something learned in one place matter in another.
 | Tables, texts, words and packed maps together | 14.3 KB |
 
 The disk is the tightest one. A person takes 22 to 30 of its 664 blocks, a confrontation about 22 and a town like Cinderhill
-about 47, so a town with eight talking people needs roughly 280. With the program, Cinderhill and Fort Union on it, 95 are free, and
+about 47, so a town with eight talking people needs roughly 280. With the program, Cinderhill and Fort Union on it, 79 are free, and
 a saved game takes 6 (12 while a new one is being written). So the next town needs a second disk, which the game can't use yet.
 
 A saved game knows words, flags, people, topics, skill spots and rooms by number. Adding, removing or reordering any of them makes the

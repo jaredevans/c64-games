@@ -33,12 +33,15 @@ def make(name, folder=ASSETS):
     d.fontmode = '1'                    # (hard edges: two colours in a cell)
     d.ellipse((36, 24, 91, 95), fill=grey)
     d.polygon([(8, 151), (16, 120), (48, 100), (80, 100), (112, 120), (120, 151)], fill=grey)
-    letter = Image.new('1', (8, 8))
-    ImageDraw.Draw(letter).text((1, -2), name[0].upper(), fill=1, font=ImageFont.load_default_imagefont())
-    for y in range(8):
-        for x in range(8):
+    letter = Image.new('1', (16, 16))
+    ImageDraw.Draw(letter).text((2, 2), name[0].upper(), fill=1, font=ImageFont.load_default_imagefont())
+    x, y, right, bottom = letter.getbbox()
+    letter = letter.crop((x, y, min(right, x + 5), bottom))              # (this font's H has a foot in a sixth column)
+    left, top = W // 2 - letter.width * 2, 60 - letter.height * 2       # (four pixels to one, in the middle of the head)
+    for y in range(letter.height):
+        for x in range(letter.width):
             if letter.getpixel((x, y)):
-                d.rectangle((48 + x * 4, 44 + y * 4, 51 + x * 4, 47 + y * 4), fill=black)
+                d.rectangle((left + x * 4, top + y * 4, left + x * 4 + 3, top + y * 4 + 3), fill=black)
     im.save(face, pnginfo=info)
     Image.new('RGB', (W, H), black).save(eyes, pnginfo=info)
     return face

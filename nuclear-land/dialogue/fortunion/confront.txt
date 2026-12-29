@@ -1,6 +1,6 @@
 person h
 name HALE
-role PRESIDENT, OUT OF WORDS
+role THE LAST PRESIDENT
 greet Hale sits on the altar step with empty hands, and looks relieved.
 unknown Ask Mercy. I'm done having answers.
 topic NAME
@@ -21,7 +21,7 @@ confront after flag CALLED until flag ENDED
   confess Take them. Please. My hand won't open.
 denial The scripture is whole, friends. Every word of it.
   by PAGE
-  hint Whole? What did we find in that white room?
+  hint Whole? Then what does Hale keep in that white room?
   reply MERCY Then what tore here, President? I've copied round this gap for years.
   reply LIBBY after RHYME I know the end! Let them be, let them be!
   crowd heads are turning
@@ -33,7 +33,7 @@ denial A torn page. Old books tear. And Silo Two drowned long ago.
   crowd they are on their feet
 denial Yes. I hid it. But the Angel is cold. It can't harm anyone.
   by PANEL
-  hint Dials saw what's lit behind that door.
+  hint Cold? Dials should see the lamps behind Silo Three.
   reply QUILL after flag FREED I told you. I told you, and you locked the door.
   reply No. No, it's dead. It has to be dead.
   crowd nobody breathes
