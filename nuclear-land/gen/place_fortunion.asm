@@ -103,7 +103,7 @@
 * = exit_x1
         !byte 33
 * = exit_y1
-        !byte 45
+        !byte 47
 * = exit_place
         !byte TO_cinderhill
 * = exit_ax

@@ -10,6 +10,7 @@ sys.path.insert(0, str(NL / 'tools'))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_game  # noqa: E402
 import make_dialogue  # noqa: E402
+import make_map  # noqa: E402
 import make_place  # noqa: E402
 import make_tiles  # noqa: E402
 from talksim import Talk  # noqa: E402
@@ -26,9 +27,12 @@ def reach(p, start, changes=(), people=True, base=0):
         if y < 48:
             grid[y * 64 + x] = t
     there = {(w['x'], w['y']) for w in p['map']['people']} if people else set()
+    out = [e['rect'] for e in p['map']['exits']]                # a step into one of these leads away, not further on
     seen, q = {start}, deque([start])
     while q:
         x, y = q.popleft()
+        if any(x0 <= x <= x1 and y0 <= y <= y1 for x0, y0, x1, y1 in out):
+            continue
         for dx, dy in SIDES:
             c = x + dx, y + dy
             if c not in seen and grid[c[1] * 64 + c[0]] < BB and c not in there:
@@ -44,13 +48,19 @@ def area(p, c):
 
 def the_way(town, fort):
     out, back = town['map']['exits'], fort['map']['exits']
-    check([(e['rect'], e['place'], e['to']) for e in out] == [([1, 21, 1, 23], 'fortunion', [32, 43])], "Cinderhill's west road leads to the base")
-    check([(e['rect'], e['place'], e['to']) for e in back] == [([31, 45, 33, 45], 'cinderhill', [3, 22])], 'and its main gate back')
+    check([(e['rect'], e['place'], e['to']) for e in out] == [([0, 21, 1, 23], 'fortunion', [32, 43])], "Cinderhill's west road leads to the base")
+    check([(e['rect'], e['place'], e['to']) for e in back] == [([31, 45, 33, 47], 'cinderhill', [3, 22])], 'and its main gate back')
     for p, e in ((fort, out[0]), (town, back[0])):
         check(tuple(e['to']) not in {tuple(h) for h in p['map']['hot']} and p['map']['data'][e['to'][1] * 64 + e['to'][0]] < BB,
               f"{p['name']}: one can stand at {e['to']}")
-    check(tuple(out[0]['rect'][:2]) in reach(town, (32, 24)), 'the west end of the road is in reach from the start')
+    check((1, 22) in reach(town, (32, 24)), 'the west end of the road is in reach from the start')
     shared = make_place.shared_words()[1]
+    # the road goes on through the edge of the map, so that it shows where one can leave; and all of it is the exit
+    for name, m, cells in (('cinderhill', town['map'], [(0, y) for y in (21, 22, 23)]), ('fortunion', fort['map'], [(x, y) for y in (46, 47) for x in (31, 32, 33)])):
+        grid = make_map.parse(name)[0]
+        x0, y0, x1, y1 = m['exits'][0]['rect']
+        check(all(grid[y][x] in '=-|%' for x, y in cells), f"{name}: the wall is open where the road leaves: {''.join(grid[y][x] for x, y in cells)}")
+        check(all(x0 <= x <= x1 and y0 <= y <= y1 for x, y in cells), f'{name}: and a step into the opening leads out')
     check(build_game.stamp(town, shared) == 44902, "Cinderhill's stamp is what it was: saved games go on")
 
 
@@ -207,6 +217,8 @@ def the_ceremony(fort):
         seen, todo = {(32, 43)}, deque([(32, 43)])
         while todo:
             x, y = todo.popleft()
+            if y >= fort['map']['exits'][0]['rect'][1]:         # out by the main gate
+                continue
             for dx, dy in SIDES:
                 c = x + dx, y + dy
                 if c not in seen and (grid[c[1] * 64 + c[0]] < BB or grid[c[1] * 64 + c[0]] == t['GATE']) and c not in at.values():
