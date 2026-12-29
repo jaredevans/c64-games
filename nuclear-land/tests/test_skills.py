@@ -92,7 +92,7 @@ def vesna():
     (used, *_), = vice.break_reads(prg, lab['use_done'], 1, [(lab['msg_buf'], 40)], timeout=50)[0]
     vice.check(used == bytes(ord(c) - 96 if 'a' <= c <= 'z' else ord(c) for c in 'vesna talks brandt into opening up.'.ljust(40)),
                f'Vesna next to Brandt: {used!r}')
-    vice.check(msg == line('a dull bang, somewhere under the yard.'), f'... and inside there is something to hear: {msg!r}')
+    vice.check(msg == line('a dull bang, from behind the dome.'), f'... and inside there is something to hear: {msg!r}')
     vice.check(bumps[0] > 0 and ly[0] == 12, f'the shut gate blocked ({bumps[0]} bumps), the open one lets the squad in (y {ly[0]})')
     vice.check(done_flags(flags) == flag_bytes(0, named=['INSIDE']) and not any(asked) and not any(held),
                'the gate is done, the squad is INSIDE, and nothing counts as asked or held back')
@@ -122,7 +122,7 @@ def dials():
 
     # Dials at the hatch (35,4): HATCH unknown, then known
     _, lab, msg, (hm,) = run(33, [('map_data', hatch[1] * 64 + hatch[0], 1)])
-    vice.check(msg == line('dials: rusted. some kid tried a stick.') and hm[0] == t['T_HATCH'],
+    vice.check(msg == line('dials: a kid tried a stick. which kid?') and hm[0] == t['T_HATCH'],
                f'HATCH not known: {msg!r}, hatch shut ({hm[0]:#04x})')
     _, lab, msg, (hm, hopen, vb, cx, cy, sa, sb, vm) = run(33, [
         ('map_data', hatch[1] * 64 + hatch[0], 1), ('loc_flags', 0, 8), ('vis_buf', 0, 1),

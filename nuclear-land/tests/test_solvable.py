@@ -43,7 +43,20 @@ def broken(why, culprits, *changes, names=('cinderhill',), solve=solve_place.sol
             check(False, f'{why}: noticed')
 
 
+def over():
+    """What is overheard about the town's troubles is over with the ending, even if the squad never got to the bottom of it."""
+    town = make_place.load('cinderhill')
+    stays = {'BOLT', 'BISCUIT', 'flag TREATED', 'HATCH', 'LEDGER'}    # still so after it, or always known by then
+    late = [h['say'] for h in town['hears'] if h['room'] == 0 and 'flag ENDED' not in h['after']
+            and not set(h['until']) & {'flag COMING', 'flag ENDED', *stays}]
+    def greeting(*known):
+        return next(' '.join(lines) for after, lines in town['people']['p']['greets'] if set(after) <= set(known))
+    check(greeting('BOLT') != greeting('BOLT', 'HATCH'), f"Pip sees the bolt only until the secret is told: {greeting('BOLT', 'HATCH')}")
+    check(not late, f'nothing from before the ending is overheard after it {late}')
+
+
 def main():
+    over()
     steps = solve_place.solve()
     check(len(steps) > 0, f"{' '.join(make_place.place_list())}: solved in {len(steps)} finds")
     steps = solve_place.solve(['cinderhill'])

@@ -20,7 +20,7 @@ topic VOSS after flag COMING
   say Abel's alive. I said good morning to him. I couldn't think of anything else.
 topic CARTS after CARTS
   set READS
-  say Jory saw that? Three nights? Then I have the numbers for all three. If this ever comes out, I'll read them to the whole town.
+  say Jory saw that? Three nights? Then I have the numbers for all three. I'd read them to the whole town, and gladly.
 
 ; what everybody hears
 topic NAME
@@ -87,7 +87,7 @@ topic COOLANT
   say The reactor drinks too. Its cooling water comes from my tanks, up a pipe to the compound. If the tanks run short, guess what goes short first.
   ; spare: else Pipes and water. Nothing to interest you.
 topic CARTS
-  say I hear wheels some nights, heavy ones, going south. I don't go out after dark. Not any more.
+  say I heard wheels, some nights. Heavy ones, going south. I didn't go out to look. I should have.
 topic BARRELS
   say Barrels of water? Not from my pump. I'd know. I count every drop.
 

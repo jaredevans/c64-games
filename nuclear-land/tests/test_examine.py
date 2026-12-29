@@ -93,15 +93,15 @@ def main():
             pool.submit(told, 'step_done', 5, 79, None, (36, 8), TOWN), pool.submit(told, 'use_done', 1, 79, None, (36, 8), TOWN),
             pool.submit(told, 'step_done', 5, 79, None, (36, 8), TOWN, **hatch), pool.submit(told, 'use_done', 1, 79, None, (36, 8), TOWN, **hatch),
             pool.submit(told, 'step_done', 1, 80, None, (21, 20), TOWN), pool.submit(told, 'step_done', 1, 80, None, (21, 20), TOWN, **bolt))]
-    vice.check(said(steps) == ['a dull bang, somewhere under the yard.'] + ['bang! right under your feet.'] * 4 and steps[-1].at == (35, 4),
+    vice.check(said(steps) == ['a dull bang, from behind the dome.'] + ['bang! under that hatch, in the weeds.'] * 4 and steps[-1].at == (35, 4),
                f'from the yard to the hatch: {said(steps)}')
-    vice.check(said(use) == ['dials: rusted. some kid tried a stick.'], f'Dials at the hatch: {said(use)}')
+    vice.check(said(use) == ['dials: a kid tried a stick. which kid?'], f'Dials at the hatch: {said(use)}')
     vice.check(not any('bang' in m for m in said(quiet)) and said(opened) == ['dials forces the hatch. stairs go down.'],
                f'with HATCH known it is quiet: {said(quiet)[-1]}, {said(opened)}')
     vice.check(said(shout) == ['a kid shouts: "where\'s my lucky bolt?"'] and 'bolt' not in said(silent)[0], f'in Market Row: {said(shout)}')
     kinds = {t: k['lines'] for k in TOWN['kinds'] for t in k['tiles']}
     vice.check(kinds['HATCH'] == {'VESNA': "a kid's work. ask in market row.", 'DIALS': "stick marks. some kid's, i'd say.",
-                                  'MAREN': "warm air. there's a way down.", 'ROOK': "small boots in the weeds. a kid's."} and
+                                  'MAREN': "a way down. dials could open it.", 'ROOK': "small boots in the weeds. a kid's."} and
                next(k for t, k in kinds.items() if t.startswith('DOME'))['ROOK'] == 'no way in. try round the back.', 'and what they say there')
 
 

@@ -118,7 +118,7 @@ def main():
     t.ask('CARTS')
     check(not t.flags, 'CARTS is only a word until Jory has told')
     t = Talk('h', known=ids('CARTS'))
-    check("I'll read them" in ' '.join(t.ask('CARTS')) and t.flags == {'READS'}, 'told what Jory saw, Hesper will read out the numbers')
+    check("I'd read them" in ' '.join(t.ask('CARTS')) and t.flags == {'READS'}, 'told what Jory saw, Hesper will read out the numbers')
     check('Tamsin has a point.' in ' '.join(Talk('b', known=ids('RUNOFF')).ask('RUNOFF')) and
           'point' not in ' '.join(Talk('b').ask('RUNOFF')), 'told about the runoff, the Warden admits it')
     t = Talk('b', known=ids('TRACKS'))

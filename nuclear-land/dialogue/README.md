@@ -124,7 +124,7 @@ These are the `use` lines of `places/cinderhill.txt`.
    | Rook, back of the compound fence | `rook: cart tracks lead to the storehouse` | TRACKS joins Known |
    | Dials, the coolant valve (inside the grounds) | `dials: someone tapped the coolant line!` | TAPPED joins Known |
    | Dials, the hatch, HATCH known | `dials forces the hatch. stairs go down.` | The hatch opens to the cellar |
-   | Dials, the hatch, HATCH not known | `dials: rusted. some kid tried a stick.` | Nothing |
+   | Dials, the hatch, HATCH not known | `dials: a kid tried a stick. which kid?` | Nothing |
    | Rook, the loose board, TRACKS known | `rook pulls a loose board. a way in.` | The way into the storehouse opens |
    | Maren, a drum in the storehouse | `maren: warm drums. it's reactor water.` | DRUMS joins Known |
    | Dials, the desk in the town hall | `dials: a ledger. forty barrels a week!` | LEDGER joins Known |
