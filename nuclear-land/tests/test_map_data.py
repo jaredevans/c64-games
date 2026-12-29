@@ -50,7 +50,8 @@ def check_map(name):
 
     hot = {tuple(h) for h in meta['hot']}
     border = [(x, y) for y in range(H) for x in range(W) if x in (0, W - 1) or y in (0, 1, H - 2, H - 1)]
-    check(all(blocked(x, y) for x, y in border), f'{name}: border (cols 0/63, rows 0,1,46,47) all blocked')
+    out = {(x, y) for x0, y0, x1, y1 in (e['rect'] for e in meta['exits']) for y in range(y0, y1 + 1) for x in range(x0, x1 + 1)}
+    check(all(blocked(x, y) or (x, y) in out for x, y in border), f'{name}: border (cols 0/63, rows 0,1,46,47) all blocked, but for the exits')
     check(all(not blocked(x, y) for x, y in hot), f'{name}: hot tiles are passable')
 
     sx, sy = meta['start']
@@ -64,6 +65,8 @@ def check_map(name):
         q = deque(seen)
         while q:
             x, y = q.popleft()
+            if (x, y) in out:                                   # leads away, not further on
+                continue
             for dx, dy in ((0, -1), (0, 1), (-1, 0), (1, 0)):
                 n = (x + dx, y + dy)
                 if n in seen or blocked(*n, gate_open=gate_open) or n in pcells or (avoid_hot and n in hot):

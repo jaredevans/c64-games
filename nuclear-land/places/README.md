@@ -29,6 +29,8 @@ Say the new location is called `reservoir`.
 
    A step into the rectangle X0,Y0 to X1,Y1 leads to cell AX,AY of PLACE. The arrival cell can't be in an
    exit itself, or a step would lead straight back.
+   Where a road leaves at the edge of the map, draw it on through the wall there, so that it shows where one can
+   leave, and let the rectangle cover that opening too: nobody may walk off the map.
 6. Add the name to **`places/list.txt`**.
 7. `python3 tools/build_game.py` builds the game and its disk. Mistakes are reported with the file and, in a
    place file, the line.

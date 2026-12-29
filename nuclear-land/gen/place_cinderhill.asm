@@ -97,7 +97,7 @@
 * = exit_n
         !byte 1
 * = exit_x0
-        !byte 1
+        !byte 0
 * = exit_y0
         !byte 21
 * = exit_x1
