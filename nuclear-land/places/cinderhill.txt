@@ -63,7 +63,7 @@ use DIALS beside VALVE
 use DIALS beside HATCH needs HATCH
   become HATCH_OPEN
   say dials forces the hatch. stairs go down.
-  else dials: rusted. some kid tried a stick.
+  else dials: a kid tried a stick. which kid?
   again the hatch stands open.
 ; the fever; after that Maren treats the squad here too
 use MAREN person j once
@@ -135,9 +135,9 @@ hear in TUNNELS 2 1 19 16 until flag OPENED
 
 ; under the yard, until Pip has told about the hatch
 hear 34 2 38 6 until HATCH
-  say bang! right under your feet.
+  say bang! under that hatch, in the weeds.
 hear 22 2 43 13 until HATCH
-  say a dull bang, somewhere under the yard.
+  say a dull bang, from behind the dome.
 
 ; Voss is up, and the town gathers
 hear 22 2 43 13 after flag COMING until flag ENDED once
@@ -150,27 +150,27 @@ hear 13 31 35 45 after flag COMING until flag ENDED once
 hear 1 8 20 17 after flag ENDED once
   say "a full bucket! look, a full one!"
 
-; overheard on walking into a part of town
-hear 1 8 20 17 until GAUGE once
+; overheard on walking into a part of town. What is about the town's troubles is over with the ending
+hear 1 8 20 17 until flag ENDED once
   say "half a bucket today. half!"
 hear 1 18 20 30 until BOLT once
   say a kid shouts: "where's my lucky bolt?"
 hear 44 2 62 28 until BISCUIT once
   say "biscuit! here, dog! two nights now."
-hear 44 29 62 45 until RUNOFF once
+hear 44 29 62 45 until flag ENDED once
   say "that ditch never used to steam."
 hear 1 31 12 45 until flag TREATED once
   say somebody is coughing in the end shack.
-hear 22 14 43 16 until TRACKS once
+hear 22 14 43 16 until flag COMING once
   say "the warden's worried about the back."
-hear 36 31 43 45 after TRACKS until DRUMS once
+hear 36 31 43 45 after TRACKS until flag COMING once
   say "the door's locked. that'll do."
 hear 13 31 35 45 after BARRELS DRUMS until LEDGER once
   say "he writes it all down. every barrel."
 
 ; one particular thing
 look at 16 11
-  ROOK on the latch. nobody's been home.
+  ROOK on the latch. anyone can walk in.
   ALL voss's name is cut in the door.
 look at 30 39
   VESNA open to all, says the sign.
@@ -191,7 +191,8 @@ look at 52 41
 look at 29 25
   ALL cinderhill. a dry town, it says.
 
-; what the squad says about everything else, by the kind of tile
+; what the squad says about everything else, by the kind of tile. It is the same after the ending (Voss sleeps at
+; home again then), so nothing here says how long he has been gone
 kind PLANK
   VESNA a crooked board. ask rook.
   DIALS new nails in old wood. odd.
@@ -220,12 +221,12 @@ kind DESK_OPEN
 kind TABLE
   VESNA scratched, but somebody's pride.
   DIALS solid. i'd sleep on that.
-  MAREN crumbs. weeks old.
+  MAREN crumbs, and a cup gone cold.
   ROOK pushed back in a hurry.
 kind BED
-  VESNA neatly made. he meant to be back.
+  VESNA neatly made. a careful man.
   DIALS those springs are shot.
-  MAREN not slept in for weeks.
+  MAREN narrow. he lives here alone.
   ROOK nothing under it. i looked.
 kind GRATE
   VESNA there's a draught here. rook?
@@ -305,7 +306,7 @@ kind VALVE
 kind HATCH
   VESNA a kid's work. ask in market row.
   DIALS stick marks. some kid's, i'd say.
-  MAREN warm air. there's a way down.
+  MAREN a way down. dials could open it.
   ROOK small boots in the weeds. a kid's.
 kind GLASS PLANTS
   VESNA beans, doing their best.

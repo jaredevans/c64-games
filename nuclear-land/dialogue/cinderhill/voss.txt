@@ -49,7 +49,7 @@ topic CORWIN,MAYOR
 topic HIDING,HIDE
   say If I came out, Corwin's men would see I had an accident. Down here the Keepers' seal keeps me safe, and the reactor needs me.
 topic KEEPERS,BRANDT
-  say Brandt sealed the compound to protect the reactor. It protected me too. The Keepers never knew I was here.
+  say Brandt let me in that night, and sealed the yard in the morning. It kept Corwin's men out. No Keeper ever came down to look for me.
 topic LIGHTS
   say My work lamp. I hoped somebody would notice.
 topic GHOST,HATCH

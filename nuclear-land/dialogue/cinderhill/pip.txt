@@ -8,6 +8,8 @@ greeting after flag ENDED
   say Pip skids to a stop and salutes you with a slingshot.
 greeting after flag COMING
   say Pip has squeezed through to the front, and is standing on tiptoe.
+greeting after HATCH
+  say Pip grins and skids to a stop. Did you see the ghost yet?
 greeting after BOLT
   say Pip spots something shiny in your hand and stops dead. Is that...?
 deflect Pip sticks out a tongue. Not telling!
@@ -28,13 +30,13 @@ topic JOB,WORK
   say I'm a kid. My job is finding stuff. I found a GHOST once.
 topic GHOST
   needs BOLT
-  say It lives in a hole behind the big dome, in the reactor yard. There's a metal HATCH in the weeds. It bangs at night, like somebody hitting pipes. I'm not scared.
-  else I only tell friends about the ghost.
+  say It lives in a hole behind the big dome, in the reactor yard. There's a metal HATCH in the weeds, by the fat pipe. It bangs at night, like somebody hitting pipes. I'm not scared.
+  else I only tell friends about the ghost. Friends help me find things I lost.
   hint Pip lost something out by the wrecks. Let's find it.
 topic HATCH
   needs BOLT
   say Round the back of the dome, by the fat pipe. You need a tinker to open it. I tried with a stick.
-  else What hatch? I don't know any hatch.
+  else What hatch? That's a secret. Only friends get secrets.
   hint Pip knows. Find what Pip lost, and we're friends.
   aside DIALS Rusted shut? That's my favourite kind of shut.
 topic REACTOR
