@@ -3,8 +3,10 @@
 ; Screen rows 0-18 are a hi-res bitmap (bitmap at TALK_BITMAP, cell colours in SCREEN_A): the
 ; portrait fills columns 0-15, the header and conversation columns 16-39. Rows 19-23 are text
 ; (screen SCREEN_B, the walking charset): Known keywords (rows 19-20), "<leader> leads. ask about:",
-; the input prompt, a hint. Its own raster chain switches modes at the end of raster line 202 (in
-; the right border), so the row-19 badline on line 203 already fetches text.
+; the input prompt, a hint. A white line runs across the screen between the two: the text rows start
+; 5 raster lines late (FLD: row 19's badline is on line 208, not 203), and the lines in between are
+; idle, so they show the empty idle byte (irq.asm IDLE_BYTE; clearing the bitmap clears it too): black
+; in bitmap mode, the background colour in text mode, which is white for line 205 only.
 ;
 ; The portrait's eye whites and irises are hardware sprites over the bitmap (a hi-res cell can't
 ; hold skin, black and white): see eyes_setup. Portrait, eyes and everything the person says come
@@ -18,14 +20,17 @@ TALK_BITMAP  = $e000
 TALK_CELLCOL = SCREEN_A
 TALK_TEXT    = SCREEN_B
 D011_BMP     = %00111011        ; BMM, DEN, RSEL, YSCROLL 3
+D011_BMP0    = %00111000        ; ... YSCROLL 0: the next badline is on line 208
 D011_TXT     = %00011011
+D011_TXT0    = %00011000        ; text, YSCROLL 0
 D011_OFF     = %00001011        ; display off (border colour), RSEL, YSCROLL 3
 D018_TALKBMP = ((SCREEN_A - VIC_BANK) / $400) << 4 | %1000     ; cells $C000, bitmap $E000
 EYE_SPR_MEM  = SCREEN_B         ; eye sprites: rows 0-18 of the text screen are never shown while talking
 EYE_SPR_PTR  = (EYE_SPR_MEM - VIC_BANK) / 64
 TALK_IRQ_TOP = 16
 TALK_IRQ_SPLIT = 200
-TALK_SPLIT_LINE = 202
+TALK_SPLIT_LINE = 202           ; the last line of the bitmap rows
+TALK_LINE    = 205              ; the white line; row 19 starts on line 208
 ROW_KNOWN    = 19
 ROW_LEADS    = 21
 ROW_PROMPT   = 22
@@ -697,15 +702,22 @@ talk_irq_top                    ; line 16: bitmap mode for rows 0-18, only the e
         sta VIC_IRQ
         jmp $ea81
 
-talk_irq_split                  ; line 200: text mode from row 19 (badline 203)
+talk_irq_split                  ; line 200: the white line, then text mode from row 19 (badline 208)
         +wait_line TALK_SPLIT_LINE
-        ldy #8                  ; ~40 cycles: past the visible part of line 202 (into the border)
--       dey
-        bne -
-        lda #D011_TXT
+        lda #D011_BMP0          ; YSCROLL 0 from line 202 on (not on 200: that would be a badline)
         sta VIC_CTRL1
-        lda #D018_B
+        +wait_line TALK_SPLIT_LINE+1
+        lda #D018_B             ; idle lines from here: black in bitmap mode, whatever these two are
         sta VIC_MEM
+        lda #COL_WHITE
+        sta VIC_BG0
+        lda #D011_TXT0          ; text mode shows the background: white
+        +poll_store TALK_LINE, VIC_CTRL1
+        ldy #10                 ; black again between the line's last pixel and line 206's first
+-       dey                     ; (the same wait as below the squad's line, irq.asm irq_hud)
+        bne -
+        lda #COL_BLACK
+        sta VIC_BG0
         lda #1
         sta frame_ready
         lda #<talk_irq_top

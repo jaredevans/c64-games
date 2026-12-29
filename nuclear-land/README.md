@@ -277,8 +277,8 @@ add load so every frame of a glide can be checked.
   The white line above the squad's names is one raster line where the VIC has nothing to draw, with the background
   white for just that line.
 - **Talking screen:** it runs its own two-interrupt raster chain. Rows 0–18 are a hi-res bitmap
-  at `$E000`, with cell colours at `$C000`. Rows 19–23 are text, switched over at the end of
-  raster line 202. The bitmap sits under the KERNAL ROM, where the CPU can write but can't read
+  at `$E000`, with cell colours at `$C000`. Rows 19–23 are text. They start
+  5 raster lines late, on line 208, which leaves room for the white line on 205. The bitmap sits under the KERNAL ROM, where the CPU can write but can't read
   back, so the conversation is kept in RAM and redrawn when it scrolls. Leaving rebuilds the
   walking screen from the game state.
 - **Vertical scrolling:** uses FLD — badlines are only ever *delayed*, never brought forward, so
