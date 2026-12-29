@@ -157,7 +157,7 @@ def two_finds():
     # two finds in one spot (the test road's): each U makes the next one, then only the old news is left
     road = make_place.load('testroad')
     def u(n):
-        prg = vice.build({'AUTOWALK': 52 + n, 'START_PLACE': 1}, extra_places=('testroad',))
+        prg = vice.build({'AUTOWALK': 52 + n, 'START_PLACE': vice.EXTRA}, extra_places=('testroad',))
         lab = vice.labels(prg)
         msg, flags = vice.memread(prg, MSG, 40, wait_s=WAIT, extra_reads=[(WAIT, lab['loc_flags'], 1)])
         return msg, flags[0]

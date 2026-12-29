@@ -754,6 +754,9 @@ ts_step
 ts_pos  !byte 0
 ts_wait !byte 0
 ts_text
+!if TYPESCRIPT = 200 {          ; tests/play.py writes it
+        !source "trip_words.asm"
+}
 !if TYPESCRIPT = 1 {            ; tests/test_talk_leave.py: leave at once
         !byte 13
 }

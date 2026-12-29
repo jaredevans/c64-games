@@ -153,6 +153,8 @@ hear 1 8 20 17 after flag ENDED once
 ; overheard on walking into a part of town. What is about the town's troubles is over with the ending
 hear 1 8 20 17 until flag ENDED once
   say "half a bucket today. half!"
+hear 5 21 7 23                              ; the way to the next place; before the kid, whose line covers it
+  say the road goes on west, out of town.
 hear 1 18 20 30 until BOLT once
   say a kid shouts: "where's my lucky bolt?"
 hear 44 2 62 28 until BISCUIT once

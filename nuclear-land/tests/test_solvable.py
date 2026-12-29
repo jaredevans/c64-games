@@ -47,7 +47,8 @@ def over():
     """What is overheard about the town's troubles is over with the ending, even if the squad never got to the bottom of it."""
     town = make_place.load('cinderhill')
     stays = {'BOLT', 'BISCUIT', 'flag TREATED', 'HATCH', 'LEDGER'}    # still so after it, or always known by then
-    late = [h['say'] for h in town['hears'] if h['room'] == 0 and 'flag ENDED' not in h['after']
+    always = 'the road goes on west, out of town.'
+    late = [h['say'] for h in town['hears'] if h['room'] == 0 and h['say'] != always and 'flag ENDED' not in h['after']
             and not set(h['until']) & {'flag COMING', 'flag ENDED', *stays}]
     def greeting(*known):
         return next(' '.join(lines) for after, lines in town['people']['p']['greets'] if set(after) <= set(known))
@@ -127,6 +128,20 @@ def main():
     broken('nobody can find the bolt', ['BOLT'], (place, bolt, ''))
     broken('the bolt is where nobody gets', ['find BOLT', 'PIP: GHOST'], (place, 'find BOLT at 15 6', 'find BOLT at 35 5'),
            (place, '  open GATE\n', ''))
+
+    # Fort Union, on its own and on the way through both
+    base = 'places/fortunion.txt'
+    steps = solve_place.solve(['fortunion'])
+    for want in ('-> PLEDGE', '-> LOG', '-> PAGE', '-> PANEL', '-> flag CALLED', 'HALE: the confrontation -> flag ENDED', 'the ending'):
+        check(want in '\n'.join(steps), f"fortunion: {next((s for s in steps if want in s), want)}")
+    quick = solve_place.solve(['fortunion'], early='CALLED')
+    check(quick[-1].endswith('the ending') and not any('WATCHED' in s for s in quick), 'calling everybody first: the page can still be found, without Hale sending Grant away')
+    text = (NL / base).read_text()
+    stars = text[text.index('find STARS'):text.index('find BOOTS')]
+    broken('nobody counts the stars', ['needs STARS'], (base, stars, ''), ('dialogue/fortunion/grant.txt', ' after STARS', ' after PLEDGE'), ('dialogue/fortunion/quill.txt', ' after STARS', ' after PLEDGE'), names=('fortunion',))
+    broken('Grant never leaves the porch', ['find PAGE', 'nobody can get there'], (base, '  person g 33 9\n', ''), (base, '  person g 36 25\n', ''), (base, '  person g 38 19\n', ''), names=('fortunion',))
+    broken('Grant is back on the porch when everybody is called', ['find PAGE', 'straight for flag CALLED'], (base, '  person g 36 25\n', ''), (base, '  person g 38 19\n', ''), names=('fortunion',), solve=solve_place.solve_all)
+    broken('nothing leads down to the crew', ['LOG'], (base, '  become VENT_OPEN\n', ''), (base, text[text.index('way 54 6 to CREW'):text.index('way CREW 9 3')], ''), names=('fortunion',))
 
     # two locations: Pip's ROAD needs CINDERHILL, a shared word that only the keeper of the test road says
     both = ('cinderhill', 'testroad')

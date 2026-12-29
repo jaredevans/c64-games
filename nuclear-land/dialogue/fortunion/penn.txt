@@ -1,0 +1,78 @@
+; Penn, quartermaster, in front of the stores (design: The people). Knows to the jar what is left, and won't say so until
+; somebody has counted (Maren: RATIONS). Then: three weeks, and the OIL that goes to a flooded silo.
+person p
+name PENN
+role QUARTERMASTER
+greet Somebody in a grey apron moves jars from one side to the other, lips moving. Forty-one. Forty-one. What?
+greeting after flag ENDED
+  say Penn is painting numbers on a board by the door, big enough for everyone to read.
+greeting after flag CALLED
+  say Penn has brought the ledger to the altar, and holds it like a shield.
+greeting after RATIONS
+  say Penn sees where you've been, and stops counting. You looked at the shelves.
+deflect The Union provides. Forty-one, forty-two.
+unknown Not on my list. Nothing much is.
+
+; other answers, once something is known or has happened: the first that applies counts
+topic ANGEL after flag ENDED
+  say No more flowers for that thing. That's two armfuls of paper a month. Mercy is delighted.
+topic REUNION after flag ENDED
+  say I had a menu with nothing on it. Now it says turnips. That's a start.
+topic QUILL,CAGE after flag ENDED
+  say QUILL eats at the table now, and complains about the soup. It's lovely.
+topic FLAG,STARS after flag ENDED
+  say Seven more stars. I've cut up my good apron for them. Nobody's told me not to.
+topic HALE,PRESIDENT after flag ENDED
+  say Hale came to the stores this morning and asked what needs carrying. So I handed over a sack.
+topic FOOD,STORES,RATIONS after flag ENDED
+  say Three weeks, and everybody knows it now. Funny. Six people came with seed they'd been hiding.
+topic OIL after flag ENDED
+  say I still send a can down to Two. Somebody ought to keep that lamp going.
+
+; what everybody hears
+topic NAME
+  say Penn. Like the state. Stores, blankets, candles, complaints.
+topic JOB,WORK
+  say I give out what there is. It takes less time every month.
+topic STORES
+  say Go in, look round, it's a proud tradition. Just don't lean on the shelves. They notice there's nothing on them.
+topic FOOD,RATIONS
+  needs RATIONS
+  say Three weeks. Hale knows. Hale said, don't frighten them, there'll be plenty after REUNION. So I water the soup and keep smiling. And then there's the OIL.
+  else There's plenty. The Union provides. It said so on the tin.
+  hint That smile hurts to look at. Maren should count what's on those shelves.
+  aside MAREN I counted twice. So did you, I think.
+topic OIL
+  needs RATIONS
+  say A can of lamp OIL a week, for SILO Two. I sign it out myself. I asked what a flooded silo wants with lamp oil. Hale said, light.
+  else Candles, mostly, these days. We're saving oil.
+  hint There's something on their mind. Let Maren look at the shelves first.
+  aside DIALS You can't burn a lamp under water.
+topic HALE,PRESIDENT
+  say Hale hasn't taken a full plate since spring. Thinks I don't see. I see plates.
+topic REUNION
+  say Everybody will be fed on Reunion Day. I hope so. I've planned the menu, and there's nothing on it.
+topic SILO
+  say Three of them. I supply the chapel. Nobody eats in the others.
+topic ANGEL
+  say Flowers, paper, two armfuls a month. I'd rather it asked for paper than for flour.
+topic BOOTS
+  say Size nine, resoled twice, one pair each. I'd know anybody's print.
+topic GRANT
+  say GRANT gets through a notebook a month. I've started cutting them in half.
+topic MERCY
+  say MERCY wants ink. There's no ink. We made some out of soot and beetroot, and now scripture smells of soup.
+topic LIBBY
+  say LIBBY steals sugar. I leave a bit out so it doesn't count as stealing.
+topic QUILL,CAGE
+  say I bring QUILL supper. It isn't on the list. If you ask me, I never said that.
+topic FLAG,STARS
+  say I patch it. Same number every time, that's the rule. I don't ask why. I only ask for thread.
+topic SCRIPTURE
+  say It says the Union provides. It also says to change the filter every ninety days.
+topic CHANT
+  say I move my lips. I'm usually still counting.
+topic UNION,AMERICA
+  say They had shops, you know. Whole buildings full. You just walked in.
+topic PLEDGE
+  say Ask me with my hand on my heart and I'll say it. My other hand's busy.

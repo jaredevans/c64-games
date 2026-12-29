@@ -34,6 +34,11 @@ LEGEND = {
     'f': 'FLOOR', 'U': 'STAIRS_UP', 'X': 'DARK', 'L': 'LAMP', 'a': 'VOSS_HEAD', 'b': 'VOSS_BODY',
     'O': 'DOORWAY', 'p': 'PLANK', 'B': 'BOLTED', 'd': 'DESK', 't': 'TABLE', 'j': 'BOOK', 's': 'SHELF', 'u': 'BED', 'e': 'NOTE',
     'c': 'SACKS', 'n': 'DRUM', 'k': 'TINS', 'r': 'GRATE', 'x': 'ROCK',
+    # the missile base
+    '_': 'FLAGSTONE', '(': 'CABLE_H', ')': 'CABLE_V', **{str(n): f'LID{n}' for n in range(1, 10)}, '0': 'PADLOCK',
+    'A': 'SILO_DOOR', 'N': 'FLOWERS', 'l': 'FLAG_L', 'm': 'FLAG_R', 'i': 'FLAGPOLE', '{': 'ALTAR_L', '$': 'ALTAR_M', '}': 'ALTAR_R',
+    'I': 'BARS', 'Z': 'SENTRY', 'v': 'VENT', 'J': 'KNEEL', 'h': 'PEW', 'w': 'CANDLES', 'q': 'WRITING', 'z': 'BUNK', 'y': 'PICTURE',
+    'M': 'SEAL', '/': 'NOSE_L', '\\': 'NOSE_R', '&': 'HULL_L', '"': 'HULL_R', '`': 'FIN_L', '?': 'FIN_R', '>': 'PANEL', '<': 'CONSOLE',
 }
 ROOM_W, ROOM_H = 40, 18                 # a room: one screen
 MAX_RUN = 63                            # pack()

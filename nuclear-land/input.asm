@@ -362,7 +362,7 @@ script_step
         bne .play
         ldy #0
         lda (script_ptr),y
-        beq .ended
+        beq script_over
         cmp #$ff                ; $ff = restart the script from the top
         bne +
         jsr script_init
@@ -401,7 +401,8 @@ script_step
         inc script_ptr+1
 .play   dec script_left
         rts
-.ended  lda #K_NONE
+script_over                     ; (tests/play.py breaks here: everything has been played)
+        lda #K_NONE
         sta kb_row0
         sta kb_row1
         sta kb_row2
@@ -413,6 +414,9 @@ script_step
         rts
 
 walk_script
+!if AUTOWALK = 200 {            ; tests/play.py writes it
+        !source "trip_keys.asm"
+}
 !if AUTOWALK = 1 {              ; tests/test_walk_script.py
         +hold 5*GLIDE_FRAMES, K_NONE, K_NONE, K_NONE, K5_L, K_NONE     ; right x5
         +hold 3*GLIDE_FRAMES, K_NONE, K_NONE, K4_I, K_NONE, K_NONE     ; up x2, then bump the wall

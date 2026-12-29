@@ -5,7 +5,8 @@ locations that `list.txt` names, in that order: the first is where the game star
 
 The smallest complete example is the tests' second location, a stretch of road with a keeper on it:
 `places/testroad.txt` and `dialogue/testroad/keeper.txt`. (Its map is
-`maps/testroad.txt`, and it isn't in `list.txt`.) Cinderhill, `places/cinderhill.txt`, uses everything there is.
+`maps/testroad.txt`, and it isn't in `list.txt`.) Cinderhill, `places/cinderhill.txt`, uses everything there is. Fort Union, `places/fortunion.txt`, was added with these steps and no
+new assembly.
 
 ## Adding one, file by file
 
@@ -19,7 +20,7 @@ Say the new location is called `reservoir`.
    the squad says about things (see below), and what changes when the story moves on. The format is at the top of `tools/make_place.py`.
 3. **`dialogue/reservoir/<person>.txt`**, one for each person who talks. `dialogue/README.md` explains
    them.
-4. **A portrait** for each person who talks, as in the README's "Portraits". The cast line names it.
+4. **A portrait** for each person who talks, or a stand-in, as in the README's "Portraits". The cast line names it.
 5. **Exits**, in both directions. In the map file of each side:
 
    ```
@@ -172,8 +173,8 @@ have something learned in one place matter in another.
 | Tables, texts, words and packed maps together | 14.3 KB |
 
 The disk is the tightest one. A person takes 22 to 30 of its 664 blocks, a confrontation about 22 and a town like Cinderhill
-about 47, so a town with eight talking people needs roughly 280. With Cinderhill and the program on it, 321 are free, and
-a saved game takes 6.
+about 47, so a town with eight talking people needs roughly 280. With the program, Cinderhill and Fort Union on it, 79 are free, and
+a saved game takes 6 (12 while a new one is being written). So the next town needs a second disk, which the game can't use yet.
 
 A saved game knows words, flags, people, topics, skill spots and rooms by number. Adding, removing or reordering any of them makes the
 saves of everybody who has been to that place unusable (the game says so); changing what is said, the map, or adding another place doesn't

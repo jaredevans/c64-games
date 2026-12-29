@@ -1,0 +1,89 @@
+; Mercy, scribe, by the chapel door (design: The people). Has noticed that the SCRIPTURE has a page missing. Shown the
+; LOG, Mercy calls everybody to the altar: the ceremony begins (scene CALLED), and Hale is confronted there.
+person m
+name MERCY
+role SCRIBE
+greet Somebody in a purple hood closes a heavy book on one finger, to keep the place. You're the guests. Can you read?
+greeting after flag ENDED
+  say Mercy is writing, fast, with ink up to the elbow. A new last page. It's short.
+greeting after flag CALLED
+  say Mercy's hands are shaking, but the book is open at the torn place for all to see.
+greeting after LOG
+  say Mercy sees what you're carrying and goes quite white. That's not a copy. Is it? That's a real one.
+greeting after PAGE
+  say Mercy looks at the paper in your hand, and then at the book, at the torn edge.
+deflect I only copy. I don't explain.
+unknown It isn't in the book. I'd know.
+
+; other answers, once something is known or has happened: the first that applies counts
+topic CREW,SILO after flag ENDED
+  say They fired the one from our chapel, and never got over it. It isn't candle smoke.
+topic LIBBY after flag ENDED
+  say LIBBY had it right all along. That's in the book, too.
+topic PAGE,LOG after flag ENDED
+  say They're both in the book now, the page and the log, side by side. Anybody may read them. Some do it twice.
+topic KEYS,REUNION after flag ENDED
+  say The KEYS are in my ink jar. I slept all night. I'd forgotten what that was like.
+topic CHANT after flag ENDED
+  say It has its last line back. "Let them be." I wrote it in as large as I could.
+topic QUILL,CAGE after flag ENDED
+  say I told QUILL that I should have spoken up. Quill said, you did, in the end. And gave me a manual to copy.
+topic FLAG,STARS after flag ENDED
+  say Fifty. We looked it up. It'll look strange for a year, and then it'll always have been that way.
+topic HALE,PRESIDENT after flag ENDED
+  say I was so angry. Then I read the log to the end. They kept a lamp lit for the crew. All those years, alone.
+topic SCRIPTURE,BOOK after flag ENDED
+  say I'm putting the crew in. All twelve, by name. And the filter bits stay. People like the filter bits.
+topic UNION,AMERICA after flag ENDED
+  say Maybe it was only people, looking after things. We could do that. We could start on Monday.
+topic LOG after flag CALLED
+  say They've all heard the bell. Now somebody has to say it out loud. I'll stand next to you.
+
+; what everybody hears
+topic NAME
+  say Mercy. It's on the coins, or it should be.
+topic JOB,WORK
+  say I copy the SCRIPTURE before the old one falls to bits. Every word as it stands. Even the ones that make no sense.
+topic SCRIPTURE,BOOK
+  say We the people. Check the seals. Do not smoke near the tanks. It's beautiful. But there's a stub in the binding. A leaf was torn out, near the end of the CHANT.
+  aside VESNA You've never told anyone that, have you?
+topic CHANT
+  say It stops before the last line. That one's kept for Reunion Day, and only the President has read it. It isn't in the book any more.
+topic PAGE
+  needs PAGE
+  say Give me... yes. It fits. Every tooth of the tear. "Let them be." That isn't what we've been told. We've been told it says, turn them. Turn the KEYS.
+  else One leaf is gone. I don't know who took it. I know who keeps the book at night.
+  hint Whoever took it kept it. I'd look where we aren't allowed to go.
+topic LOG
+  needs LOG
+  set CALLED
+  say "We fired one. We made up a prayer, so that nobody will ever fire the other." All of it? All of it was only to... I'll ring the bell. Let them all hear this.
+  else The crew kept a diary, people say. If it's anywhere, it drowned with Silo Two.
+  hint A diary, down in Two. And Two doesn't look very flooded to me.
+topic CREW
+  say The first twelve. They came up out of the ground and taught us to sing. It never says what they did before.
+topic KEYS
+  say Two KEYS, on the altar, on Reunion Day. The President will turn one. I'm to turn the other. I haven't been sleeping.
+topic HALE,PRESIDENT
+  say Hale taught me my letters. I'd trust Hale with anything. I wish Hale would look at me when I ask about the book.
+topic SILO
+  say The chapel's a SILO, too. Look at its walls. We say it's candle smoke.
+  aside MAREN That was no candle.
+topic ANGEL
+  say The book calls it the Asset. The ANGEL is only what people say.
+topic REUNION
+  say Say the last line, turn the KEYS, and all that was lost comes back. I used to love that part.
+topic QUILL,CAGE
+  say QUILL taught me what a manual is. Then they took Quill away for it. I should have said something. I copied a page instead.
+topic FLAG,STARS
+  say In the oldest copy it says: sew them as they are, and never ask why. So nobody ever has.
+topic GRANT
+  say Grant writes down everything I say. We're both scribes, really.
+topic PENN
+  say Penn made me ink out of beetroot. Please don't lick the psalms.
+topic LIBBY
+  say LIBBY sings the chant with an extra line. I pretend that I don't hear it. I hear it.
+topic PLEDGE
+  say It's on the wall inside. I repaint it every spring. Go in and read it, everybody may.
+topic UNION,AMERICA
+  say It was a place where the book was true. That's all I know.

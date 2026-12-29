@@ -1,0 +1,255 @@
+{
+ "start": [
+  32,
+  30
+ ],
+ "people": [
+  {
+   "letter": "g",
+   "name": "GRANT",
+   "x": 15,
+   "y": 18,
+   "colour": 13,
+   "shape": "adult",
+   "box": null
+  },
+  {
+   "letter": "p",
+   "name": "PENN",
+   "x": 49,
+   "y": 39,
+   "colour": 15,
+   "shape": "adult",
+   "box": null
+  },
+  {
+   "letter": "l",
+   "name": "LIBBY",
+   "x": 28,
+   "y": 30,
+   "colour": 7,
+   "shape": "kid",
+   "box": [
+    22,
+    28,
+    30,
+    32
+   ]
+  },
+  {
+   "letter": "m",
+   "name": "MERCY",
+   "x": 53,
+   "y": 28,
+   "colour": 4,
+   "shape": "adult",
+   "box": null
+  },
+  {
+   "letter": "q",
+   "name": "QUILL",
+   "x": 16,
+   "y": 29,
+   "colour": 14,
+   "shape": "adult",
+   "box": null
+  },
+  {
+   "letter": "h",
+   "name": "HALE",
+   "x": 32,
+   "y": 27,
+   "colour": 3,
+   "shape": "adult",
+   "box": null
+  }
+ ],
+ "places": [
+  {
+   "name": "SILO THREE",
+   "rect": [
+    5,
+    4,
+    17,
+    11
+   ]
+  },
+  {
+   "name": "SILO TWO",
+   "rect": [
+    28,
+    4,
+    39,
+    11
+   ]
+  },
+  {
+   "name": "INNER YARD",
+   "rect": [
+    5,
+    4,
+    58,
+    16
+   ]
+  },
+  {
+   "name": "SILO ONE",
+   "rect": [
+    44,
+    18,
+    58,
+    31
+   ]
+  },
+  {
+   "name": "PARADE GROUND",
+   "rect": [
+    20,
+    18,
+    43,
+    33
+   ]
+  },
+  {
+   "name": "THE PORCH",
+   "rect": [
+    5,
+    18,
+    19,
+    18
+   ]
+  },
+  {
+   "name": "BARRACKS",
+   "rect": [
+    5,
+    19,
+    19,
+    26
+   ]
+  },
+  {
+   "name": "THE CAGE",
+   "rect": [
+    5,
+    27,
+    19,
+    31
+   ]
+  },
+  {
+   "name": "MESS HALL",
+   "rect": [
+    5,
+    32,
+    22,
+    40
+   ]
+  },
+  {
+   "name": "STORES",
+   "rect": [
+    40,
+    32,
+    58,
+    40
+   ]
+  },
+  {
+   "name": "MAIN GATE",
+   "rect": [
+    23,
+    34,
+    39,
+    45
+   ]
+  },
+  {
+   "name": "WASTELAND",
+   "rect": null
+  }
+ ],
+ "hot": [
+  [
+   2,
+   8
+  ],
+  [
+   1,
+   9
+  ],
+  [
+   2,
+   9
+  ],
+  [
+   61,
+   12
+  ],
+  [
+   61,
+   13
+  ],
+  [
+   45,
+   20
+  ],
+  [
+   46,
+   20
+  ],
+  [
+   45,
+   21
+  ],
+  [
+   56,
+   21
+  ],
+  [
+   56,
+   22
+  ],
+  [
+   57,
+   22
+  ],
+  [
+   56,
+   23
+  ],
+  [
+   57,
+   23
+  ],
+  [
+   12,
+   43
+  ],
+  [
+   13,
+   43
+  ],
+  [
+   12,
+   44
+  ]
+ ],
+ "exits": [
+  {
+   "rect": [
+    31,
+    45,
+    33,
+    45
+   ],
+   "place": "cinderhill",
+   "to": [
+    3,
+    22
+   ]
+  }
+ ],
+ "n_passable": 31,
+ "n_blocked": 102
+}

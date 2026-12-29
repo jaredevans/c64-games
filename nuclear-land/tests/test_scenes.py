@@ -42,12 +42,12 @@ def tile(hit, at):
 
 
 def road():
-    told = {'START_PLACE': 1, 'TYPESCRIPT': 26, 'KNOW_ID': ROAD['keywords'].index('RIBBON')}
+    told = {'START_PLACE': vice.EXTRA, 'TYPESCRIPT': 26, 'KNOW_ID': ROAD['keywords'].index('RIBBON')}
     before = ROAD['grid'][BARREL[1] * 64 + BARREL[0]]
     with ThreadPoolExecutor(5) as pool:
         leave, uses, quiet, paid, trip = [j.result() for j in (
             pool.submit(stops, 'town_on', 1, 81, **told), pool.submit(stops, 'use_done', 2, 81, **told),
-            pool.submit(stops, 'town_on', 1, 81, START_PLACE=1, TYPESCRIPT=26),
+            pool.submit(stops, 'town_on', 1, 81, START_PLACE=vice.EXTRA, TYPESCRIPT=26),
             pool.submit(stops, 'town_on', 1, 82, MIDSTEP=1, **told), pool.submit(stops, 'step_done', 52, 82, **told))]
     h = quiet[0]
     check(h.msg == 'you leave keeper.' and h.scene == 255 and tile(h, BARREL) == before and h.who[0] == HOME, f'nothing told, no scene: {h.msg}')
@@ -65,7 +65,7 @@ def road():
     check(shed.room == n and tile(shed, IN_SHED) == T['BARREL'], 'a barrel in the shed, too')
     check(back.room == 0 and tile(back, BARREL) == T['BARREL'] and back.who[0] == MOVED, 'out again: the barrel and the keeper are where they were')
     check(town.place == 0 and town.scene == 255 and town.who[0] != MOVED, "Cinderhill has scenes of its own, and none now")
-    check(home.place == 1 and home.at == (29, 18) and tile(home, BARREL) == T['BARREL'] and home.who[0] == MOVED and home.still[0] == 1,
+    check(home.place == vice.EXTRA and home.at == (29, 18) and tile(home, BARREL) == T['BARREL'] and home.who[0] == MOVED and home.still[0] == 1,
           f'back from Cinderhill: still so ({home.who[0]})')
 
 

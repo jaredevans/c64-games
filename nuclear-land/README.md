@@ -14,6 +14,10 @@ that powers its lights, water pump and greenhouse. Lately the reactor has been s
 **Keepers** guard the reactor as sacred, while the **Dimmers** want it shut down before it kills
 everyone. Rumour says outsiders sabotaged it — and your squad has just walked in.
 
+The road west out of town leads to **Fort Union**, an old missile base with three silos. The people there have been waiting
+for the Union to come back for longer than anybody remembers. They welcome guests, and keep an eye on them. The two places have
+nothing to do with each other: each is a story of its own, with an ending of its own, in whichever order you like.
+
 You explore the ruined town as a four-person squad and talk to the people who live there by
 typing keywords. The town is a place to find things out: most questions get an answer, but some
 people hold something back until you have found the right thing somewhere else. The squad:
@@ -25,9 +29,8 @@ people hold something back until you have found the right thing somewhere else. 
 | **Sister Maren** | Medic |
 | **Rook** | Scout |
 
-There is no combat — the point is the town and its people. Other
-locations can be added as data files, with exits between them ([`places/README.md`](places/README.md));
-so far Cinderhill is the only one.
+There is no combat — the point is the places and their people. More
+locations can be added as data files, with exits between them ([`places/README.md`](places/README.md)).
 
 **Looking around.** `U` has the leader look at whatever is beside or under the squad. Skill spots and new
 finds come first. A find is a word for the Known list: it lights up in yellow in the message, and somebody
@@ -57,8 +60,8 @@ somebody is confronted in front of everybody.
 denial only falls to something the squad has found out. The line under the name says what the crowd makes of it. Others
 speak up if you found out what they know. You can leave at any time, look for more, and go on later.
 
-**The ending.** It tells what the squad brought to light. RETURN goes back to the town, where a few things have changed;
-F1 starts a new game. How to get there is in the [Spoiler](#spoiler) section at the bottom.
+**The ending.** Each place has one. It tells what the squad brought to light. RETURN goes back there, where a few things have changed;
+F1 starts a new game. How to get there is in the [spoilers](#spoiler-cinderhill) at the bottom.
 
 ## Running it
 
@@ -103,7 +106,7 @@ relative path isn't found. The game is PAL-only; keep `-pal` if your VICE is set
 | `U` | Look around: use the leader's skill, find something, or remark on what is here (Maren: also treat the squad) |
 | `S` | Save the game |
 | Letters, `DEL`, `RETURN` | While talking: type a keyword (up to 12 letters) and ask; `RETURN` on an empty line leaves |
-| `RETURN` | On the ending screen: stay in the town. At the start, if there is a saved game: go on with it |
+| `RETURN` | On the ending screen: stay. At the start, if there is a saved game: go on with it |
 | `F1` | On the ending screen, and at the start if there is a saved game: start a new game |
 
 Both sets of movement keys always work. There is no joystick support.
@@ -122,16 +125,17 @@ brick wall, `C` concrete, `W` broken window, `D` door, `R`/`E` tin roof and its 
 chain-link fence, `+` fence post, `G` gate (Vesna opens it: each cell becomes the tile below it),
 `!` hazard sign, `o` barrel, `g` greenhouse glass, `*` plants, `[` `]` wrecked car, `P` pump, `S`
 market stall, `T` tent, `K` cart, `:` rubble, `Q` pipe, `Y` coolant valve, `H` service hatch, and
-`@` for the 6×4 reactor dome. `O` is a doorway (passable) and `p` the loose board in the storehouse wall.
+`@` for the 6×4 reactor dome. `O` is a doorway (passable) and `p` the loose board in the storehouse wall. Fort Union has some of its
+own, such as flagstones, the flag, the altar and the silo lids: the whole list is `LEGEND` in `tools/make_map.py`.
 
 A room is a file of its own, `maps/<map>-<room>.txt`: 18 rows of 40 characters. `f` floor, `U` stairs up and `O`
 are passable; `X` darkness, `x` rock, `L` lamp, `B` bolted door, `d` desk, `t` table, `j` table with a book, `s` shelf,
 `u` bed, `e` note on the wall, `c` sacks, `n` full drum, `k` tins, `r` grate and `a`/`b` (Voss's head and body) are not.
 `tests/test_map_data.py` checks the rules for maps and rooms: no hot spot ever cuts off part of the town, everyone can be reached, and the valve and
-hatch can only be reached through the open gate.
+hatch can only be reached through the open gate. `tests/test_fortunion.py` does the same for the base.
 
-**Locations.** `places/cinderhill.txt` says who lives in Cinderhill, what each squad member's skill does
-where, what there is to find, what the squad says about things, and how the town changes as the story moves on. [`places/README.md`](places/README.md) explains how to add a location.
+**Locations.** `places/cinderhill.txt` and `places/fortunion.txt` say who lives there, what each squad member's skill does
+where, what there is to find, what the squad says about things, and how the place changes as the story moves on. [`places/README.md`](places/README.md) explains how to add a location.
 
 **Portraits.** Each portrait is a 128×152 PNG in the C64 palette with at most two colours in every
 8×8 block, saved as `assets/<name>_c64_128x152.png`. Convert it with:
@@ -139,6 +143,9 @@ where, what there is to find, what the squad says about things, and how the town
 ```sh
 python3 tools/make_portrait.py hesper Ilse-Brandt Tamsin-Reyes Jory-Platt Odalys-Finch Pip Silas-Corwin Abel-Voss
 ```
+
+Somebody new can have a stand-in, a dark figure with a letter, until the real portrait is painted:
+`python3 tools/standin_portrait.py Grant`. The six people of Fort Union have those for now. The real one takes its place under the same name.
 
 The converter maps every pixel to the nearest C64 colour. In any block that has more than two, it
 keeps the two most common, and it reports how many blocks it had to change.
@@ -256,8 +263,8 @@ add load so every frame of a glide can be checked.
 | `talkrules.asm` | Keyword matching, answers that need a find, flags, the Known list, the squad's asides |
 | `hw.inc` | Hardware registers and memory map |
 
-- **Memory:** the program runs from `$0801` to about `$4610`, followed by what the squad has done in each
-  location (up to `$4CFF`); it may grow to `$57FF`. The location is at `$5800`–`$917F`: header with tables,
+- **Memory:** the program runs from `$0801` to about `$4750`, followed by what the squad has done in each
+  location (up to `$4DFF`); it may grow to `$57FF`. The location is at `$5800`–`$917F`: header with tables,
   texts, words and the packed maps. The town's map is unpacked to `$9180`, and the room the squad is in to
   `$9D80`, the 18 map rows below the town. `$A200`–`$BFFF` holds the file of the person being talked to: portrait, eye
   sprites and everything they say. VIC bank 3 has two screen buffers at `$C000` / `$C400`, the character
@@ -293,9 +300,9 @@ add load so every frame of a glide can be checked.
   lines stay clear of the screen splits, so near the top and bottom of the map people pop in and
   out instead of sliding past the edge.
 
-## Spoiler
+## Spoiler: Cinderhill
 
-> **Warning: this section gives away the whole mystery and the solution.** Stop reading here if you
+> **Warning: this section and the next give away both mysteries and their solutions.** Stop reading here if you
 > want to work it out yourself.
 
 Corwin, the mayor, has been stealing the reactor's coolant. His men tapped the coolant line at the
@@ -365,3 +372,40 @@ friendly and lies about everything, until the end; his answers can be caught aga
 something back about VOSS until Rook has found the tracks or somebody the logbook.
 
 The quickest way through: steps 1, 2 and 3, STAMP and BARRELS in step 6, the note of step 7, then 9–15.
+
+## Spoiler: Fort Union
+
+The first twelve people here were the crew of the silos. They launched one missile and saw what it did. So that nobody would ever launch
+the other, they made up a prayer: a scripture cut out of their manuals, a chant that is the launch checklist, a holy Angel
+nobody may touch, and a last line, "let them be". Three generations later people believe every word. President Hale found the crew's log as a young
+person, tore the last page out of the scripture and kept quiet. Now food is running out, and Hale has promised them Reunion Day: two keys will
+be turned at the altar, and America will come back. Hale is sure that the missile is long dead. It isn't.
+
+To finish, have everybody called together, and show them what Hale has hidden:
+
+| Hale says | It falls to |
+|---|---|
+| The scripture is whole | PAGE |
+| Silo Two drowned long ago | LOG or BOOTS |
+| The Angel is cold | PANEL |
+
+1. **The chapel** (Silo One, in the east): walk up the aisle and press U below the writing on the back wall, whoever leads: **PLEDGE**.
+2. **Grant** (on the porch by the inner gate, in the west): with **Vesna** leading, press U next to Grant. The gate in the north opens.
+3. **The padlock** (Silo Two, behind the gate): with **Rook** leading, press U next to it: **BOOTS**. Then press U next to the vent, further
+   east, still with Rook, and climb down.
+4. **The crew's quarters**: press U next to the desk on the right, whoever leads: **LOG**.
+5. **The flag** (behind the altar): press U next to the foot of its pole, whoever leads: **STARS**. Forty-three is the number that opens **Silo Three**, in the
+   north-west: press U next to its door.
+6. **The Angel**: go round it to the key room on the right. With **Dials** leading, press U next to the lit panel, where the cable ends: **PANEL**.
+7. **Hale** (at the altar): ask about BOOTS or SILO. Hale sends Grant away from the porch, and the **White Room** is free. With **Vesna** leading,
+   press U next to the desk under the seal: **PAGE**. (Step 8 also gets Grant off the porch.)
+8. **Mercy** (by the chapel door): ask about LOG. The bell rings, and everybody comes to the altar.
+9. **Hale**, at the altar: PAGE, LOG, PANEL. When there is nothing left to say, press RETURN for the confession, and RETURN again for the ending.
+
+**Who has a sentence in the ending:**
+
+- **Libby**, a child on the parade ground, if you heard the end of the RHYME: ask about SECRET with PAGE or LOG known.
+- **Penn** (in front of the stores), if **Maren** pressed U next to the sacks inside: **RATIONS**. Penn then also tells about the OIL.
+- **Quill** (in the cage), if **Dials** opened the lock: press U next to Quill.
+
+They also speak up while Hale is confronted. The quickest way through: steps 1 to 6, 8, the White Room of step 7, and 9.

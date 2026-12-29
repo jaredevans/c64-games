@@ -21,7 +21,7 @@ LGREY, YELLOW = 15, 7
 def presses(n, autowalk, place, **defines):
     """What the squad says at each of n presses of U: (message, the lit word, known words, health, heals)."""
     if place is ROAD:
-        defines['START_PLACE'] = 1
+        defines['START_PLACE'] = vice.EXTRA
     prg = vice.build({'AUTOWALK': autowalk, **defines}, extra_places=('testroad',))
     lab = vice.labels(prg)
     hits, _ = vice.break_reads(prg, lab['use_done'], n, [

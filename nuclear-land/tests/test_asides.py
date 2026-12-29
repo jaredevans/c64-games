@@ -19,7 +19,7 @@ T = 9.0
 
 def run(name, script, typed, defines=None, sick=()):
     """The keeper hears 'typed' (words; digits bring a member forward) in the game and in the model."""
-    prg = vice.build({'AUTOWALK': 60, 'START_PLACE': 1, 'TYPESCRIPT': script, **(defines or {})}, extra_places=('testroad',))
+    prg = vice.build({'AUTOWALK': 60, 'START_PLACE': vice.EXTRA, 'TYPESCRIPT': script, **(defines or {})}, extra_places=('testroad',))
     lab = vice.labels(prg)
     names = ('mode', 'conv', 'cols', 'n', 'known_n', 'known', 'leader', 'rows', 'sprites', 'typed', 'asked', 'hintcol')
     got = dict(zip(names, vice.memread(prg, lab['game_mode'], 1, wait_s=T, extra_reads=[
