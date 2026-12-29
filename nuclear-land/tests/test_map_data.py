@@ -206,6 +206,8 @@ def main():
     noise = bytes(tiles['BLOCK_BASE'] + i % 7 for i in range(64)) + bytes([tiles['T_ROAD']] * 200)
     check(make_map.unpack(make_map.pack(noise)) == noise, 'single tiles and long runs, too')
 
+    check_map('fortunion')
+
     meta, mp, hot, *_ = check_map('testmap')
     check(make_place.load('testmap')['rooms'] == [], 'testmap: no rooms')
     check(hot == {(10, 21), (11, 21)} and tuple(meta['start']) == (29, 19) and meta['people'] == [],

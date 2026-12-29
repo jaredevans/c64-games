@@ -86,8 +86,8 @@ def main():
     check(p['flags'] == ['INSIDE', 'TREATED', 'OPENED', 'READS', 'NIGHT', 'NAMED', 'COMING', 'ENDED'], 'the flags that spots and answers set')
     check(p['ending']['at'] == (30, 43) and p['face']['until'] == 'ENDED', 'after the ending the squad stands in front of the town hall')
     check([c['letter'] for c in p['cast']] == list('hbtjopcv') and p['cast'][7]['tiles'] == ['VOSS_BODY', 'VOSS_HEAD'], 'the cast')
-    check(make_place.place_list() == ['cinderhill'], 'Cinderhill is place 0, and the only one on the disk')
-    size = len(make_disk.place_file(p, 0, {'cinderhill': 0})) - 2
+    check(make_place.place_list() == ['cinderhill', 'fortunion'], 'Cinderhill is place 0, where the game starts, and Fort Union place 1')
+    size = len(make_disk.place_file(p, 0, {'cinderhill': 0, 'fortunion': 1})) - 2
     check(3000 < size <= 0x9180 - 0x5800, f'the location file fits ({size} bytes)')
 
     broken('an ending on a wall', 'ending 30 43', 'ending 30 38', 'nobody can stand')
@@ -189,7 +189,7 @@ def main():
 
     # exits are checked with every location at hand
     def exits(line, word):
-        ps = [make_place.load('cinderhill', extra_meta=[line]), make_place.load('testroad')]
+        ps = [make_place.load('cinderhill', extra_meta=[line]), make_place.load('fortunion'), make_place.load('testroad')]
         try:
             make_place.check_exits(ps)
         except ValueError as e:

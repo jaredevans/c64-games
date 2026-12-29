@@ -1,0 +1,73 @@
+; Libby, a child on the parade ground (design: The people). Sings the CHANT and stops before the end, which is a
+; secret, until the squad has read the same line somewhere else (PAGE or LOG): then the whole RHYME.
+person l
+name LIBBY
+role A CHILD
+greet A kid in a paper crown hops from one flagstone to the next, singing. You're standing on my square.
+greeting after flag ENDED
+  say Libby is teaching two grown-ups the end of a song. No, no. Slower.
+greeting after flag CALLED
+  say Libby has squeezed in right by the altar, and is trying not to sing.
+greeting after PAGE LOG
+  say Libby stops on one leg and stares. You know something. You've got the face.
+deflect Not telling. It's a secret one.
+unknown That's not a real word. Is it?
+
+; other answers, once something is known or has happened: the first that applies counts
+topic REUNION after flag ENDED
+  say Penn says there's no cake, but there might be a turnip with a candle in it.
+topic QUILL,CAGE after flag ENDED
+  say QUILL's out! I sit there all day and Grant doesn't even have to blink.
+topic FLAG,STARS after flag ENDED
+  say It's getting new ones! I get to hold the pins.
+topic HALE,PRESIDENT after flag ENDED
+  say The President cried and then ate a biscuit. That's what I do too.
+topic ANGEL after flag ENDED
+  say It isn't an angel. It's a big old firework, and nobody's ever, ever going to light it.
+topic RHYME,SECRET,CHANT after flag ENDED
+  say Everybody sings the end now! They're really bad at it.
+
+; what everybody hears
+topic NAME
+  say Libby! It's short for Liberty. There's a statue of me. It's under water.
+topic JOB,WORK
+  say I hop. Every square, every day, or the Union doesn't come back. Nobody told me that. I just know.
+topic CHANT
+  say Switch one, on. Switch two, on. Green light, green light, all night long. Two keys, two hands... And then there's a bit more, but that bit's SECRET.
+  aside VESNA Stopped just in time. I'd like the rest of that.
+topic RHYME,SECRET
+  needs PAGE LOG
+  say You know it too! Two keys, two hands, let them be, let them be! That's how the RHYME goes. My gran's gran made it up. The grown-ups say it ends different, but they've got it wrong.
+  else That bit's secret. Gran said, only sing it to people who know it already.
+  hint So somebody else knows how it ends. Maybe it's written down somewhere.
+  aside MAREN A lullaby, to keep small hands off something.
+topic SONG
+  say I know four songs and nine secrets. The CHANT has a secret inside it.
+topic REUNION
+  say There'll be cake! America's bringing it. What's cake?
+topic ANGEL
+  say It sleeps in Three. I put my ear on the door once. It hums. Like a fridge, Quill says. What's a fridge?
+  aside DIALS It hums. That thing should be stone dead.
+topic SILO
+  say One's for church and Three's for the Angel. Two's under water, but I dropped a stone in the pipe and it went clonk.
+  aside ROOK Clonk. Not splash.
+topic HALE,PRESIDENT
+  say The President does the best voices at story time. And goes for walks at night, with a can.
+topic QUILL,CAGE
+  say QUILL knows ALL the words. I'm not allowed to sit there. I sit there when Grant blinks.
+topic GRANT
+  say GRANT wrote down that I'm a menace! I made Grant show me how to spell it.
+topic PENN
+  say PENN leaves sugar out for the mice. I'm the mice.
+topic MERCY
+  say MERCY lets me hold the big book if I wash. There's a bit in it that's all torn and scratchy.
+topic FLAG,STARS
+  say I tried to count them, but you have to start again every time the wind blows.
+topic PLEDGE
+  say One nation, under the lid! It's on the wall in church. I can read nearly all of it.
+topic UNION,AMERICA
+  say It's a place where everybody had a car and a dog. I'd just have the dog.
+topic FOOD
+  say Soup. Yesterday was soup. Tomorrow's a surprise. It's soup.
+topic BOOTS
+  say Mine are Grandpa's. I'll fit them by the time I'm nine and a half.

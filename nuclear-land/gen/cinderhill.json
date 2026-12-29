@@ -258,7 +258,21 @@
    32
   ]
  ],
- "exits": [],
- "n_passable": 26,
- "n_blocked": 66
+ "exits": [
+  {
+   "rect": [
+    1,
+    21,
+    1,
+    23
+   ],
+   "place": "fortunion",
+   "to": [
+    32,
+    43
+   ]
+  }
+ ],
+ "n_passable": 31,
+ "n_blocked": 102
 }

@@ -99,6 +99,12 @@ def _tag(defines):
     return '_'.join(f'{k}{v}' for k, v in sorted(defines.items())) or 'normal'
 
 
+def _listed():
+    import make_place
+    return len(make_place.place_list())
+
+
+EXTRA = _listed()                        # the place number of the first of build()'s extra_places
 _build_locks, _built = {}, {}
 
 
@@ -114,7 +120,7 @@ def build(defines=None, extra_places=(), extra_meta=None):
     extra = tuple(extra_places)
     if 'TEST_PEOPLE' in defines or 'TESTMAP' in defines:
         extra = ('testpeople' if 'TEST_PEOPLE' in defines else 'testmap',)
-        defines['START_PLACE'] = len(make_place.place_list())
+        defines['START_PLACE'] = EXTRA
     with _build_locks.setdefault(prg, threading.Lock()):     # (runs of one test at the same time can share a build)
         if _built.get(prg) != (extra, repr(extra_meta)):
             build_game.build(defines, prg, extra, extra_meta)

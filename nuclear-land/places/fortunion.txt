@@ -1,0 +1,359 @@
+; Fort Union: a missile base, and the people who pray there (format: tools/make_place.py). The map is
+; maps/fortunion.txt, what people say is in dialogue/fortunion/.
+title FORT UNION
+arrive the squad reaches fort union. guns drop.
+known REUNION HALE
+
+; the chapel over Silo One and the stores stand open. The White Room does too, but its porch is Grant's (see the scenes)
+room CHAPEL SILO ONE
+way 51 26 to CHAPEL 19 13
+  say the squad steps into the empty silo.
+way CHAPEL 19 14 to 51 27
+  say the squad steps back into daylight.
+room STORES STORES
+way 47 38 to STORES 19 11
+  say the squad enters the stores.
+way STORES 19 12 to 47 39
+  say the squad steps back outside.
+room HOUSE WHITE ROOM
+way 15 17 to HOUSE 19 11
+  say the squad slips past the empty porch.
+way HOUSE 19 12 to 15 19
+  say the squad slips out again.
+
+; Silo Two is "flooded". The vent behind it isn't
+room CREW CREW QUARTERS
+way 54 6 to CREW 10 3
+  say down a ladder. the floor is bone dry.
+way CREW 9 3 to 54 7
+  say the squad climbs back into the yard.
+
+; Silo Three, and the only way to its key room
+room ANGEL SILO THREE
+way 12 8 to ANGEL 6 7
+  say cold air. nobody has been in here.
+way ANGEL 5 7 to 12 9
+  say the squad steps out past the flowers.
+room KEYS KEY ROOM
+way ANGEL 33 11 to KEYS 12 8
+  say the squad follows the cable inside.
+way KEYS 11 8 to ANGEL 32 11
+  say the squad goes back to the missile.
+
+; who lives here
+cast g GRANT colour 13 shape adult portrait Grant
+cast p PENN colour 15 shape adult portrait Penn
+cast l LIBBY colour 7 shape kid portrait Libby
+cast m MERCY colour 4 shape adult portrait Mercy
+cast q QUILL colour 14 shape adult portrait Quill
+cast h HALE colour 3 shape adult portrait Hale
+person g 15 18
+person p 49 39
+person l 28 30
+wander l 22 28 30 32
+person m 53 28
+person q 16 29
+person h 32 27
+
+; the gate to the inner yard: guests don't know the pledge
+use VESNA person g needs PLEDGE
+  open GATE
+  set GATEOPEN
+  say grant's pen stops. "citizens, then."
+  else vesna: they want us to recite something.
+  again the gate stands open.
+; the vent behind Silo Two: somebody goes down there, so it can't be flooded
+use ROOK beside VENT needs BOOTS
+  become VENT_OPEN
+  say rook lifts the cover. a ladder, down.
+  else rook: just a vent. why would i open it?
+  again the vent is open.
+; Silo Three: the number is on the flag
+use ANY beside SILO_DOOR needs STARS
+  become SILO_OPEN
+  say four, three. the lock turns over.
+  else it wants a number. two figures.
+  again the door stands open.
+; the cage: Quill waits for the right moment
+use DIALS person q once
+  set FREED
+  say dials: that lock won't hold anyone now.
+
+; finds
+find PLEDGE in CHAPEL at 19 2
+  say the pledge, painted by hand.
+  again "one nation, under the lid."
+find STARS at 32 23
+  say forty-three stars? count again.
+  again forty-three. all sewn with care.
+find BOOTS at 34 8 by ROOK
+  say dry boots go in here. every week.
+  again dry prints. in and out, one pair.
+find RATIONS in STORES at 12 7 by MAREN
+  say three weeks of rations. no more.
+  again i counted twice. three weeks.
+find PAGE in HOUSE at 18 7 by VESNA
+  say a torn page, under the seal.
+  again "let them be." torn out by hand.
+find LOG in CREW at 28 8
+  say the crew's log. "we fired one."
+  again "...and nobody ever will again."
+find PANEL in KEYS at 17 4 by DIALS
+  say the panel is lit. it's awake.
+  again not one lamp out, after all that.
+
+; one particular thing
+look at 28 43
+  ALL "welcome home, citizens."
+look at 9 31
+  ALL "this one read. don't."
+look at 30 8
+  ALL "flooded. keep out. by order."
+look in CHAPEL at 13 3
+  MAREN scorch marks go all the way up.
+  ALL the walls behind are burnt black.
+look in CREW at 17 6
+  VESNA somebody keeps this burning.
+  DIALS fresh oil. filled this week.
+  MAREN still warm. for whom?
+  ROOK one chair pulled up to it.
+
+; everything else, by the kind of tile. Nothing here may be out of date after the ending
+kind PADLOCK
+  VESNA locked up tight. rook, look here.
+  DIALS a new lock, and too many eyes.
+  MAREN it doesn't smell damp at all.
+  ROOK the only shiny thing out here.
+kind VENT
+  VESNA air's coming out. not damp air.
+  DIALS big enough for a person. rook?
+  MAREN warm lamp smell. down there?
+  ROOK screws are loose. good to know.
+kind VENT_OPEN
+  ALL a ladder goes down.
+kind LID1 LID2 LID3 LID4 LID5 LID6 LID7 LID8 LID9
+  VESNA a door for something very big.
+  DIALS a silo lid. a hundred tons of it.
+  MAREN i don't like what's under these.
+  ROOK the birds don't sit on it.
+kind SILO_DOOR
+  VESNA flowers, and nobody goes in.
+  DIALS number lock. two figures.
+  MAREN they leave it like a grave.
+  ROOK no prints. not in years.
+kind SILO_OPEN
+  ALL it smells of dust and old metal.
+kind FLOWERS
+  VESNA paper. every petal folded.
+  DIALS cut from old army forms.
+  MAREN fresh ones on top of faded ones.
+  ROOK they come here every day.
+kind FLAG_L FLAG_R FLAGPOLE
+  VESNA they salute it four times a day.
+  DIALS sewn by hand. neat work.
+  MAREN patched more than sewn, by now.
+  ROOK you can see it for miles.
+kind ALTAR_L ALTAR_M ALTAR_R
+  VESNA an altar with two keyholes.
+  DIALS no altar. that's a launch desk.
+  MAREN polished by a lot of hands.
+  ROOK there's a cable out the back.
+kind CABLE_H CABLE_V
+  VESNA nobody here knows what it does.
+  DIALS thick as my arm. still connected.
+  MAREN mind your feet.
+  ROOK from the altar to the north fence.
+kind BARS
+  VESNA put where everyone can see it.
+  DIALS that lock's older than i am.
+  MAREN no blanket. no roof.
+  ROOK worn smooth, inside and out.
+kind SENTRY
+  ALL they wave. they keep looking.
+kind KNEEL
+  VESNA eyes shut. leave them to it.
+  DIALS knees on cold stone. every night.
+  MAREN thin wrists. all of them.
+  ROOK one eye open, that one.
+kind PEW
+  VESNA names cut in every seat.
+  DIALS bench seats out of a bus.
+  MAREN worn down by a lot of knees.
+  ROOK room for eighty. maybe ninety.
+kind BOOK
+  VESNA the scripture, copied by hand.
+  DIALS half of it's a repair manual.
+  MAREN a prayer for changing a fuse.
+  ROOK one corner's gone all black.
+kind CANDLES
+  VESNA they never let them go out.
+  DIALS lamp oil and string.
+  MAREN it's the only warm place here.
+  ROOK burns low. they're saving oil.
+kind WRITING
+  ALL big white letters, for children.
+kind SHELF
+  VESNA labels, and nothing behind them.
+  DIALS dust in the shape of tins.
+  MAREN somebody should count this.
+  ROOK mice gave up on this place.
+kind SACKS
+  ALL more sawdust than flour.
+kind TINS
+  VESNA peaches. kept for a feast day.
+  DIALS older than all of us together.
+  MAREN swollen. nobody should eat that.
+  ROOK opened, and licked clean.
+kind DESK
+  VESNA a tidy desk. too tidy.
+  DIALS steel. government issue.
+  MAREN somebody sat here and worried.
+  ROOK one drawer gets used a lot.
+kind SEAL
+  VESNA an eagle. or a very cross duck.
+  ALL an eagle, painted from memory.
+kind PICTURE
+  VESNA a green banknote, in gold paint.
+  DIALS the saint on the hundred.
+  MAREN a tired face. they all are.
+  ROOK nothing behind it. i checked.
+kind BED
+  ALL a narrow bed. one thin blanket.
+kind LAMP
+  ALL a lamp, burning.
+kind BUNK
+  VESNA made up, with the corners square.
+  DIALS twelve bunks. twelve in a crew.
+  MAREN nobody has slept here for ages.
+  ROOK clean sheets. who for?
+kind TABLE
+  ALL a cup, washed and put back.
+kind NOSE_L NOSE_R HULL_L HULL_R FIN_L FIN_R
+  VESNA so this is their angel.
+  DIALS don't touch it. nobody touch it.
+  MAREN one of these ended everything.
+  ROOK dust all over. not a fingerprint.
+kind PANEL
+  VESNA is green good? dials?
+  DIALS drawing power, after all that.
+  MAREN it hums in my teeth. dials?
+  ROOK it's bright in here. dials?
+kind CONSOLE
+  ALL dead dials, and a dry coffee cup.
+kind NOTE
+  ALL "last one out: don't."
+kind BARREL
+  ALL rain barrels. one has rain in it.
+kind CAR_L CAR_R
+  VESNA a pilgrim's car. they never left.
+  DIALS stripped, and very neatly.
+  MAREN there's a doll on the back seat.
+  ROOK this drove in. it never drove out.
+kind CART
+  ALL a handcart, for a harvest.
+kind SIGN
+  ALL a sign.
+kind DOOR
+  VESNA someone's behind this door.
+  DIALS blast hinges on a wooden door.
+  MAREN they're at prayer. leave them be.
+  ROOK the curtain fell back just now.
+kind WINDOW
+  VESNA we're being watched. smile.
+  DIALS taped against a blast. habit.
+  MAREN a small hand waved, and stopped.
+  ROOK two faces. gone again.
+kind RUBBLE
+  ALL what's left of a wall.
+kind FENCE_H FENCE_V POST GATE
+  VESNA to keep us out? or them in?
+  DIALS the wire's new. the posts aren't.
+  MAREN there's always a fence.
+  ROOK mended from the inside.
+kind HOT0 HOT1
+  VESNA my teeth itch.
+  DIALS hot. something burned here once.
+  MAREN don't stand there. move.
+  ROOK nothing grows here. nothing.
+
+; heard in passing. What is about the ceremony to come, or the hunger, is over with the ending
+hear in ANGEL 6 2 32 13 until flag ENDED
+  say a low hum. it never stops.
+hear 10 9 14 10 until flag ENDED
+  say the door hums, very low.
+hear 20 18 43 33 after flag CALLED until flag ENDED once
+  say the whole base is here. nobody talks.
+hear 20 18 43 33 until flag CALLED once
+  say a kid sings: "two keys, two hands..."
+hear 5 18 19 26 until flag CALLED once
+  say "smile at them. don't talk. just smile."
+hear 5 27 19 31 until flag CALLED once
+  say "don't stand near it. they'll write it."
+hear 5 32 22 40 until flag CALLED once
+  say "soup again." "hush. it provides."
+hear 40 32 58 40 until RATIONS once
+  say "forty-one. forty-one. it was fifty."
+hear 44 18 58 31 until flag CALLED once
+  say voices, from below: "switch one, on."
+hear 28 4 39 11 until BOOTS once
+  say rain in the grass. the lid is dry.
+hear 5 32 22 40 after flag ENDED once
+  say "there's an onion in this. a whole one!"
+hear 23 34 39 45 after flag ENDED once
+  say nobody guards the main gate any more.
+
+; Hale is asked about the dry boots, and sends Grant to stand at Silo Two: the porch is empty
+scene after flag WATCHED
+  say grant leaves the porch, looking back.
+  person g 33 9
+; Mercy has read the log and rings the bell: everybody comes to the altar, where Hale is confronted
+; (dialogue/fortunion/confront.txt). Quill comes if the cage has been opened
+scene after flag CALLED
+  say the bell rings. everyone comes out.
+  person h 32 25
+  person m 30 25
+  person q 34 25 after flag FREED
+  person g 36 25
+  person l 30 27
+  person p 34 27
+  tile 24 29 KNEEL
+  tile 26 29 KNEEL
+  tile 28 29 KNEEL
+  tile 30 29 KNEEL
+  tile 34 29 KNEEL
+  tile 36 29 KNEEL
+  tile 38 29 KNEEL
+  tile 40 29 KNEEL
+  tile 24 31 KNEEL
+  tile 26 31 KNEEL
+  tile 28 31 KNEEL
+  tile 30 31 KNEEL
+  tile 34 31 KNEEL
+  tile 36 31 KNEEL
+  tile 38 31 KNEEL
+  tile 40 31 KNEEL
+  tile 25 30 KNEEL
+  tile 27 30 KNEEL
+  tile 29 30 KNEEL
+  tile 35 30 KNEEL
+  tile 37 30 KNEEL
+  tile 39 30 KNEEL
+  tile 25 32 KNEEL
+  tile 27 32 KNEEL
+  tile 29 32 KNEEL
+  tile 35 32 KNEEL
+  tile 37 32 KNEEL
+  tile 39 32 KNEEL
+; Dials has cut the cable. Some of them still kneel
+scene after flag ENDED
+  say they drift away, a few at a time.
+  person g 38 19
+  person q 37 30
+  tile 30 26 FLAGSTONE
+  tile 34 8 LID8
+  tile 26 29 KNEEL
+  tile 38 29 KNEEL
+  tile 28 31 KNEEL
+  tile 35 32 KNEEL
+; ... and the squad, after the ending (dialogue/fortunion/ending.txt), stands here
+ending 32 29

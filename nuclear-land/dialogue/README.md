@@ -1,6 +1,6 @@
 # Dialogue
 
-Every conversation, one file per person, in a folder per location: `dialogue/cinderhill/`.
+Every conversation, one file per person, in a folder per location: `dialogue/cinderhill/` and `dialogue/fortunion/`.
 `tools/build_game.py` builds them into the game. The skill spots and what changes in town are in
 `places/cinderhill.txt`. `confront.txt` is the mayor confronted, `ending.txt` the ending. `shared.txt` lists the few
 words that mean the same in every location (see `places/README.md`).
@@ -140,6 +140,24 @@ These are the `use` lines of `places/cinderhill.txt`.
    each of Hesper (READS), Jory (CARTS), Odalys (BARRELS), Tamsin (RUNOFF) and Brandt (NIGHT) if the squad has that.
    After it everybody goes home, except Brandt, who stays beside Corwin, and most people have something new to say.
 
+## Fort Union: the clue chain
+
+What happened there is in the README's spoilers. Everybody at Fort Union is "they". Nobody there mentions Cinderhill or anything about it, and nobody in
+Cinderhill mentions the base; the only link is the road.
+
+| Who | Where | What they give up |
+|---|---|---|
+| Grant | the porch, by the inner gate | BOOTS, once Rook has found them: it's all in the book. Vesna's skill with the PLEDGE opens the gate |
+| Penn | the stores | FOOD and OIL, once Maren has counted the RATIONS: three weeks, and lamp oil for a silo that is said to be flooded |
+| Libby | the parade ground | The end of the RHYME, under SECRET, once the squad knows the PAGE or the LOG |
+| Mercy | the chapel door | PAGE: it fits the tear. LOG calls everybody together (CALLED) |
+| Quill | the cage | PANEL, once Dials has read it: it still works. BOOTS. Dials's skill opens the lock (FREED) |
+| Hale | the altar | Smooth, never quite a lie. BOOTS or SILO sends Grant to Silo Two (WATCHED), so the porch is free. Confesses in `confront.txt` (ENDED) |
+
+- What Hale's denials fall to (PAGE; LOG, BOOTS; PANEL) are all finds, so nobody can just say them. Others mention them in lower case.
+- Once everybody is called together, talking to Hale is the confrontation. So nothing anybody else says may depend on what only Hale can set off: the solver
+  checks that (`going straight for flag CALLED`).
+
 ## Numbers
 
 - **Keywords:** Cinderhill has 36 words of its own, of at most 48: 2 known at the start (besides the shared
@@ -152,6 +170,8 @@ These are the `use` lines of `places/cinderhill.txt`.
   - 15 lines for a question, its answer and the aside;
   - no two keywords sharing their first 4 letters within one person;
   - only characters the font has.
+
+Fort Union has 26 words of its own (2 known on arrival and 7 finds), 159 topics across its 6 people and 3 for Hale afterwards.
 
 ## My calls (please check)
 

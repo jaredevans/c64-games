@@ -1,0 +1,82 @@
+; Quill, prisoner, in a cage on the parade ground (design: The people). Read the MANUALS and said the missile still works.
+; With Dials leading, U opens the lock (flag FREED): then Quill is there when Hale is confronted, and speaks up.
+person q
+name QUILL
+role IN A CAGE
+greet Come closer. They like to see who talks to me.
+greeting after flag ENDED
+  say Quill has a manual open on each knee, and an audience.
+greeting after flag CALLED
+  say Quill stands very straight, and isn't smiling. Well? This is the part I've waited for.
+greeting after flag FREED
+  say Quill leans on the door, which isn't locked, and winks. Don't look at it. Look at me.
+deflect I've said that once. Look where it got me.
+unknown Not in any manual I've read.
+
+; other answers, once something is known or has happened: the first that applies counts
+topic JOB,WORK after flag ENDED
+  say I teach reading, it turns out. The pumps can wait till Monday.
+topic CAGE,LOCK after flag ENDED
+  say Empty. Penn wants to grow beans up it.
+topic FLAG,STARS after flag ENDED
+  say Forty-three was a code, for one door. The door's done with. So the FLAG may have the rest of its stars.
+topic PANEL,ALTAR after flag ENDED
+  say Every lamp dark, all along the row. I went and looked. Then I sat on the floor for a bit.
+topic KEYS,REUNION after flag ENDED
+  say Nobody turned anything, and the sky stayed shut. That's the best Reunion Day there could have been.
+topic HALE,PRESIDENT after flag ENDED
+  say Hale came and said sorry. It took them an hour. I've decided to be nice about it by winter.
+topic ANGEL after flag ENDED
+  say With the cable cut it's a statue. An ugly one. I'd put a cloth over it.
+topic CAGE,LOCK after flag FREED
+  say Leave it looking locked. If I walk now, I'm a thief in the night. I'll come when it matters.
+topic FLAG,STARS after STARS
+  say Forty-three, yes. Now ask yourself who puts a number on a FLAG, and what else round here wants a number.
+
+; what everybody hears
+topic NAME
+  say Quill. I used to mend the pumps. Then I made the mistake of reading how.
+topic JOB,WORK
+  say I'm a warning to others. It's steady work. I get a lot of visitors who look the other way.
+topic CAGE,LOCK
+  say It's an old lock. A person with good hands could have it open before Grant found a pencil.
+  aside DIALS I've got good hands. Let me lead for a moment.
+topic MANUALS,READ
+  say The scripture's cut out of them. I found the rest, in a box, under the soup kettle. Eleven MANUALS. I read them all, and one was about the ANGEL.
+topic ANGEL
+  say It isn't an angel and it isn't dead. It runs on a thing the size of a bucket that's good for two hundred years. I told Hale that. Hale said, blasphemy. Then Hale looked sick.
+  aside DIALS Two hundred years. And it's been what, sixty?
+topic FLAG,STARS
+  say America had fifty. Any manual will tell you. So why does our FLAG get it wrong, and why is it a sin to fix it? The first scribes weren't stupid. They hid something where we'd salute it.
+topic PANEL
+  needs PANEL
+  say All lit? Then it's worse than I thought. Lit means it's listening. Two keys at that altar, and it goes. Tell them. They won't hear it from me.
+  else If I could see the lamps in that key room, I'd know for certain. Nobody's been through that door in my lifetime.
+  hint A door nobody can open. We'd need a way in, and Dials to read the lamps.
+topic SILO
+  say One went off. You've seen those walls. Two never had anything in it but bunks. Three's the one to be afraid of.
+topic ALTAR,KEYS
+  say Look at it without the candles. Two locks, too far apart for one pair of arms. That's no altar.
+topic REUNION
+  say They'll turn two keys and wait for the sky to open. And it will.
+topic CHANT
+  say It's a checklist. How to launch, line by line, sung by people who can't boil an egg. All but the last line.
+topic HALE,PRESIDENT
+  say Hale isn't wicked. Hale's frightened, and very good at not showing it. That's how you end up with a cage.
+topic MERCY
+  say MERCY reads properly. Give Mercy something true to read, and stand back.
+topic PENN
+  say PENN brings me supper and says it's for the birds.
+topic GRANT
+  say GRANT wrote down everything I said on the day. So it's all there, if anyone ever learns to read that writing.
+topic LIBBY
+  say That child is the only one who ever asked me what the words mean.
+topic CREW
+  say Twelve bunks in the plans. They lived in Two. I'd give a lot to know what they wrote down.
+topic UNION,AMERICA
+  say A country. Quite a big one. It had lunch and parking tickets, the same as anywhere.
+topic BOOTS
+  needs BOOTS
+  say Dry? Into Two? Well, well. Ask our President about that, and watch what they do next.
+  else I hear boots go by at night, once a week. I can't see whose from in here.
+  hint Boots at night. Rook could find out where they go.

@@ -1,0 +1,77 @@
+; President Hale, by the altar (design: The story). Has read the crew's log, hidden the last page of the scripture, and
+; promised REUNION Day to a hungry base. Asked about BOOTS, Hale sends Grant to stand at Silo Two (flag WATCHED), and
+; the porch is empty. Once Mercy has called everyone, talking to Hale is the confrontation (confront.txt): so nothing
+; anybody else says may depend on what only Hale says.
+person h
+name HALE
+role PRESIDENT
+greet Someone in a mended blue coat opens both hands. Guests! The Union provides, and look, it has provided you.
+greeting after flag WATCHED
+  say Hale smiles exactly as before, and looks past you, at the porch. Still here, friends?
+greeting after LOG PAGE
+  say Hale looks at you for a long moment. You've been reading. It's a tiring habit, isn't it?
+greeting after flag GATEOPEN
+  say Citizens! Grant tells me you have the pledge by heart. How quick you are.
+deflect Let's not spoil the evening, friend.
+unknown What a lot of words you bring us.
+
+; other answers, once something is known or has happened: the first that applies counts
+topic SILO after BOOTS
+  set WATCHED
+  say Three is the ANGEL's. And Two is flooded, friend. Drowned. Grant! Go and stand by that lid, would you? Now, please. Our guests might fall in.
+  aside ROOK That's the first order I've heard them bark. And who's on the porch now?
+topic PAGE after PAGE
+  say Old books shed their leaves. I keep what falls. Please put it back where you found it. Please.
+topic LOG after LOG
+  say That was theirs. They'd be glad somebody read it. Now let it lie. These people have nothing else to eat.
+  aside MAREN They've read it. They've known all along.
+topic ANGEL after PANEL
+  say Lit? No. No, friend. It's been cold since before my mother was born. A trick of the light.
+  aside DIALS It's no trick. They really don't know.
+topic FOOD,RATIONS after RATIONS
+  say Three weeks. Yes. And how would you tell them? I chose to give them something to look forward to.
+
+; what everybody hears
+topic NAME
+  say Hale. I carry the title, somebody has to. The coat came with it. So did the draught.
+topic JOB,WORK
+  say I say good morning to everyone and good night to everyone, and in between I listen. That's all it ever was, I think.
+topic REUNION
+  say Soon. We'll stand here, all of us, say the last line, and turn the KEYS. And then nobody will be hungry or afraid.
+topic KEYS
+  say They were made for two people, so that nobody would ever have to do it alone. I find that rather lovely.
+topic BOOTS
+  needs BOOTS
+  set WATCHED
+  say By Silo Two? It's flooded, friend. Drowned. Grant! Go and stand by that lid, would you? Now, please. We can't have our guests falling in.
+  else You've walked a long way. Sit down. We'll find you dry socks.
+  hint Something about boots made them blink. Have Rook look round the silos.
+  aside VESNA That smile didn't move at all. And the porch is empty.
+topic SILO
+  say One for prayer. One the water took. One for the ANGEL. Please leave the last two in peace.
+topic ANGEL
+  say It sleeps. It has slept a very long time. I'd like to think it's forgiven us.
+topic SCRIPTURE,BOOK
+  say Every word of it is true. Not every word is easy.
+topic CHANT
+  say You'll join us tonight? You needn't know the words. Nobody knows what they mean. It's the voices.
+topic QUILL,CAGE
+  say QUILL frightened people. I couldn't have that, not this year. I bring a blanket when it's cold. It's sent back.
+topic MERCY
+  say My best pupil. MERCY has started asking the good questions. I'd hoped for a little more time.
+topic GRANT
+  say GRANT would stand on that porch until the porch fell down. Bless them.
+topic PENN
+  say PENN worries about numbers, so that nobody else has to.
+topic LIBBY
+  say LIBBY sings all day. I could listen for ever. Well. Nearly to the end.
+topic FLAG,STARS
+  say It has always been that way. Some things we keep because they were kept for us.
+topic FOOD,RATIONS
+  say The Union provides. You'll eat with us, of course. I'm not hungry myself.
+topic PLEDGE
+  say The children learn it first. It's on the chapel wall.
+topic UNION,AMERICA
+  say A place where people looked after one another. That's what I tell them. I do hope so.
+topic HOUSE,PORCH
+  say The White Room? A bed, a desk and a leak. There's nothing to see. Grant will tell you.

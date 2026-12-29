@@ -1,0 +1,85 @@
+; Grant, sentry on the President's porch, beside the inner gate (design: The people). Cheerful, and writes
+; everything down. With Vesna leading, who knows the PLEDGE, Grant opens the gate (U). Leaves the porch once Hale is asked about BOOTS.
+person g
+name GRANT
+role SENTRY
+greet A sentry raises one hand and keeps the other on a notebook. Welcome, citizens. State your names. All of them.
+greeting after flag ENDED
+  say Grant is tearing pages out of the notebook, one by one, and looks lighter for it.
+greeting after flag CALLED
+  say Grant stands at the altar, notebook shut. That's never happened before.
+greeting after flag WATCHED
+  say Grant stands by the lid with a wet boot and a puzzled look. It's rainwater. I checked.
+greeting after flag GATEOPEN
+  say Citizens! Mind the gate. It sticks. I wrote that down.
+deflect That's going in the book, friend.
+unknown How do you spell that?
+
+; other answers, once something is known or has happened: the first that applies counts
+topic GATE,PLEDGE after flag ENDED
+  say It's open. I asked who's a citizen now. Hale said, everybody who's here. That's a short pledge.
+topic ANGEL,REUNION after flag ENDED
+  say No REUNION, then. I ironed the shirt anyway. I'm wearing it.
+topic QUILL,CAGE after flag ENDED
+  say I wrote down everything QUILL ever said. Yesterday I asked what it means. We're on page two.
+topic CHANT after flag ENDED
+  say We still sing. We've got the end of it now. It scans much better.
+topic FOOD,RATIONS after flag ENDED
+  say Three weeks. It's on the board. I'd rather know. I didn't think I would.
+topic HOUSE,PORCH after flag CALLED
+  say The White Room? Go in, if you like. Nobody's on the porch. I'm over here. It's all very irregular.
+topic HALE,PRESIDENT after flag ENDED
+  say Still brings me soup. Still asks about my feet. I don't know what to write about that.
+topic SILO after flag ENDED
+  say Open, all three. People go down to Two and just sit there for a while.
+topic JOB,WORK after flag ENDED
+  say Nobody's told me to stop. Nobody's told me to go on. I might sit down.
+topic PLEDGE,GATE after flag GATEOPEN
+  say Word for word! You even stood up straight. In you go, citizens.
+topic PLEDGE after PLEDGE
+  say You've read it? Reading isn't saying. Somebody with a good voice should stand here and say it to me.
+topic STARS after STARS
+  say Forty-three? You counted the FLAG? Nobody counts. How are you spelling that?
+
+; what everybody hears
+topic NAME
+  say Grant. Like the saint on the fifty. And yours? Slowly, please. I write everything down.
+topic JOB,WORK
+  say I watch the porch, I watch the gate, and I watch who watches. Three jobs. One supper.
+topic GATE
+  say Citizens only past here. A citizen knows the pledge. Guests are very welcome on that side.
+topic PLEDGE
+  say Guests don't know it. Citizens do. It's on the chapel wall in big letters, for the children.
+topic HALE,PRESIDENT
+  say President Hale remembers everybody's birthday. Even mine. Please don't stand on the step, that's the President's.
+topic HOUSE,PORCH
+  say The White Room. No, you can't. Nobody goes in but the President. And me, once, by mistake.
+topic SILO
+  say A SILO is a holy place. One's the chapel. Two's flooded, I'm to keep an eye out for damp. Three belongs to the ANGEL.
+topic BOOTS
+  needs BOOTS
+  say Dry prints? I've got that. Same night every week, one pair, down and up. I wrote it all in the book. Nobody ever asks to read the book.
+  else Regulation boots. We all have them. Why, what's wrong with yours?
+  hint They write everything down. Let Rook look at the ground round those silos.
+  aside ROOK One pair. And you know whose.
+topic ANGEL
+  say It sleeps. On REUNION Day it wakes up and brings America back. We leave it flowers so it wakes in a good mood.
+topic REUNION
+  say Any day now. The President will say when. I've ironed my shirt.
+topic FLAG,STARS
+  say That FLAG has flown since before anyone. We salute it four times a day. Six on Sundays.
+topic QUILL,CAGE
+  say QUILL read things. Not scripture, the other books. The cage is only so we can all keep an eye out. For Quill's own good.
+  aside MAREN Out there in the rain. For their own good.
+topic MERCY
+  say MERCY copies the scripture. Lovely hand. Asks a lot of questions lately. I've had to start a second page.
+topic PENN
+  say PENN has the stores. Counts everything twice and sighs. I write down the sighs.
+topic LIBBY
+  say That child gets everywhere. Knows the whole CHANT by heart, and it isn't even bedtime stuff.
+topic UNION,AMERICA
+  say The Union provides. It always has. It's a bit late this year.
+topic CHANT
+  say Every night, all of us, round the altar. Switch one, on. Switch two, on. It's very calming.
+topic FOOD,RATIONS
+  say Two meals. Well, one and a prayer. The Union provides.

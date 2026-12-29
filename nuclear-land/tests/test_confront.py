@@ -105,7 +105,7 @@ def play(name, script, typed, walk=60, known=(), flags=('OPENED',), sick=(), aga
     after(labels) names them."""
     D = data(place)
     on_road = place == 'testroad'
-    d = {'START_PLACE': int(on_road), 'AUTOWALK': walk, 'SET_FLAGS': mask(flags, D), **defines}
+    d = {'START_PLACE': vice.EXTRA * on_road, 'AUTOWALK': walk, 'SET_FLAGS': mask(flags, D), **defines}
     care = mask([*D['flags'], *(f'face {i}' for i in range(len(D['face']['denials']) + 1))], D)     # (not what has been overheard)
     if script:
         d['TYPESCRIPT'] = script
@@ -153,7 +153,7 @@ def play(name, script, typed, walk=60, known=(), flags=('OPENED',), sick=(), aga
 def looks(name, script, typed, **k):
     """The panel of a conversation that goes on, exactly."""
     _, (lines, _, _, _), f, _ = play(name, script, typed, known=FINDS, KNOW_FINDS=1, **k)
-    d = {'START_PLACE': 1, 'AUTOWALK': 60, 'SET_FLAGS': 1 << ROAD['flags'].index('OPENED'), 'KNOW_FINDS': 1, **({'TYPESCRIPT': script} if script else {})}
+    d = {'START_PLACE': vice.EXTRA, 'AUTOWALK': 60, 'SET_FLAGS': 1 << ROAD['flags'].index('OPENED'), 'KNOW_FINDS': 1, **({'TYPESCRIPT': script} if script else {})}
     prg = vice.build(d, extra_places=('testroad',), extra_meta=TRIP)
     font = vice.memread(prg, vice.labels(prg)['talk_font'], 1024, wait_s=6.0)
     shot = vice.screenshot(prg, 5_009_500 + 1000 * vice.CYCLES_PER_FRAME)
@@ -200,7 +200,7 @@ def main():
 def unreadable():
     """The confrontation's file can't be read: back on the road with the usual message, and nothing has begun."""
     opened = 1 << ROAD['flags'].index('OPENED')
-    prg = vice.build({'START_PLACE': 1, 'AUTOWALK': 60, 'SET_FLAGS': opened, 'NODRIVE': 1}, extra_places=('testroad',))
+    prg = vice.build({'START_PLACE': vice.EXTRA, 'AUTOWALK': 60, 'SET_FLAGS': opened, 'NODRIVE': 1}, extra_places=('testroad',))
     lab = vice.labels(prg)
     mode, msg, fl, met = vice.memread(prg, lab['game_mode'], 1, wait_s=8.0, extra_reads=[
         (8.0, 0xc000 + 22 * 40, 40), (8.0, lab['loc_flags'], 8), (8.0, lab['met'], 8)])

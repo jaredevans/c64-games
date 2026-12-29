@@ -20,10 +20,9 @@ technical deep-dives.
 
 <a href="nuclear-land/"><img src="nuclear-land/nuclear-land-preview.png" alt="Nuclear Land walking screen" width="600" /></a>
 
-A prototype party RPG set in a ruined town whose failing reactor holds a mystery: walk Cinderhill
-with a four-person squad and talk to its wary townspeople by typing keywords, earning their trust
-one conversation at a time. The smooth-scrolling town of Cinderhill, its people and the first full
-conversation (with Hesper, the water-keeper) are in; dialogue for the rest of the town comes next. See [`nuclear-land/README.md`](nuclear-land/README.md) for status, build instructions,
+A party RPG about finding things out: walk two smooth-scrolling places with a four-person squad, look around, and talk to the
+people there by typing keywords. In the town of Cinderhill the reactor is failing and its engineer has vanished; at Fort Union, an old missile base,
+they are waiting for America to come back. See [`nuclear-land/README.md`](nuclear-land/README.md) for status, build instructions,
 and how it works.
 
 ## License

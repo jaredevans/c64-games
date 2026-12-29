@@ -32,10 +32,10 @@ def stamp(p, shared):
     return binascii.crc_hqx(repr(what).encode(), 0)
 
 
-def build(defines=None, out=None, extra_places=(), extra_meta=None):
+def build(defines=None, out=None, extra_places=(), extra_meta=None, include=None):
     """Assemble the program with -D defines to 'out' (default build/nland.prg) and write its disk next to
     it. For tests: extra_places follow the listed ones; extra_meta {place: [map lines]} adds to a map.
-    Returns the PRG path."""
+    include: a folder with files the program asks for (tests/play.py). Returns the PRG path."""
     out = Path(out or NL / 'build' / 'nland.prg')
     out.parent.mkdir(parents=True, exist_ok=True)
     names = make_place.place_list() + list(extra_places)
@@ -51,7 +51,7 @@ def build(defines=None, out=None, extra_places=(), extra_meta=None):
     shared = make_place.shared_words()[1]
     stamps = {f'STAMP{i}': stamp(p, shared) for i, p in enumerate(places)}
     labels = out.parent / (out.stem.replace('nland', 'labels') + '.txt')
-    r = subprocess.run(['acme', '-f', 'cbm', '-l', str(labels), '-o', str(out),
+    r = subprocess.run(['acme', '-f', 'cbm', '-l', str(labels), '-o', str(out), *(['-I', str(include)] if include else []),
                         *(f'-D{k}={v}' for k, v in {**stamps, **(defines or {})}.items()), str(NL / 'main.asm')],
                        cwd=NL, capture_output=True, text=True)
     if r.returncode != 0:

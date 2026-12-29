@@ -64,7 +64,7 @@ def main():
     with ThreadPoolExecutor(5) as pool:
         there, back, held, shed = [j.result() for j in (
             pool.submit(run, 37, KNOW_HATCH=1), pool.submit(run, 39, KNOW_HATCH=1),
-            pool.submit(run, 62, **YARD), pool.submit(run, 63, ROAD, START_PLACE=1, START_ROOM=0, START_X=29, START_Y=40))]
+            pool.submit(run, 62, **YARD), pool.submit(run, 63, ROAD, START_PLACE=vice.EXTRA, START_ROOM=0, START_X=29, START_Y=40))]
     check = vice.check
 
     st = there
@@ -103,7 +103,7 @@ def told(label, n, autowalk, key='SHED', at=(19, 9), p=ROAD, extra_meta=None, **
     gets to this label. For every stop: the message, its lit word, the status line, the map, where the squad is
     and the words it knows."""
     if p is ROAD:
-        defines['START_PLACE'] = 1
+        defines['START_PLACE'] = vice.EXTRA
     prg = vice.build({'AUTOWALK': autowalk, 'START_ROOM': room(p, key) if key else 0, 'START_X': at[0], 'START_Y': at[1],
                       **defines}, extra_places=('testroad',) if p is ROAD else (), extra_meta=extra_meta)
     lab = vice.labels(prg)

@@ -79,7 +79,7 @@ def main():
     vice.check(m.held == {'NAME'}, 'Jory only coughs')
 
     # answers and greetings that depend on what is known: the test road's keeper
-    road = {'AUTOWALK': 60, 'START_PLACE': 1, 'TYPESCRIPT': 25}
+    road = {'AUTOWALK': 60, 'START_PLACE': vice.EXTRA, 'TYPESCRIPT': 25}
     ask = ['road', 'gossip', 'road']
     m = run('the keeper', 'k', road, ask, place='testroad')
     vice.check(m.held == {'ROAD'} and not m.flags, 'no RIBBON: the ordinary answers, and one held back')

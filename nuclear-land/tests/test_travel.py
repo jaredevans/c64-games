@@ -55,7 +55,7 @@ def ids(p, words):
 
 def on_the_road(st):
     check = vice.check
-    check(st['loc_place'] == 1 and (st['leader_x'], st['leader_y']) == (29, 18) and st['game_mode'] == 0, 'on the road, on the exit\'s arrival cell')
+    check(st['loc_place'] == vice.EXTRA and (st['leader_x'], st['leader_y']) == (29, 18) and st['game_mode'] == 0, 'on the road, on the exit\'s arrival cell')
     check(st['screen'][:27] == vice.scr('TESTROAD - TEST MAP'.ljust(27)), f"status line {st['screen'][:27]!r}")
     check(view(st, ROAD['map']['data']) and st['map_data'] == list(ROAD['map']['data']), 'the road\'s map, in memory and on screen')
     check(st['known'] == ids(ROAD, ['NAME', 'JOB', 'SIGNPOST', 'TOLL', 'CINDERHILL']), f"the road's words only: {st['known']}")
@@ -88,7 +88,7 @@ def back_home(st, loads=3):
 
 
 def main():
-    vice.check(TOWN['map']['exits'] == [], 'the game itself has no exit yet')
+    vice.check([e['place'] for e in TOWN['map']['exits']] == ['fortunion'], "the game's own exit leads to Fort Union (tests/test_fortunion_way.py)")
     with ThreadPoolExecutor(4) as pool:
         road, home, reu, failed = [j.result() for j in (
             pool.submit(state, 50), pool.submit(state, 51), pool.submit(state, 52, ['-reu', '-reusize', '512']),

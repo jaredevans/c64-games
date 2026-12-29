@@ -1,0 +1,39 @@
+person h
+name HALE
+role PRESIDENT, OUT OF WORDS
+greet Hale sits on the altar step with empty hands, and looks relieved.
+unknown Ask Mercy. I'm done having answers.
+topic NAME
+  say Just Hale. The other word was never mine.
+topic LOG,CREW
+  say I read it when I was twenty. I should have read it out loud the same day.
+topic ANGEL,PANEL
+  say I'd have turned that key with a smile. I think about that. I think about little else.
+
+confront after flag CALLED until flag ENDED
+  start Citizens! And our guests. You're just in time. Tonight we say the last line.
+  again You came back. Good. Nobody should miss this.
+  brush Not tonight, friend. Tonight is for the Union.
+  unfound You say so. Can you show it to them?
+  silence Hale looks at the keys and says nothing.
+  crowd they kneel and wait
+  confess They made us up. The crew did, so that nobody would ever touch these. I thought it was dead. I thought we'd sing, and turn a key, and go to bed with some hope.
+  confess Take them. Please. My hand won't open.
+denial The scripture is whole, friends. Every word of it.
+  by PAGE
+  hint Whole? What did we find in that white room?
+  reply MERCY Then what tore here, President? I've copied round this gap for years.
+  reply LIBBY after RHYME I know the end! Let them be, let them be!
+  crowd heads are turning
+denial A torn page. Old books tear. And Silo Two drowned long ago.
+  by LOG BOOTS
+  hint Drowned? Our boots stayed dry down there.
+  reply PENN after OIL Then what did you need my lamp oil for?
+  reply after OIL To keep a light on for them.
+  crowd they are on their feet
+denial Yes. I hid it. But the Angel is cold. It can't harm anyone.
+  by PANEL
+  hint Dials saw what's lit behind that door.
+  reply QUILL after flag FREED I told you. I told you, and you locked the door.
+  reply No. No, it's dead. It has to be dead.
+  crowd nobody breathes
